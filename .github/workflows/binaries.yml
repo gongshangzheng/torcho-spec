@@ -329,28 +329,30 @@ jobs:
             $raw = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
             if (($raw -split ';') -notcontains $abs) { throw "relative folder not saved as $abs : $raw" }
 
-            # Mid-release: the newest release has no SHA256SUMS yet (still
-            # uploading, or the upload failed). Its previous release installs.
-            $site = Join-Path (Get-Location) 'dist-bin/site'
+            # An incomplete newest release (missing SHA256SUMS) must fail instead
+            # of falling back to an older complete release.
+            $site = Join-Path (Get-Location) 'dist-bin/release/site'
             foreach ($tag in 'v1.1.0', 'v1.2.0') {
               $d = Join-Path $site "releases/download/$tag"
               New-Item -ItemType Directory -Force -Path $d | Out-Null
               Copy-Item "dist-bin/release/tspec-$env:ASSET.zip" $d
-              if ($tag -eq 'v1.1.0') { Copy-Item dist-bin/release/SHA256SUMS $d }
+              if ($tag -eq 'v1.1.0') {
+                Copy-Item dist-bin/release/SHA256SUMS, dist-bin/release/release-manifest.json, dist-bin/release/release-summary.json $d
+              }
             }
             Set-Content -Path (Join-Path $site 'releases.atom') -Value ('<feed>' + (('v1.2.0', 'v1.1.0' | ForEach-Object { "<link href=""https://github.com/gongshangzheng/torcho-spec/releases/tag/$_""/>" }) -join '') + '</feed>')
             foreach ($shell in 'pwsh', 'powershell') {
-              $dir = Join-Path $env:RUNNER_TEMP "fallback $shell"
+              $dir = Join-Path $env:RUNNER_TEMP "incomplete-latest $shell"
               $out = & $shell -NoProfile -Command "`$env:TSPEC_RELEASES_URL='http://127.0.0.1:8765/site/releases'; `$env:TSPEC_INSTALL_DIR='$dir'; irm http://127.0.0.1:8765/install.ps1 | iex" 2>&1 | Out-String
-              if ($LASTEXITCODE -ne 0) { throw "$shell fallback install failed: $out" }
-              if ($out -notmatch 'v1\.2\.0 is still being prepared; installing v1\.1\.0\.') { throw "$shell did not fall back with a note: $out" }
-              if ((Get-FileHash (Join-Path $dir 'tspec.exe')).Hash -ne (Get-FileHash "dist-bin/tspec-$env:ASSET.exe").Hash) { throw "$shell fallback installed the wrong file" }
+              if ($LASTEXITCODE -eq 0 -or $out -notmatch 'release 1\.2\.0 is missing from .* or has no standalone files') { throw "$shell did not refuse incomplete latest release v1.2.0: $out" }
+              if (Test-Path (Join-Path $dir 'tspec.exe')) { throw "$shell installed a fallback binary for incomplete latest release v1.2.0" }
               # A localhost-looking URL whose real host is remote is refused before any download.
               $out = & $shell -NoProfile -Command "`$env:TSPEC_DOWNLOAD_URL='http://localhost:80@evil.example/x'; `$env:TSPEC_INSTALL_DIR='$dir-evil'; irm http://127.0.0.1:8765/install.ps1 | iex" 2>&1 | Out-String
               if ($LASTEXITCODE -eq 0 -or $out -notmatch 'must use https') { throw "$shell accepted a remote host behind localhost: $out" }
-            if (Test-Path "$dir-evil/tspec.exe") { throw "$shell installed from a refused source" }
+              if (Test-Path "$dir-evil/tspec.exe") { throw "$shell installed from a refused source" }
             }
           } finally {
+            if ($site -and (Test-Path $site)) { Remove-Item -Recurse -Force $site }
             $key.SetValue('Path', $before, 'ExpandString')
             $key.Close()
             Stop-Process $server
@@ -366,11 +368,6 @@ jobs:
           package-manager-cache: false
       - name: CLI test suite and `tspec install` against the binary
         run: |
-          # `tspec install` (install-check.sh) downloads from this build, served locally.
-          # On Windows, python3 can be the Microsoft Store stub; python is the real one.
-          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
-          $py -m http.server 8766 --directory dist-bin/release >/dev/null 2>&1 &
-          for _ in $(seq 20); do curl -sf -o /dev/null http://127.0.0.1:8766/SHA256SUMS && break; sleep 0.5; done
           if [ -n "$ALPINE" ]; then
             # Copied in: the container installs its own (musl) dependencies.
             # Run as a normal user; root can read files the tests make unreadable.
@@ -379,14 +376,14 @@ jobs:
                mkdir /w && cd /src && tar --exclude=./node_modules -cf - . | tar -xf - -C /w && chown -R node /w &&
                su node -c 'cd /w && pnpm install --frozen-lockfile && pnpm run build &&
                  bash scripts/binary/e2e.sh dist-bin/tspec-$ASSET &&
-                 TSPEC_DOWNLOAD_URL=http://127.0.0.1:8766 bash scripts/binary/install-check.sh dist-bin/tspec-$ASSET'"
+                 bash scripts/binary/install-check.sh dist-bin/tspec-$ASSET'"
           else
             pnpm install --frozen-lockfile
             pnpm run build
             bin="dist-bin/tspec-$ASSET"
             [ "$RUNNER_OS" = Windows ] && bin="$bin.exe"
             bash scripts/binary/e2e.sh "$bin"
-            TSPEC_DOWNLOAD_URL=http://127.0.0.1:8766 bash scripts/binary/install-check.sh "$bin"
+            bash scripts/binary/install-check.sh "$bin"
           fi
 
   release:

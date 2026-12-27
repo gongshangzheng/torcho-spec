@@ -772,4 +772,27 @@ describe('installer sources', () => {
     expect(sh).not.toContain('raw.githubusercontent.com');
     expect(installPrompt).toContain('Do not offer a switch to the standalone install while its trusted installer is unavailable');
   });
+
+  it('keeps binaries.yml, smoke.sh, and install-check.sh aligned with the current release contract', () => {
+    const binaries = fs.readFileSync(path.resolve('.github/workflows/binaries.yml'), 'utf8');
+    expect(binaries).not.toContain('still being prepared');
+    expect(binaries).not.toContain('dist-bin/site');
+    expect(binaries).toContain("dist-bin/release/site");
+    expect(binaries).toContain("release 1\\.2\\.0 is missing from .* or has no standalone files");
+    expect(binaries).toContain("installed a fallback binary for incomplete latest release v1.2.0");
+    expect(binaries).not.toContain('TSPEC_DOWNLOAD_URL=http://127.0.0.1:8766');
+
+    const smoke = fs.readFileSync(path.resolve('scripts/binary/smoke.sh'), 'utf8');
+    expect(smoke).not.toContain('openspec-propose');
+    expect(smoke).toContain('.claude/skills/tspec/SKILL.md');
+    expect(smoke).toContain('spec-driven-org');
+    expect(smoke).toContain('--detail template');
+    expect(smoke).toContain('proposal.org');
+    expect(smoke).toContain('task tree --change release-sample --json');
+
+    const installCheck = fs.readFileSync(path.resolve('scripts/binary/install-check.sh'), 'utf8');
+    expect(installCheck).toContain('No trusted installer is published with the release assets yet');
+    expect(installCheck).toContain('Not a release version');
+    expect(installCheck).not.toContain('Installed tspec');
+  });
 });
