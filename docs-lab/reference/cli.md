@@ -18,7 +18,7 @@
 
 | Command | What it does |
 |---|---|
-| [`tspec change`](#change) | Create, list, show, validate, and quick-create changes (`change new`, `change list`, `change show`, `change validate`, `change quick`). |
+| [`tspec change`](#change) | Create, list, show, validate, quick-create, transition, and link changes (`change new`, `change list`, `change show`, `change validate`, `change quick`, `change activate`, `change abort`, `change reopen`, `change cancel`, `change dependency`). |
 | [`tspec spec`](#spec) | List, show, validate, search, and diff specifications (`spec list`, `spec show`, `spec validate`, `spec search`, `spec diff`). |
 | [`tspec archive`](#openspec-archive) | Move a completed change to the archive and update the main specs. |
 | [`tspec fsm`](#tspec-fsm) | List, inspect, and manage state machines under `fsms/`. |
@@ -643,11 +643,25 @@ Create and manage torcho-spec changes.
 
 ```bash
 tspec change new <name> [--description <text>] [--goal <text>] [--schema <name>] [--json] [--store <id>]
-tspec change list [--archived] [--all] [--sort recent|name|priority] [--json]
+tspec change list [--archived] [--all] [--state planning|active|aborted|completed|cancelled] [--sort recent|name|priority] [--json]
 tspec change show <slug...> [--actions] [--artifacts | --artifact <id,...>] [--json]
+tspec change activate <slug> [--json] [--store <id>]
+tspec change abort <slug> [--json] [--store <id>]
+tspec change reopen <slug> [--json] [--store <id>]
+tspec change cancel <slug...> [--json] [--store <id>]
+tspec change dependency list <slug> [--json] [--store <id>]
+tspec change dependency add <slug> <dep...> [--json] [--store <id>]
+tspec change dependency remove <slug> <dep...> [--json] [--store <id>]
+tspec change dependency set <slug> [dep...] [--clear] [--json] [--store <id>]
 tspec change validate [change-name] [--all] [--archived] [--strict] [--no-cache] [--json] [--report full|findings]
 tspec change quick <name> [--summary <text>] [--spec <capability>] [--fsm <name>] [--apply] [--json] [--store <id>]
 ```
+
+`change list --state <state>` filters by exact `.tspec.yaml` lifecycle state (`planning`, `active`, `aborted`, `completed`, or `cancelled`), rejects invalid state values and combinations with `--archived` or `--all`, keeps `{ active, planning, aborted }` counts invariant across all filters, uses state-specific table headers (`PLANNING CHANGE`, `ABORTED CHANGE`, `COMPLETED CHANGE`, `CANCELLED CHANGE`), and queries both live and archived snapshots for `completed` and `cancelled` while reporting relative `archivePath` values.
+
+`change activate <slug>` transitions a validated `planning` change with a non-empty task tree to `active`. `change abort <slug>` transitions an `active` change to `aborted` in place after confirming no tasks are executing. `change reopen <slug>` transitions an `aborted` change back to `active` after rechecking dependencies and validation. `change cancel <slug...>` cancels one or more `planning` or `aborted` changes and moves them to the archive directory without publishing specs or FSMs (rejecting active or terminal changes, missing or legacy metadata, duplicates, and existing archive destinations).
+
+`change dependency list <slug>` prints declared `depends_on` relationships with resolved state and satisfaction status (`satisfied`, `blocked`, `dangling`, or `conflict`). `change dependency add <slug> <dep...>` and `change dependency remove <slug> <dep...>` accept change slugs or UUIDs (removing a dangling UUID already present in `depends_on` is supported), and `change dependency set <slug> [dep...]` replaces the full list or clears it with `--clear` alone. Mutations update `.tspec.yaml` atomically while preserving formatting and reject self-dependencies, dangling references, conflicted duplicate identities, and cyclic `depends_on` chains without modifying metadata.
 
 `change list --sort` accepts `recent` (default), `name`, or `priority`; any other value exits non-zero listing those three values. With `--sort priority`, `tspec` reads top-level `priority` from each change's `.tspec.yaml` (`high`, `normal`, or `low`; omitted counts as `normal`), breaks ties by change name ascending without consulting modification times, emits `priority` in `--json` only when declared, and exits non-zero without partial table or JSON output if any listed change declares an invalid `priority`. Default `recent` and `name` neither read nor emit `priority`. `tspec change validate` reports invalid change-level `priority` as an `ERROR` on `.tspec.yaml` while leaving `status`, `instructions`, and `archive` unaffected. Minimum CLI version for priority support: `0.1.0`; older CLI versions were not tested and may silently ignore priority declarations without error.
 
@@ -1691,7 +1705,7 @@ The path is absolute. A missing, unreadable, or empty report fails and writes no
 
 ### tspec task create and tspec task edit
 
-Both `task create` and `task edit` accept `--description <org>` and `--criteria <org>` for Org body sections, `--depends-on <ids>` for direct dependency selectors, and `--tags <slugs>` on `task create` for explicit Org headline tags. Besides the structural fields, both accept the two optional hints:
+Both `task create` and `task edit` accept `--description <org>` and `--criteria <org>` for Org body sections, `--depends-on <ids>` for direct dependency selectors, and `--tags <slugs>` on `task create` for explicit Org headline tags. `task create` also accepts `--input <json>` (inline JSON object or non-empty array of tasks) and `--input-file <path>` (path to a JSON file containing a task object or non-empty array); `--input` and `--input-file` are mutually exclusive with each other and with single-item flags, and commit atomically with zero partial writes on failure. Besides the structural fields, both accept the two optional hints:
 
 | Flag | Effect |
 |---|---|
