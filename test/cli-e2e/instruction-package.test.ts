@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import spawn from 'cross-spawn';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ensureCliBuilt } from '../helpers/run-cli.js';
@@ -49,13 +49,13 @@ describe('packaged built-in Instruction pages', () => {
     const projectDirectory = await createTemporaryDirectory('instruction-package-project-');
 
     const pack = await run(
-      'npm',
-      ['pack', '--ignore-scripts', '--json', '--offline', `--pack-destination=${packDirectory}`],
+      'pnpm',
+      ['--config.ignore-scripts=true', 'pack', '--json', `--pack-destination=${packDirectory}`],
       process.cwd()
     );
-    expect(pack.exitCode).toBe(0);
-    const [packed] = JSON.parse(pack.stdout) as Array<{ filename: string }>;
-    const tarballPath = path.join(packDirectory, packed.filename);
+    expect(pack.exitCode, `stderr: ${pack.stderr}\nstdout: ${pack.stdout}`).toBe(0);
+    const packed = JSON.parse(pack.stdout) as { filename: string };
+    const tarballPath = path.resolve(packDirectory, packed.filename);
 
     const tarListing = await run('tar', ['-tzf', tarballPath], packDirectory);
     expect(tarListing.exitCode).toBe(0);
@@ -135,13 +135,13 @@ describe('packaged built-in Instruction pages', () => {
     const projectDirectory = await createTemporaryDirectory('instruction-detail-project-');
 
     const pack = await run(
-      'npm',
-      ['pack', '--ignore-scripts', '--json', '--offline', `--pack-destination=${packDirectory}`],
+      'pnpm',
+      ['--config.ignore-scripts=true', 'pack', '--json', `--pack-destination=${packDirectory}`],
       process.cwd()
     );
-    expect(pack.exitCode).toBe(0);
-    const [packed] = JSON.parse(pack.stdout) as Array<{ filename: string }>;
-    const tarballPath = path.join(packDirectory, packed.filename);
+    expect(pack.exitCode, `stderr: ${pack.stderr}\nstdout: ${pack.stdout}`).toBe(0);
+    const packed = JSON.parse(pack.stdout) as { filename: string };
+    const tarballPath = path.resolve(packDirectory, packed.filename);
     await fs.mkdir(path.join(unpackDirectory, 'package'), { recursive: true });
     await run('tar', ['-xzf', tarballPath, '-C', unpackDirectory], unpackDirectory);
     await fs.symlink(

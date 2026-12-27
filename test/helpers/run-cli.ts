@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'child_process';
+import { createHash } from 'crypto';
 import { existsSync, promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -9,6 +10,11 @@ const __dirname = path.dirname(__filename);
 
 const projectRoot = path.resolve(__dirname, '..', '..');
 const cliEntry = path.join(projectRoot, 'dist', 'cli', 'index.js');
+const buildLockPath = path.join(
+  os.tmpdir(),
+  `tspec-build-${createHash('sha256').update(projectRoot).digest('hex').slice(0, 12)}.lock`
+);
+const BUILD_LOCK_TIMEOUT_MS = 120_000;
 const DEFAULT_CLI_TIMEOUT_MS = 30_000;
 // Set to a standalone binary (scripts/binary/build.mjs) to run every CLI test
 // against it instead of `node dist/cli/index.js`.
@@ -43,8 +49,19 @@ function runCommand(command: string, args: string[], options: RunCommandOptions 
     const child = spawn(command, args, {
       cwd: options.cwd ?? projectRoot,
       env: { ...process.env, ...options.env },
-      stdio: 'inherit',
+      stdio: ['ignore', 'pipe', 'pipe'],
       shell: process.platform === 'win32',
+    });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.setEncoding('utf-8');
+    child.stdout?.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr?.setEncoding('utf-8');
+    child.stderr?.on('data', (chunk) => {
+      stderr += chunk;
     });
 
     child.on('error', (error) => reject(error));
@@ -53,7 +70,19 @@ function runCommand(command: string, args: string[], options: RunCommandOptions 
         resolve();
       } else {
         const reason = signal ? `signal ${signal}` : `exit code ${code}`;
-        reject(new Error(`Command failed (${reason}): ${command} ${args.join(' ')}`));
+        const details = [
+          stdout ? `stdout tail:\n${formatOutputTail(stdout)}` : '',
+          stderr ? `stderr tail:\n${formatOutputTail(stderr)}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        reject(
+          new Error(
+            details
+              ? `Command failed (${reason}): ${command} ${args.join(' ')}\n\n${details}`
+              : `Command failed (${reason}): ${command} ${args.join(' ')}`
+          )
+        );
       }
     });
   });
@@ -118,13 +147,43 @@ export function terminateActiveCliChildren(): void {
   }
 }
 
+async function buildCliWithCrossProcessLock(): Promise<void> {
+  const deadline = Date.now() + BUILD_LOCK_TIMEOUT_MS;
+  let handle: fs.FileHandle;
+
+  while (true) {
+    try {
+      handle = await fs.open(buildLockPath, 'wx');
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for CLI build lock: ${buildLockPath}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
+  try {
+    await handle.writeFile(`${process.pid}\n`, 'utf-8');
+    if (!existsSync(cliEntry)) {
+      await runCommand('pnpm', ['run', 'build']);
+    }
+  } finally {
+    await handle.close();
+    await fs.rm(buildLockPath, { force: true });
+  }
+}
+
 export async function ensureCliBuilt() {
   if (existsSync(cliEntry)) {
     return;
   }
 
   if (!buildPromise) {
-    buildPromise = runCommand('pnpm', ['run', 'build']).catch((error) => {
+    buildPromise = buildCliWithCrossProcessLock().catch((error) => {
       buildPromise = undefined;
       throw error;
     });
