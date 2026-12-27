@@ -73,8 +73,22 @@ describe('targeted windows graph workflow', () => {
     expect(workflow.on.workflow_dispatch).toBeNull();
     expect(Object.keys(workflow.jobs)).toEqual(['cold', 'warm']);
     expect(workflow.permissions).toEqual({ actions: 'read', contents: 'read' });
-    for (const job of Object.values(workflow.jobs)) {
-      expect(job['runs-on']).toBe('windows-latest');
+    for (const [jobName, job] of Object.entries(workflow.jobs)) {
+      expect((job as any)['runs-on']).toBe('windows-latest');
+      expect(JSON.stringify((job as any).env ?? {})).not.toContain('runner.');
+      for (const step of (job as any).steps) {
+        if (typeof step.run !== 'string') continue;
+        if (step.run.includes('$TARGETED_STATE_DIRECTORY')) {
+          expect(step.env?.TARGETED_STATE_DIRECTORY).toBe(
+            `\${{ runner.temp }}/targeted-verification/${jobName}`,
+          );
+        }
+        if (step.run.includes('$TARGETED_ARTIFACT_PATH')) {
+          expect(step.env?.TARGETED_ARTIFACT_PATH).toBe(
+            `\${{ runner.temp }}/targeted-verification/${jobName}-evidence.json`,
+          );
+        }
+      }
     }
   });
 
@@ -195,6 +209,41 @@ describe('targeted windows graph workflow', () => {
         const state = JSON.parse(await fsp.readFile(path.join(stateDirectory, `${jobName}.json`), 'utf8'));
         expect(state.stages['queue/init'].startedAt).toBe(expectedCreatedAt);
       }
+    } finally {
+      await fsp.rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('executes the CLI entrypoint when invoked through a symlinked directory', async () => {
+    const tempRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'targeted-symlink-'));
+    try {
+      const realScriptDir = path.join(tempRoot, 'real');
+      const linkScriptDir = path.join(tempRoot, 'link');
+      const stateDirectory = path.join(tempRoot, 'state');
+      await fsp.mkdir(realScriptDir, { recursive: true });
+      await fsp.copyFile(
+        path.join(projectRoot, 'scripts/ci/targeted-verification-evidence.mjs'),
+        path.join(realScriptDir, 'targeted-verification-evidence.mjs'),
+      );
+      await fsp.symlink(realScriptDir, linkScriptDir);
+
+      const startedAt = '2026-12-27T02:00:00.000Z';
+      const result = spawnSync(
+        process.execPath,
+        [
+          path.join(linkScriptDir, 'targeted-verification-evidence.mjs'),
+          'start-stage',
+          '--mode', 'cold',
+          '--stage', 'queue/init',
+          '--state-directory', stateDirectory,
+          '--started-at', startedAt,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr).toBe(0);
+      const state = JSON.parse(await fsp.readFile(path.join(stateDirectory, 'cold.json'), 'utf8'));
+      expect(state.stages['queue/init'].startedAt).toBe(startedAt);
     } finally {
       await fsp.rm(tempRoot, { recursive: true, force: true });
     }
