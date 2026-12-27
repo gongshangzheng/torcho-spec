@@ -18,6 +18,7 @@ import { validateChangeExists } from './workflow/shared.js';
 import type {
   PendingDecision,
   ResearchReverificationBlocker,
+  ReviewConfirmationBlocker,
 } from '../core/change-status-policy.js';
 
 export interface DecideOptions {
@@ -43,6 +44,7 @@ export function resolveChangeNextHint(
   next?: string;
   pendingDecision?: PendingDecision;
   researchBlocker?: ResearchReverificationBlocker;
+  reviewBlocker?: ReviewConfirmationBlocker;
 } {
   const context = loadChangeContext(projectRoot, changeName, undefined, {
     changeDir: getChangeDir(planningHome, changeName),
@@ -53,6 +55,7 @@ export function resolveChangeNextHint(
     ...(status.next ? { next: status.next } : {}),
     ...(status.pendingDecision ? { pendingDecision: status.pendingDecision } : {}),
     ...(status.researchBlocker ? { researchBlocker: status.researchBlocker } : {}),
+    ...(status.reviewBlocker ? { reviewBlocker: status.reviewBlocker } : {}),
   };
 }
 

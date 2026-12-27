@@ -24,7 +24,12 @@ import {
   type PendingDecision,
   type PlanningHomeSummary,
   type ResearchReverificationBlocker,
+  type ReviewConfirmationBlocker,
 } from '../change-status-policy.js';
+import {
+  readReviewConfirmationContext,
+  readReviewSubjects,
+} from '../validation/review-decisions.js';
 import { readProjectConfig, validateConfigRules, type ProjectConfig } from '../project-config.js';
 import { resolveSchemaArtifactFormat } from '../../utils/change-utils.js';
 import { resolvePlanningDir } from '../project-dir.js';
@@ -97,6 +102,8 @@ export interface ChangeContext {
   pendingDecision?: PendingDecision;
   /** Active reverification/invalidated closure blocker on declared CONC/Answer roots. */
   researchBlocker?: ResearchReverificationBlocker;
+  /** Expired or missing review confirmation; process record only, never grants execution authorization. */
+  reviewBlocker?: ReviewConfirmationBlocker;
 }
 
 export interface LoadChangeContextOptions {
@@ -256,6 +263,8 @@ export interface ChangeStatus {
   pendingDecision?: PendingDecision;
   /** Active reverification/invalidated closure blocker on declared CONC/Answer roots. */
   researchBlocker?: ResearchReverificationBlocker;
+  /** Expired or missing review confirmation; process record only, never grants execution authorization. */
+  reviewBlocker?: ReviewConfirmationBlocker;
 }
 
 export interface ArtifactPathSummary {
@@ -368,6 +377,7 @@ export function loadChangeContext(
     projectConfig,
     changeDir,
   });
+  const reviewBlocker = readReviewBlocker(changeDir, metadata);
   const skippedArtifacts = new Set<string>();
   if (metadata?.skip_specs) {
     for (const artifact of graph.getAllArtifacts()) {
@@ -391,7 +401,44 @@ export function loadChangeContext(
     ...(skippedArtifacts.size > 0 ? { skippedArtifacts } : {}),
     ...(pendingDecision ? { pendingDecision } : {}),
     ...(researchBlocker ? { researchBlocker } : {}),
+    ...(reviewBlocker ? { reviewBlocker } : {}),
   };
+}
+
+function readReviewBlocker(
+  changeDir: string,
+  metadata: ChangeMetadata | null | undefined
+): ReviewConfirmationBlocker | undefined {
+  const reviewContract = metadata?.review_contract === true;
+  if (!reviewContract && !fs.existsSync(path.join(changeDir, DECISIONS_FILENAME))) {
+    return undefined;
+  }
+  const subjects = readReviewSubjects(changeDir);
+  if (subjects.proposal === undefined && subjects.spec === undefined) {
+    return undefined;
+  }
+  const { states } = readReviewConfirmationContext(changeDir, subjects);
+  const expired = states.find((state) => state.status === 'expired');
+  if (expired && expired.status === 'expired') {
+    return {
+      subject: expired.subject,
+      status: 'expired',
+      currentHash: expired.currentHash,
+      previousHash: expired.record.subjectHash,
+    };
+  }
+  if (!reviewContract) {
+    return undefined;
+  }
+  const unconfirmed = states.find((state) => state.status === 'unconfirmed');
+  if (unconfirmed && unconfirmed.status === 'unconfirmed') {
+    return {
+      subject: unconfirmed.subject,
+      status: 'unconfirmed',
+      currentHash: unconfirmed.currentHash,
+    };
+  }
+  return undefined;
 }
 
 const DECISIONS_FILENAME = 'decisions.yaml';
@@ -789,6 +836,7 @@ export function formatChangeStatus(
     ...(options.storeId ? { storeId: options.storeId } : {}),
     ...(context.pendingDecision ? { pendingDecision: context.pendingDecision } : {}),
     ...(context.researchBlocker ? { researchBlocker: context.researchBlocker } : {}),
+    ...(context.reviewBlocker ? { reviewBlocker: context.reviewBlocker } : {}),
   });
 
   return {
@@ -802,6 +850,7 @@ export function formatChangeStatus(
     applyRequires,
     ...(context.pendingDecision ? { pendingDecision: context.pendingDecision } : {}),
     ...(context.researchBlocker ? { researchBlocker: context.researchBlocker } : {}),
+    ...(context.reviewBlocker ? { reviewBlocker: context.reviewBlocker } : {}),
     ...(nextStep ? { next: nextStep.sentence } : {}),
     nextSteps: nextStep ? [nextStep.sentence] : [],
     actionContext: buildActionContext({

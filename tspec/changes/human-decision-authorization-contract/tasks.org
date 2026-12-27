@@ -129,15 +129,26 @@ Independently reviewed src/core/specs-apply-org.ts and test/core/specs-apply-org
 :RECORDER: decision-auth-verifier
 :END:
 Accepted by decision-auth-verifier after independent verification.
-* TODO 未定义策略、授权缺口与裁决恢复
+* VERIFY 未定义策略、授权缺口与裁决恢复
 :PROPERTIES:
 :ID: 2423530e-c760-413a-b514-89270de457cf
 :HANDLE: undefined-policy-authorization-gaps
 :DEPENDS_ON: 140f7565-871d-4fa3-816c-66c6df550330
+:DRIVER: orca
 :END:
 实现未定义动作的裁决者与拒绝/暂停策略校验、授权缺口阻塞、可信授权来源引用与决策解决后的下一步恢复，不把 tspec 确认作为权限边界。
 ** Criteria
 验证 ~事实不授权与未定义情形的裁决策略~、~决策展示与恢复下一步~、~按当前环节只提示下一步与反复对话更新~ 场景；覆盖事实/Agent 声明不授权、缺少裁决者/策略失败、pause/reject 行为、core 拒绝或暂停与单步 next。
+** Evidences
+*** [PASS] 2026-12-27T02:14:36.457Z Implemented undefined-policy/non-authorizing-source validation and reviewBlocker next-step recovery
+:PROPERTIES:
+:ID: 60e97585-b003-4a9c-abec-7899197121a9
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 91636f3fa437495078ba08c3deb6043a98f1561ab749c243257251148fe67d7a
+:RECORDED_AT: 2026-12-27T02:14:36.457Z
+:END:
+Closed the remaining gaps for 2423530e on main d4843b64: (1) src/core/validation/validator.ts now rejects non-authorizing authorization_source values (known_information, known-information, evidence, decisions.yaml, decisions, decision, approver, agent, obs, conc, lemma, judgment, reasoning, test) while continuing to enforce required action/resource/scope/approver/authorization_source/version/adjudicator/policy and closed reject/pause policy; (2) src/core/change-status-policy.ts, src/core/artifact-graph/instruction-loader.ts, src/commands/workflow/status.ts, and src/commands/decide.ts now surface ReviewConfirmationBlocker (expired or unconfirmed under review_contract: true; expired only on ordinary Changes) as a single non-authorizing next step behind pendingDecision and researchBlocker, so resolving a pending decision recovers to reconfirming expired subjects before advancing. Added unmocked CLI integration suite test/core/validation/review-authorization-gaps.test.ts (7/7 passed). Verified: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, focused eslint on all 5 src/ files exit 0, vitest 5/5 files 57/57 tests (review-authorization-gaps 7/7, review-decisions 8/8, decision-pending-escalation 9/9, specs-apply-org 16/16, review-template-guidance 17/17; zero mocks), and strict no-cache validation passed. Leaves 807f9523 and cf01b4fb remain gated on 2423530e being independently accepted as DONE.
 * TODO 工作流、Skill 与 instructions 引导更新
 :PROPERTIES:
 :ID: 807f9523-0e1b-45c0-883e-3326ea21ce81
