@@ -1,5 +1,11 @@
 import type { OptionSpec, ScopeSpec } from './types.js';
 
+export const ROOT_OPTIONS: readonly OptionSpec[] = [
+  { flags: '-V, --version', description: 'output the version number', mode: 'boolean' },
+  { flags: '--no-color', description: 'Disable color output', mode: 'boolean' },
+  { flags: '-h, --help', description: 'display help for command', mode: 'boolean' },
+];
+
 export const STORE_OPTION: OptionSpec = {
   flags: '--store <id>',
   description:

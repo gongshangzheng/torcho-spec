@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import { COMMAND_REGISTRY, getCommandDefinition } from './registry.js';
+import { ROOT_OPTIONS } from './scopes.js';
 import type { CommandRegistry, CommandSpec, ScopeSpec } from './types.js';
 
 export interface DiscoveryScopeMetadata {
@@ -45,9 +46,7 @@ function renderRootHelp(): string {
     'AI-native system for spec-driven development',
     '',
     'Options:',
-    '  -V, --version  output the version number',
-    '  --no-color     Disable color output',
-    '  -h, --help     display help for command',
+    ...ROOT_OPTIONS.map((option) => `  ${option.flags.padEnd(13)}  ${option.description}`),
     '',
     'Commands:',
     `  tool         ${tools.verbs.map((verb) => verb.name).join(', ')}`,

@@ -10,7 +10,8 @@ async function createBuildFixture(
   tscSource: string,
   guidanceSourceOverride?: string,
   outputRegistrySourceOverride?: string,
-  outputExceptionsSourceOverride?: string
+  outputExceptionsSourceOverride?: string,
+  commandReferencesSourceOverride?: string
 ): Promise<string> {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-build-budget-'));
   await fs.writeFile(path.join(tempDir, 'package.json'), '{"type":"module"}\n');
@@ -57,6 +58,12 @@ async function createBuildFixture(
     `writeFileSync("dist/core/instruction-guidance.js", ${JSON.stringify(guidanceSourceOverride ?? guidanceSource)});`,
     `writeFileSync("dist/core/output-budget-registry.js", ${JSON.stringify(outputRegistrySourceOverride ?? outputRegistrySource)});`,
     `writeFileSync("dist/core/output-budget-exceptions.js", ${JSON.stringify(outputExceptionsSourceOverride ?? outputExceptionsSource)});`,
+    ...(commandReferencesSourceOverride
+      ? [
+          'mkdirSync("dist/cli", { recursive: true });',
+          `writeFileSync("dist/cli/command-references.js", ${JSON.stringify(commandReferencesSourceOverride)});`,
+        ]
+      : []),
   ].join('\n');
   await fs.mkdir(path.join(tempDir, 'node_modules', 'typescript', 'bin'), { recursive: true });
   await fs.writeFile(
@@ -146,6 +153,40 @@ describe('build instruction budget warning', () => {
       });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('[instruction-budget] check failed: invalid exception table');
+      expect(result.stderr).not.toContain('Build completed successfully');
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails the build when command references are invalid', async () => {
+    const tempDir = await createBuildFixture(
+      'console.log("fake tsc");',
+      undefined,
+      undefined,
+      undefined,
+      [
+        'export function collectDefaultCommandReferenceSurfaces() {',
+        '  return [{ file: "guide.md", text: "invalid" }];',
+        '}',
+        'export function collectCommandReferenceDiagnostics() {',
+        '  return [{ file: "guide.md", line: 2, column: 3, code: "unknown_command", message: "bad command" }];',
+        '}',
+        'export function formatCommandReferenceDiagnostic(diagnostic) {',
+        '  return `${diagnostic.file}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}] ${diagnostic.message}`;',
+        '}',
+      ].join('\n')
+    );
+    try {
+      const result = spawn.sync(process.execPath, ['build.js'], {
+        cwd: tempDir,
+        encoding: 'utf-8',
+      });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('[command-references] guide.md:2:3 [unknown_command] bad command');
+      expect(result.stderr).toContain(
+        '[command-references] check failed: command reference check found 1 diagnostics.'
+      );
       expect(result.stderr).not.toContain('Build completed successfully');
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
