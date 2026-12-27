@@ -41,10 +41,11 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
     .description('List active and archived changes')
     .option('--archived', 'Show only archived changes')
     .option('--all', 'Show both active and archived changes')
+    .option('--state <state>', 'Filter by lifecycle state (planning, active, aborted, completed, cancelled)')
     .option('--sort <order>', 'Sort order: "recent" (default), "name", or "priority"', 'recent')
     .option('--json', 'Output as JSON (for programmatic use)')
     .option('--store <id>', STORE_OPTION_DESCRIPTION)
-    .action(async (options?: { archived?: boolean; all?: boolean; sort?: string; json?: boolean; store?: string }) => {
+    .action(async (options?: { archived?: boolean; all?: boolean; state?: string; sort?: string; json?: boolean; store?: string }) => {
       try {
         const { listCommand } = await import('../../commands/list.js');
         await listCommand(options ?? {});

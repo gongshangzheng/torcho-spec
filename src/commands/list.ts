@@ -4,9 +4,11 @@ import path from 'node:path';
 import { readChangeDecisions } from '../core/change-decisions.js';
 import {
   buildChangeSnapshot,
+  CHANGE_LIFECYCLE_STATES,
   readChangeLifecycleMetadata,
   resolveDependency,
   type ChangeLifecycleMetadataStatus,
+  type ChangeLifecycleState,
   type ChangeSnapshot,
   type ChangeSnapshotEntry,
 } from '../core/change-metadata/lifecycle.js';
@@ -55,6 +57,7 @@ import { getAvailableChanges } from './workflow/shared.js';
 export interface ListCommandOptions {
   archived?: boolean;
   all?: boolean;
+  state?: string;
   sort?: string;
   json?: boolean;
   store?: string;
@@ -234,6 +237,20 @@ export async function listCommand(options: ListCommandOptions = {}): Promise<voi
   }
   const sort = rawSort as ListSort;
 
+  let stateFilter: ChangeLifecycleState = 'active';
+  if (options.state !== undefined) {
+    if (!CHANGE_LIFECYCLE_STATES.includes(options.state as ChangeLifecycleState)) {
+      throw new Error(
+        `Invalid --state value '${options.state}'; expected one of: ${CHANGE_LIFECYCLE_STATES.join(', ')}.`
+      );
+    }
+    stateFilter = options.state as ChangeLifecycleState;
+  }
+
+  if (options.state !== undefined && (options.archived || options.all)) {
+    throw new Error('Cannot combine --state with --archived or --all.');
+  }
+
   if (options.archived || options.all) {
     const coreList = new ListCommand();
     await coreList.execute(root.path, 'changes', {
@@ -313,6 +330,111 @@ export async function listCommand(options: ListCommandOptions = {}): Promise<voi
   }
 
   const storeId = isStoreSelectedRoot(root) ? root.storeId : undefined;
+  if (stateFilter !== 'active') {
+    const planningRoot = path.dirname(root.changesDir);
+    const matchingEntries = Array.from(snapshot.bySlug.values()).filter((entry) => {
+      if (entry.state !== stateFilter) return false;
+      return stateFilter === 'completed' || stateFilter === 'cancelled'
+        ? true
+        : liveDirs.has(entry.changeDir);
+    });
+    const stateResults: Array<{
+      name: string;
+      state: ChangeLifecycleState;
+      lastModified: Date;
+      priority?: OrgTaskPriority;
+      archivePath?: string;
+    }> = [];
+    for (const entry of matchingEntries) {
+      const isArchived = !liveDirs.has(entry.changeDir);
+      const lastModified = await getChangeLastModified(entry.changeDir, isArchived);
+      let priority: OrgTaskPriority | undefined;
+      if (sort === 'priority') {
+        const marker = readChangePriorityMarker(entry.changeDir);
+        if (marker.invalidReason) {
+          throw new Error(formatInvalidChangePriorityMessage(entry.slug, marker.invalidReason));
+        }
+        if (marker.declared) priority = marker.priority;
+      }
+      const archivePath = isArchived
+        ? FileSystemUtils.toPosixPath(path.relative(planningRoot, entry.changeDir))
+        : undefined;
+      stateResults.push({
+        name: entry.slug,
+        state: entry.state,
+        lastModified,
+        ...(priority !== undefined ? { priority } : {}),
+        ...(archivePath !== undefined ? { archivePath } : {}),
+      });
+    }
+    if (sort === 'recent') {
+      stateResults.sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+    } else if (sort === 'priority') {
+      stateResults.sort((a, b) => {
+        const rankDiff = getOrgTaskPriorityRank(a.priority) - getOrgTaskPriorityRank(b.priority);
+        return rankDiff !== 0 ? rankDiff : a.name.localeCompare(b.name);
+      });
+    } else {
+      stateResults.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          {
+            changes: stateResults.map((entry) => ({
+              name: entry.name,
+              state: entry.state,
+              lastModified: entry.lastModified.toISOString(),
+              ...(sort === 'priority' && entry.priority !== undefined
+                ? { priority: entry.priority }
+                : {}),
+              ...(entry.archivePath !== undefined ? { archivePath: entry.archivePath } : {}),
+            })),
+            counts,
+            ...(warnings.length > 0 ? { warnings } : {}),
+            root: toRootOutput(root),
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    const headerLabel = `${stateFilter.toUpperCase()} CHANGE`;
+    const isTerminal = stateFilter === 'completed' || stateFilter === 'cancelled';
+    const nameWidth = Math.max(headerLabel.length, ...stateResults.map((row) => row.name.length));
+    const stateWidth = Math.max('STATE'.length, ...stateResults.map((row) => row.state.length));
+    console.log(
+      isTerminal
+        ? `${headerLabel.padEnd(nameWidth)}   ${'STATE'.padEnd(stateWidth)}   ARCHIVE`.trimEnd()
+        : `${headerLabel.padEnd(nameWidth)}   STATE`.trimEnd()
+    );
+    for (const row of stateResults) {
+      console.log(
+        isTerminal
+          ? `${row.name.padEnd(nameWidth)}   ${row.state.padEnd(stateWidth)}   ${row.archivePath ?? ''}`.trimEnd()
+          : `${row.name.padEnd(nameWidth)}   ${row.state}`.trimEnd()
+      );
+    }
+    console.log('');
+    console.log(
+      `Active: ${counts.active} · Planning: ${counts.planning} · Aborted: ${counts.aborted}  (--state <state>)`
+    );
+    for (const warning of warnings) {
+      console.log('');
+      if (warning.code === 'nested_change_directory') {
+        console.log(`Warning: ${warning.message}`);
+      } else if (warning.code === 'invalid_tasks_file') {
+        console.log(`Warning: ${warning.name}: invalid tasks file: ${warning.message}`);
+      } else {
+        console.log(`Warning: ${warning.name}: invalid lifecycle metadata: ${warning.message}`);
+      }
+    }
+    return;
+  }
+
   let projectConfig = null;
   try {
     projectConfig = readProjectConfig(root.path);
