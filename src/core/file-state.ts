@@ -181,18 +181,6 @@ export async function pathIsFile(filePath: string): Promise<boolean> {
   }
 }
 
-// Deliberately not FileSystemUtils.directoryExists: that variant
-// debug-logs non-ENOENT failures, which is noise inside prompt
-// validators, and pathIsFile has no FileSystemUtils equivalent - the
-// silent symmetric pair lives here.
-export async function pathIsDirectory(dirPath: string): Promise<boolean> {
-  try {
-    return (await fs.stat(dirPath)).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 async function sleep(milliseconds: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
