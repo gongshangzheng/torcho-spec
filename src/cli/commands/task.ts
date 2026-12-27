@@ -231,7 +231,7 @@ export function registerTaskCommand(
           'Insert as the previous sibling before a task selector (position or id:<org-id>)'
         )
         .option('--handle <slug>', 'Optional Change-unique semantic :HANDLE: slug (conflicts gain a UUID-derived suffix)')
-        .requiredOption('--title <text>', 'Task title')
+        .option('--title <text>', 'Task title')
         .option('--description <org>', 'Task description body')
         .option('--criteria <org>', 'Acceptance criteria body (required before recording evidence or marking DONE)')
         .option('--depends-on <ids>', 'Comma-separated dependency task selectors')
@@ -240,6 +240,8 @@ export function registerTaskCommand(
         .option('--resources <names>', 'Comma-separated exclusive resource names')
         .option('--driver <name>', 'Preferred dispatch driver')
         .option('--priority <level>', 'Optional leaf :PRIORITY: (high, normal, or low)')
+        .option('--input <json>', 'Inline JSON object or non-empty array of tasks (mutually exclusive with --input-file and single-item flags)')
+        .option('--input-file <path>', 'Path to a JSON file containing a task object or non-empty array (mutually exclusive with --input and single-item flags)')
     )
   );
   addTaskHintFlags(createCmd);

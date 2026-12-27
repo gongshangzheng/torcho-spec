@@ -3973,6 +3973,174 @@ export function planOrgTaskMutation(
   return planOrgTaskMutationInternal(content, sourcePath, mutation, commit).plan;
 }
 
+function planOrgTaskCreateManyInternal(
+  content: string,
+  sourcePath: string,
+  items: CreateOrgTaskMutation[],
+  commit?: { previewHash?: string }
+): PlannedOrgTaskEdit<OrgTaskMutationPlan> {
+  if (items.length === 0) {
+    throw new OrgTaskEditError(
+      'task create input must contain at least one task object.',
+      'invalid_create_input'
+    );
+  }
+  const normalizedItems = items.map((item) => normalizeMutation(item) as CreateOrgTaskMutation);
+  const seenPositions = new Set<string>();
+  for (let index = 0; index < normalizedItems.length; index++) {
+    const item = normalizedItems[index];
+    if (item.id && seenPositions.has(item.id)) {
+      throw new OrgTaskEditError(
+        `Duplicate task position '${item.id}' in create input (item ${index + 1}).`,
+        'conflicting_create_position',
+        { fix: 'Assign distinct positions or use --before/--after anchors for each item.' }
+      );
+    }
+    if (item.id) seenPositions.add(item.id);
+  }
+
+  const snapshotHash = computeSnapshotHash(content);
+  const seed =
+    commit?.previewHash?.match(/^[a-f0-9]{64}@([a-f0-9]{32})$/)?.[1] ??
+    randomBytes(16).toString('hex');
+  const baseHash = createHash('sha256')
+    .update(stableStringify({ snapshotHash, operation: 'create-many', items: normalizedItems }), 'utf8')
+    .digest('hex');
+  const previewHash = `${createHash('sha256').update(baseHash).update(seed).digest('hex')}@${seed}`;
+  if (commit?.previewHash !== undefined && previewHash !== commit.previewHash) {
+    throw new OrgTaskEditError(
+      `Preview hash mismatch for ${sourcePath}: the file or mutation parameters changed since preview.`,
+      'preview_hash_mismatch',
+      { fix: 'Re-run with --preview to inspect the current diff and obtain a fresh previewHash.' }
+    );
+  }
+
+  const beforeDoc = parseOrgTasksDocumentOrEmpty(content, sourcePath);
+  const wasEmpty = content.replace(/^\uFEFF/, '') === '';
+  let currentDoc = beforeDoc;
+  let nextContent = content;
+  const created: Array<Record<string, unknown>> = [];
+  const reopenedParents: Array<{ orgId: string; position: string; from: string; to: string }> = [];
+  const materializedAncestors: ReturnType<typeof repairMaterializedAncestors>['repairs'] = [];
+  let usesPosition = false;
+  let positionalField: string | undefined;
+
+  for (let index = 0; index < normalizedItems.length; index++) {
+    const resolvedResult = resolveMutationSelectors(currentDoc, normalizedItems[index]);
+    if (resolvedResult.usesPosition) {
+      usesPosition = true;
+      positionalField ??= resolvedResult.positionalField;
+    }
+    if (usesPosition && commit && commit.previewHash === undefined) {
+      const field = positionalField ?? 'task selector';
+      throw new OrgTaskEditError(
+        `Writing with the positional ${field} '${field === '--depends-on' ? 'value' : 'selector'}' requires --preview and a matching --preview-hash. Step 1: re-run with --preview to get previewHash; step 2: re-run with --preview-hash <hash> (or pass id:<org-id> for ${field}).`,
+        'position_preview_required',
+        {
+          fix: `Step 1: re-run the same command with --preview; step 2: re-run with --preview-hash <hash> (or use id:<org-id> for ${field}).`,
+        }
+      );
+    }
+    const resolved = resolvedResult.resolved as CreateOrgTaskMutation;
+    const itemSeed = createHash('sha256').update(seed).update(`:${index}`).digest('hex').slice(0, 32);
+    const applied = applyCreate(currentDoc, resolved, itemSeed);
+    const itemContent = serializeDocument(applied.nextLines, {
+      hasBom: currentDoc.hasBom,
+      eol: currentDoc.eol,
+      trailingNewline: currentDoc.trailingNewline,
+      wasEmpty: index === 0 ? wasEmpty : false,
+    });
+    const repaired = repairMaterializedAncestors(
+      itemContent,
+      sourcePath,
+      resolved,
+      applied.details,
+      currentDoc
+    );
+    nextContent = repaired.content;
+    currentDoc = parseOrgTasksDocument(nextContent, sourcePath);
+    if (repaired.repairs.length > 0) {
+      materializedAncestors.push(...repaired.repairs);
+      for (const repair of repaired.repairs) {
+        if (repair.from === 'DONE' && repair.to === 'DOING') {
+          const position = currentDoc.tasks.find(({ task }) => task.id === repair.orgId)?.task.position;
+          if (position !== undefined) {
+            reopenedParents.push({ orgId: repair.orgId, position, from: repair.from, to: repair.to });
+          }
+        }
+      }
+    }
+    created.push(applied.details);
+  }
+
+  const changed = nextContent !== content;
+  const { nextDoc, beforeGraph, nextGraph } = validateCandidateSnapshot(
+    beforeDoc,
+    nextContent,
+    sourcePath,
+    'create'
+  );
+  const executionConflicts =
+    beforeGraph && nextGraph ? computeExecutionConflicts(nextDoc, beforeGraph, nextGraph) : [];
+  if (executionConflicts.length > 0 && commit) {
+    const detail = formatExecutionConflictSummary(executionConflicts);
+    throw new OrgTaskEditError(
+      `Execution conflict: change would add unsatisfied prerequisites to ${executionConflicts.length} active or completed task(s): ${detail}.`,
+      'execution_conflict'
+    );
+  }
+
+  const createdIds = created
+    .map((entry) => entry.orgId)
+    .filter((id): id is string => typeof id === 'string');
+  return {
+    plan: {
+      operation: 'create',
+      snapshotHash,
+      previewHash,
+      nextContent,
+      summary: `Create ${normalizedItems.length} tasks (${createdIds.join(', ')})`,
+      preview: changed ? buildDiffPreview(content, nextContent) : '',
+      changed,
+      details: {
+        count: normalizedItems.length,
+        taskIds: createdIds,
+        created,
+        ...(reopenedParents.length ? { reopenedParents } : {}),
+        ...(materializedAncestors.length ? { materializedAncestors } : {}),
+        ...(executionConflicts.length > 0 ? { executionConflicts } : {}),
+      },
+    },
+    beforeDoc,
+    ...(executionConflicts.length > 0 ? { executionConflicts } : {}),
+    nextDoc,
+    ...(nextGraph ? { nextGraph } : {}),
+  };
+}
+
+export function planOrgTaskCreateMany(
+  content: string,
+  sourcePath: string,
+  items: CreateOrgTaskMutation[],
+  commit?: { previewHash?: string }
+): OrgTaskMutationPlan {
+  return planOrgTaskCreateManyInternal(content, sourcePath, items, commit).plan;
+}
+
+export async function applyOrgTaskCreateMany(
+  sourcePath: string,
+  items: CreateOrgTaskMutation[],
+  options: ApplyOrgTaskMutationOptions = {}
+): Promise<OrgTaskMutationResult> {
+  return commitOrgTaskEdit(
+    sourcePath,
+    (content, resolvedSourcePath, commit) =>
+      planOrgTaskCreateManyInternal(content, resolvedSourcePath, items, commit),
+    options,
+    true
+  );
+}
+
 const STABLE_SELECTOR_PREFIX = 'id:';
 
 function normalizeOrgTaskBatchRequest(request: OrgTaskBatchRequest): OrgTaskBatchRequest {
