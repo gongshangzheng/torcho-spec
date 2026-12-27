@@ -1525,7 +1525,7 @@ describe('org-task-graph Mermaid export', () => {
     const rendered = renderOrgTaskGraphMermaid(graph);
     const source = rendered.source;
 
-    expect(source.startsWith('%% OpenSpec Org task tree and dependency graph.')).toBe(true);
+    expect(source.startsWith('%% torcho-spec Org task tree and dependency graph.')).toBe(true);
     expect(source).toContain('\nflowchart TD\n');
     expect(rendered.depth).toBeNull();
     expect(rendered.visibleTaskIds).toEqual([

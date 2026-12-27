@@ -80,7 +80,7 @@ describe('Warp integration', () => {
         expect(content).not.toMatch(/\/opsx[:\-]|\$openspec-/);
       }
       // The shared copy carries the single tspec router skill.
-      expect(await fs.readFile(skillPath('tspec'), 'utf8')).toContain('tspec change list --json');
+      expect(await fs.readFile(skillPath('tspec'), 'utf8')).toContain('tspec change list [--state <planning|active|aborted|completed|cancelled>] --json');
       expect((await fs.readdir(projectPath)).sort()).toEqual(['.agents', 'tspec']);
       expect(getConfiguredTools(projectPath)).toEqual(['warp']);
       expect(getToolSkillStatus(projectPath, 'warp').configured).toBe(true);
