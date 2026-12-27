@@ -21,6 +21,17 @@
 :RECORDED_AT: 2026-12-24T14:36:11.223Z
 :END:
 在 main 工作树接入帮助改动后，从当前源文件快照构建并独立复验：Vitest 三文件 16/16，覆盖只列可见业务子命令、隐藏命令不泄露、隐式 help 路由及叶子完整帮助；构建、ESLint、严格 Change 校验均通过。
+*** [PASS] 2026-12-27T02:11:46.699Z Independent verifier (cli-inst-reg-verifier) pass on ad120a49 for task-help-leaf-detail
+:PROPERTIES:
+:ID: 89556160-2723-4e8f-86d4-536c6f56768a
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 1f36cc5d71682244ba1f02d3a4e942459934a2a4f753bcfb57e048408a48bee9
+:RECORDED_AT: 2026-12-27T02:11:46.699Z
+:STAGE: independent
+:RECORDER: cli-inst-reg-verifier
+:END:
+Independently verified cli-instruction-registry/task-help-leaf-detail (8d2533ea) on origin/main ad120a49 against Scenario: 任务组帮助收敛 and Scenario: 叶子帮助保持完整. Live probes confirmed ~node bin/tspec.js task --help~ lists only registered visible business subcommand names (omitting implicit help, args, options, and per-command descriptions) plus the single drill-down hint line, and ~node bin/tspec.js task next --help~, ~node bin/tspec.js task split --help~, and ~node bin/tspec.js task create --help~ retain complete descriptions, arguments, options, and examples. Vitest passed 3/3 files 17/17 tests: test/cli-e2e/task-group-help.test.ts (5/5), test/commands/task-group-help-visibility.test.ts (2/2), and test/cli/command-definitions.test.ts (10/10). Recorded with distinct independent recorder cli-inst-reg-verifier (task 8d2533ea has no :DRIVER: property).
 * DONE 建立默认指引注册表与预算检查
 :PROPERTIES:
 :ID: b477d0e4-7c17-41f7-a58e-295e80c8e09e
