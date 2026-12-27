@@ -123,6 +123,87 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
       }
     });
 
+  const dependency = change
+    .command('dependency')
+    .description('List and edit change depends_on relationships');
+
+  dependency
+    .command('list <slug>')
+    .description('List declared dependencies of a change')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, options?: { json?: boolean; store?: string; cwd?: string }) => {
+      try {
+        const { changeDependencyListCommand } = await import('../../commands/change-dependency.js');
+        await changeDependencyListCommand(slug, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: slug, dependencies: [], root: null },
+          fallbackCode: 'change_dependency_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  dependency
+    .command('add <slug> <dep...>')
+    .description('Add one or more dependency slugs or UUIDs to a change')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, deps: string[], options?: { json?: boolean; store?: string; cwd?: string }) => {
+      try {
+        const { changeDependencyAddCommand } = await import('../../commands/change-dependency.js');
+        await changeDependencyAddCommand(slug, deps, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: slug, dependencies: [], root: null },
+          fallbackCode: 'change_dependency_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  dependency
+    .command('remove <slug> <dep...>')
+    .description('Remove one or more dependency slugs or UUIDs from a change')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, deps: string[], options?: { json?: boolean; store?: string; cwd?: string }) => {
+      try {
+        const { changeDependencyRemoveCommand } = await import('../../commands/change-dependency.js');
+        await changeDependencyRemoveCommand(slug, deps, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: slug, dependencies: [], root: null },
+          fallbackCode: 'change_dependency_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  dependency
+    .command('set <slug> [dep...]')
+    .description('Replace all declared dependencies of a change (or pass --clear)')
+    .option('--clear', 'Remove all declared dependencies')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, deps: string[], options?: { clear?: boolean; json?: boolean; store?: string; cwd?: string }) => {
+      try {
+        const { changeDependencySetCommand } = await import('../../commands/change-dependency.js');
+        await changeDependencySetCommand(slug, deps, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: slug, dependencies: [], root: null },
+          fallbackCode: 'change_dependency_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
   change
     .command('validate [change-name]')
     .description('Validate change proposals')
