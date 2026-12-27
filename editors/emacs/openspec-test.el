@@ -120,7 +120,7 @@ Returns plist `(:project-dir DIR :change \"demo\" :tasks-path PATH)'."
                   (concat "XDG_CONFIG_HOME=" (expand-file-name ".config" home-dir))
                   (concat "XDG_DATA_HOME=" (expand-file-name ".local/share" home-dir))
                   (concat "XDG_STATE_HOME=" (expand-file-name ".local/state" home-dir))
-                  "OPENSPEC_TELEMETRY=0"
+                  "TSPEC_TELEMETRY=0"
                   "DO_NOT_TRACK=1"
                   "OPEN_SPEC_INTERACTIVE=0"
                   "TSPEC_SKILLS_SCOPE=project")
