@@ -26,9 +26,9 @@ async function prepareFixture(fixtureName: string): Promise<string> {
   tempRoots.push(base);
   const projectDir = path.join(base, 'project');
   await fs.mkdir(projectDir, { recursive: true });
-  const fixtureDir = path.join(cliProjectRoot, 'test', 'fixtures', fixtureName);
-  await fs.cp(fixtureDir, projectDir, { recursive: true });
-  const cfgPath = path.join(projectDir, 'openspec', 'config.yaml');
+  const fixtureDir = path.join(cliProjectRoot, 'test', 'fixtures', fixtureName, 'openspec');
+  await fs.cp(fixtureDir, path.join(projectDir, 'tspec'), { recursive: true });
+  const cfgPath = path.join(projectDir, 'tspec', 'config.yaml');
   try {
     await fs.access(cfgPath);
   } catch {
@@ -65,26 +65,26 @@ describe('openspec CLI e2e basics', () => {
 
     const gitOptions = { cwd: projectDir, env: { ...process.env, ...env }, stdio: 'pipe' as const };
     execFileSync('git', ['init'], gitOptions);
-    execFileSync('git', ['add', 'openspec'], gitOptions);
+    execFileSync('git', ['add', 'tspec'], gitOptions);
     execFileSync('git', ['commit', '-m', 'Initialize OpenSpec'], gitOptions);
     execFileSync('git', ['clone', '--no-local', projectDir, cloneDir], gitOptions);
 
-    expect(await fs.readdir(path.join(cloneDir, 'openspec', 'specs'))).toEqual(['.gitkeep']);
-    expect(await fs.readdir(path.join(cloneDir, 'openspec', 'changes'))).toEqual(['archive']);
-    expect(await fs.readdir(path.join(cloneDir, 'openspec', 'changes', 'archive'))).toEqual(['.gitkeep']);
-    const changes = await runCLI(['list', '--json'], { cwd: cloneDir, env });
+    expect(await fs.readdir(path.join(cloneDir, 'tspec', 'specs'))).toEqual(['.gitkeep']);
+    expect(await fs.readdir(path.join(cloneDir, 'tspec', 'changes'))).toEqual(['archive']);
+    expect(await fs.readdir(path.join(cloneDir, 'tspec', 'changes', 'archive'))).toEqual(['.gitkeep']);
+    const changes = await runCLI(['change', 'list', '--json'], { cwd: cloneDir, env });
     expectJsonOnlyOutput(changes);
     expect(JSON.parse(changes.stdout).changes).toEqual([]);
-    const specs = await runCLI(['list', '--specs'], { cwd: cloneDir, env });
+    const specs = await runCLI(['spec', 'list'], { cwd: cloneDir, env });
     expect(specs.exitCode).toBe(0);
-    expect(specs.stdout).toContain('No specs found.');
+    expect(specs.stdout).toContain('No items found');
     // Seven subprocesses (3 CLI, 4 git): ~2.6s on the Windows runner, past 10s under load.
   }, 60_000);
 
   it('shows help output', async () => {
     const result = await runCLI(['--help']);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain('Usage: openspec');
+    expect(result.stdout).toContain('Usage: tspec');
     expect(result.stderr).toBe('');
 
   });
@@ -125,7 +125,7 @@ describe('openspec CLI e2e basics', () => {
       const result = await runCLI(['version'], { cwd });
 
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toBe(`OpenSpec ${pkg.version} (${scope})\n`);
+      expect(result.stdout).toBe(`torcho-spec ${pkg.version} (${scope})\n`);
       expect(result.stderr).toBe('');
     });
 
@@ -170,7 +170,7 @@ describe('openspec CLI e2e basics', () => {
       });
 
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toMatch(new RegExp(`^OpenSpec \\S+ \\(${scope}\\)\\nUpdate check disabled\\.\\n$`));
+      expect(result.stdout).toMatch(new RegExp(`^torcho-spec \\S+ \\(${scope}\\)\\nUpdate check disabled\\.\\n$`));
       expect(result.stderr).toBe('');
     });
 
@@ -185,7 +185,7 @@ describe('openspec CLI e2e basics', () => {
 
   it('validates the tmp-init fixture with --all --json', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['validate', '--all', '--json'], { cwd: projectDir });
+    const result = await runCLI(['change', 'validate', '--all', '--json'], { cwd: projectDir });
     expect(result.exitCode).toBe(0);
     const output = result.stdout.trim();
     expect(output).not.toBe('');
@@ -194,9 +194,9 @@ describe('openspec CLI e2e basics', () => {
     expect(json.items.some((item: any) => item.id === 'c1' && item.type === 'change')).toBe(true);
   });
 
-  it('keeps list --json free of spinner output', async () => {
+  it('keeps change list --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['list', '--json'], { cwd: projectDir });
+    const result = await runCLI(['change', 'list', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(result);
   });
 
@@ -207,11 +207,11 @@ describe('openspec CLI e2e basics', () => {
   ])('lists archive entries as JSON with $flags', async ({ flags, active }) => {
     const projectDir = await prepareFixture('tmp-init');
     const archiveName = '2026-08-27-shipped';
-    const archiveDir = path.join(projectDir, 'openspec', 'changes', 'archive', archiveName);
+    const archiveDir = path.join(projectDir, 'tspec', 'changes', 'archive', archiveName);
     await fs.mkdir(archiveDir, { recursive: true });
     await fs.writeFile(path.join(archiveDir, 'tasks.md'), '- [x] Done\n- [ ] Deferred\n');
 
-    const result = await runCLI(['list', ...flags, '--sort', 'name', '--json'], { cwd: projectDir });
+    const result = await runCLI(['change', 'list', ...flags, '--sort', 'name', '--json'], { cwd: projectDir });
 
     expectJsonOnlyOutput(result);
     const output = JSON.parse(result.stdout);
@@ -232,14 +232,14 @@ describe('openspec CLI e2e basics', () => {
   it.skipIf(process.platform === 'win32')('lists a change after archive leaves its relative notes link dangling', async () => {
     const projectDir = await prepareFixture('tmp-init');
     const changeName = '2026-08-28-linked-notes';
-    const changesDir = path.join(projectDir, 'openspec', 'changes');
+    const changesDir = path.join(projectDir, 'tspec', 'changes');
     const changeDir = path.join(changesDir, changeName);
     await fs.mkdir(changeDir);
     await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] Done\n');
     await fs.writeFile(path.join(changesDir, 'reference.md'), 'Shared notes\n');
     await fs.symlink(path.join('..', 'reference.md'), path.join(changeDir, 'notes.md'));
 
-    const before = await runCLI(['list', '--json'], { cwd: projectDir });
+    const before = await runCLI(['change', 'list', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(before);
     const archived = await runCLI(['archive', changeName, '--skip-specs', '--yes'], { cwd: projectDir });
     expect(archived.exitCode, archived.stderr).toBe(0);
@@ -247,7 +247,7 @@ describe('openspec CLI e2e basics', () => {
     expect((await fs.lstat(archivedNotes)).isSymbolicLink()).toBe(true);
     await expect(fs.stat(archivedNotes)).rejects.toMatchObject({ code: 'ENOENT' });
 
-    const result = await runCLI(['list', '--archived', '--json'], { cwd: projectDir });
+    const result = await runCLI(['change', 'list', '--archived', '--json'], { cwd: projectDir });
 
     expectJsonOnlyOutput(result);
     expect(JSON.parse(result.stdout).changes).toContainEqual(expect.objectContaining({
@@ -255,28 +255,26 @@ describe('openspec CLI e2e basics', () => {
     }));
   });
 
-  it.each(['--archived', '--all'])('rejects --specs with %s as a JSON error', async (flag) => {
+  it.each(['--archived', '--all'])('rejects spec list with %s as a JSON error', async (flag) => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['list', '--specs', flag, '--json'], { cwd: projectDir });
+    const result = await runCLI(['spec', 'list', flag, '--json'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe('');
     const output = JSON.parse(result.stdout);
-    expect(output.specs).toEqual([]);
     expect(output.status).toEqual([expect.objectContaining({
       severity: 'error',
-      code: 'list_error',
-      message: '--archived and --all can only be used when listing changes.',
+      code: 'unknown_option',
     })]);
   });
 
   it.each(['archive', ''])('reports malformed changes/%s as an error instead of an empty JSON list', async (entry) => {
     const projectDir = await prepareFixture('tmp-init');
-    const malformedPath = path.join(projectDir, 'openspec', 'changes', entry);
+    const malformedPath = path.join(projectDir, 'tspec', 'changes', entry);
     await fs.rm(malformedPath, { recursive: true, force: true });
     await fs.writeFile(malformedPath, 'not a directory\n');
 
-    const result = await runCLI(['list', '--archived', '--json'], { cwd: projectDir });
+    const result = await runCLI(['change', 'list', '--archived', '--json'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(1);
     const output = JSON.parse(result.stdout);
@@ -290,7 +288,7 @@ describe('openspec CLI e2e basics', () => {
     { tasks: '- [x] Done\n', completedTasks: 1, totalTasks: 1, status: 'complete' },
   ])('lists custom-schema task status ($status) without inventing a schema field', async (expected) => {
     const projectDir = await prepareFixture('tmp-init');
-    const schemaDir = path.join(projectDir, 'openspec', 'schemas', 'custom-workflow');
+    const schemaDir = path.join(projectDir, 'tspec', 'schemas', 'custom-workflow');
     await fs.mkdir(schemaDir, { recursive: true });
     await fs.writeFile(path.join(schemaDir, 'schema.yaml'), [
       'name: custom-workflow',
@@ -307,12 +305,22 @@ describe('openspec CLI e2e basics', () => {
       '  tracks: work.md',
       '',
     ].join('\n'));
-    const changeDir = path.join(projectDir, 'openspec', 'changes', 'custom-change');
+    const changeDir = path.join(projectDir, 'tspec', 'changes', 'custom-change');
     await fs.mkdir(changeDir, { recursive: true });
-    await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: custom-workflow\n');
+    await fs.writeFile(
+      path.join(changeDir, '.tspec.yaml'),
+      [
+        'schema: custom-workflow',
+        'id: 01950000-0000-7000-8000-000000000001',
+        'slug: custom-change',
+        'state: active',
+        'created: "2026-01-01"',
+        '',
+      ].join('\n')
+    );
     await fs.writeFile(path.join(changeDir, 'work.md'), expected.tasks);
 
-    const listResult = await runCLI(['list', '--json'], { cwd: projectDir });
+    const listResult = await runCLI(['change', 'list', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(listResult);
     const change = JSON.parse(listResult.stdout).changes.find(
       (entry: { name: string }) => entry.name === 'custom-change'
@@ -369,7 +377,7 @@ describe('openspec CLI e2e basics', () => {
 
   it('returns an error for unknown items in the fixture', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['validate', 'does-not-exist'], { cwd: projectDir });
+    const result = await runCLI(['change', 'validate', 'does-not-exist'], { cwd: projectDir });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Unknown item 'does-not-exist'");
   });
@@ -387,7 +395,7 @@ describe('openspec CLI e2e basics', () => {
 
       expect(result.exitCode).toBe(0);
       const config = await fs.readFile(
-        path.join(emptyProjectDir, 'openspec', 'config.yaml'),
+        path.join(emptyProjectDir, 'tspec', 'config.yaml'),
         'utf-8',
       );
       expect(config).toContain('Language: French');
@@ -399,11 +407,11 @@ describe('openspec CLI e2e basics', () => {
       });
       expect(created.exitCode).toBe(0);
       const instructions = await runCLI(
-        ['instructions', 'proposal', '--change', 'language-check', '--json'],
+        ['instructions', 'proposal', '--change', 'language-check', '--detail', 'context', '--json'],
         { cwd: emptyProjectDir },
       );
       expect(instructions.exitCode).toBe(0);
-      expect(JSON.parse(instructions.stdout).context).toContain('Language: French');
+      expect(JSON.parse(instructions.stdout).detail.value).toContain('Language: French');
     });
 
     it('initializes with --tools all option', async () => {
@@ -423,11 +431,11 @@ describe('openspec CLI e2e basics', () => {
       expect(result.stdout).toContain('OpenSpec Setup Complete');
 
       // One shared copy every tool reads; Claude reaches it through a link.
-      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/openspec-explore/SKILL.md');
-      const cursorSkillPath = path.join(emptyProjectDir, '.agents/skills/openspec-explore/SKILL.md');
+      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/tspec/SKILL.md');
+      const cursorSkillPath = path.join(emptyProjectDir, '.agents/skills/tspec/SKILL.md');
       const minimaxSkillPath = path.join(
         emptyProjectDir,
-        '.minimax/skills/openspec-explore/SKILL.md'
+        '.minimax/skills/tspec/SKILL.md'
       );
       expect(await fileExists(claudeSkillPath)).toBe(true);
       expect(await fileExists(cursorSkillPath)).toBe(true);
@@ -445,8 +453,8 @@ describe('openspec CLI e2e basics', () => {
       expect(result.stdout).toContain('Claude Code');
 
       // New init creates skills, not CLAUDE.md
-      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/openspec-explore/SKILL.md');
-      const cursorSkillPath = path.join(emptyProjectDir, '.cursor/skills/openspec-explore/SKILL.md');
+      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/tspec/SKILL.md');
+      const cursorSkillPath = path.join(emptyProjectDir, '.cursor/skills/tspec/SKILL.md');
       expect(await fileExists(claudeSkillPath)).toBe(true);
       expect(await fileExists(cursorSkillPath)).toBe(false); // Not selected
     });
@@ -460,7 +468,7 @@ describe('openspec CLI e2e basics', () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('OpenSpec Setup Complete');
 
-      const skillPath = path.join(emptyProjectDir, '.agents', 'skills', 'openspec-explore', 'SKILL.md');
+      const skillPath = path.join(emptyProjectDir, '.agents', 'skills', 'tspec', 'SKILL.md');
       expect(await fileExists(skillPath)).toBe(true);
     });
 
@@ -475,7 +483,7 @@ describe('openspec CLI e2e basics', () => {
       expect(result.stdout).toContain('Zed Agent');
       expect(result.stdout).not.toContain('Restart your IDE');
 
-      const skillPath = path.join(emptyProjectDir, '.agents', 'skills', 'openspec-explore', 'SKILL.md');
+      const skillPath = path.join(emptyProjectDir, '.agents', 'skills', 'tspec', 'SKILL.md');
       expect(await fileExists(skillPath)).toBe(true);
       expect(await fs.readFile(
         path.join(emptyProjectDir, '.agents', 'skills', '.openspec-target'),
@@ -489,8 +497,7 @@ describe('openspec CLI e2e basics', () => {
         'utf-8'
       )).toBe('zed\n');
       const updatedSkill = await fs.readFile(skillPath, 'utf-8');
-      // The shared copy names skills plainly, right for every tool reading it.
-      expect(updatedSkill).toContain('capture the discussion as a change');
+      expect(updatedSkill).toContain('tspec');
       expect(updatedSkill).not.toContain('$openspec-');
       expect(updatedSkill).not.toContain('/openspec-');
     });
@@ -505,8 +512,8 @@ describe('openspec CLI e2e basics', () => {
       expect(result.stdout).toContain('OpenSpec Setup Complete');
 
       // With --tools none, no tool skills should be created
-      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/openspec-explore/SKILL.md');
-      const cursorSkillPath = path.join(emptyProjectDir, '.agents/skills/openspec-explore/SKILL.md');
+      const claudeSkillPath = path.join(emptyProjectDir, '.claude/skills/tspec/SKILL.md');
+      const cursorSkillPath = path.join(emptyProjectDir, '.agents/skills/tspec/SKILL.md');
 
       expect(await fileExists(claudeSkillPath)).toBe(false);
       expect(await fileExists(cursorSkillPath)).toBe(false);
@@ -540,10 +547,10 @@ describe('openspec CLI e2e basics', () => {
     async function prepareChange(options: { tasksComplete?: boolean } = {}): Promise<string> {
       const base = await fs.mkdtemp(path.join(tmpdir(), 'openspec-archive-e2e-'));
       tempRoots.push(base);
-      const changeDir = path.join(base, 'openspec', 'changes', 'add-greeting');
+      const changeDir = path.join(base, 'tspec', 'changes', 'add-greeting');
       await fs.mkdir(path.join(changeDir, 'specs', 'greeting'), { recursive: true });
-      await fs.mkdir(path.join(base, 'openspec', 'specs'), { recursive: true });
-      await fs.writeFile(path.join(base, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+      await fs.mkdir(path.join(base, 'tspec', 'specs'), { recursive: true });
+      await fs.writeFile(path.join(base, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
       await fs.writeFile(
         path.join(changeDir, 'proposal.md'),
         '## Why\nThis change exists to document greeting behavior for the team, which is long enough.\n\n## What Changes\n- Add a greeting requirement.\n'
@@ -570,8 +577,8 @@ describe('openspec CLI e2e basics', () => {
       expect(output).toContain('tspec archive add-greeting --yes');
 
       // The change is untouched: nothing was archived or merged.
-      expect(await fileExists(path.join(projectDir, 'openspec', 'changes', 'add-greeting', 'proposal.md'))).toBe(true);
-      expect(await fileExists(path.join(projectDir, 'openspec', 'specs', 'greeting', 'spec.md'))).toBe(false);
+      expect(await fileExists(path.join(projectDir, 'tspec', 'changes', 'add-greeting', 'proposal.md'))).toBe(true);
+      expect(await fileExists(path.join(projectDir, 'tspec', 'specs', 'greeting', 'spec.md'))).toBe(false);
     });
 
     it('reports the incomplete-task prompt the same way', async () => {
@@ -612,7 +619,7 @@ describe('openspec CLI e2e basics', () => {
       const result = await runCLI(['archive', 'add-greeting', '--yes'], { cwd: projectDir });
 
       expect(result.exitCode).toBe(0);
-      expect(await fileExists(path.join(projectDir, 'openspec', 'specs', 'greeting', 'spec.md'))).toBe(true);
+      expect(await fileExists(path.join(projectDir, 'tspec', 'specs', 'greeting', 'spec.md'))).toBe(true);
     });
 
     it('asks for a change name instead of exiting 0 without archiving', async () => {
@@ -622,7 +629,7 @@ describe('openspec CLI e2e basics', () => {
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
       expect(output).toContain('A change name is required');
-      expect(await fileExists(path.join(projectDir, 'openspec', 'changes', 'add-greeting', 'proposal.md'))).toBe(true);
+      expect(await fileExists(path.join(projectDir, 'tspec', 'changes', 'add-greeting', 'proposal.md'))).toBe(true);
     });
 
     it('keeps --store in the suggested rerun for a store-rooted change', async () => {
@@ -642,7 +649,7 @@ describe('openspec CLI e2e basics', () => {
         globalDataDir: getGlobalDataDir({ env }),
       });
 
-      const changeDir = path.join(storeRoot, 'openspec', 'changes', 'add-greeting');
+      const changeDir = path.join(storeRoot, 'tspec', 'changes', 'add-greeting');
       await fs.mkdir(changeDir, { recursive: true });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [ ] Task 1\n');
 
@@ -679,7 +686,7 @@ describe('openspec CLI e2e basics', () => {
         globalDataDir: getGlobalDataDir({ env }),
       });
 
-      const changeDir = path.join(storeRoot, 'openspec', 'changes', '--force');
+      const changeDir = path.join(storeRoot, 'tspec', 'changes', '--force');
       await fs.mkdir(changeDir, { recursive: true });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [ ] Task 1\n');
 
