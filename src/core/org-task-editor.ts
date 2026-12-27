@@ -63,6 +63,7 @@ import {
   projectOrgTaskGraph,
   selectRunnableOrgTasks,
   type OrgTaskBlockedDownstreamEntry,
+  type OrgTaskGraph,
   type OrgTaskNewlyReadyEntry,
 } from './org-task-graph.js';
 import {
@@ -351,8 +352,24 @@ export interface ApplyOrgTaskMutationOptions {
   previewHash?: string;
   lockTimeoutMs?: number;
   changeDir?: string;
+  changeSlug?: string;
   authorize?: OrgTaskMutationAuthorizationHook;
   commitHooks?: OrgTaskGraphCommitHooks;
+}
+
+export interface CountDelta {
+  before: number;
+  after: number;
+}
+
+export interface ChangeCountDelta {
+  leafCount?: CountDelta;
+  startable?: CountDelta;
+}
+
+export interface WriteCountDeltas {
+  active?: CountDelta;
+  byChange?: Record<string, ChangeCountDelta>;
 }
 
 export interface OrgTaskMutationResult extends OrgTaskMutationPlan {
@@ -360,6 +377,7 @@ export interface OrgTaskMutationResult extends OrgTaskMutationPlan {
   graph?: OrgTaskGraphCommitStatus;
   newlyReady?: OrgTaskNewlyReadyEntry[];
   blockedDownstream?: OrgTaskBlockedDownstreamEntry[];
+  changes?: WriteCountDeltas;
 }
 
 export type OrgTaskBatchAction = 'start' | 'cancel' | 'abort';
@@ -425,6 +443,7 @@ export interface OrgTaskBatchResult extends OrgTaskBatchPlan {
   graph?: OrgTaskGraphCommitStatus;
   newlyReady?: OrgTaskNewlyReadyEntry[];
   blockedDownstream?: OrgTaskBlockedDownstreamEntry[];
+  changes?: WriteCountDeltas;
 }
 
 export function isStructuralOrgMutation(operation: OrgTaskMutation['type']): boolean {
@@ -4202,6 +4221,30 @@ interface PlannedOrgTaskEdit<Plan extends OrgTaskEditPlanLike> {
 
 type CompletionReportMode = 'newly-ready' | 'blocked-downstream';
 
+function computeWriteCountDeltas(
+  changeSlug: string,
+  beforeGraph: OrgTaskGraph,
+  afterGraph: OrgTaskGraph
+): WriteCountDeltas | undefined {
+  const delta: ChangeCountDelta = {};
+  const beforeLeaves = beforeGraph.summary.leafCount;
+  const afterLeaves = afterGraph.summary.leafCount;
+  if (beforeLeaves !== afterLeaves) {
+    delta.leafCount = { before: beforeLeaves, after: afterLeaves };
+  }
+  if (beforeGraph.cycleEdges.length === 0 && afterGraph.cycleEdges.length === 0) {
+    const beforeStartable = selectRunnableOrgTasks(beforeGraph).startable.length;
+    const afterStartable = selectRunnableOrgTasks(afterGraph).startable.length;
+    if (beforeStartable !== afterStartable) {
+      delta.startable = { before: beforeStartable, after: afterStartable };
+    }
+  }
+  if (delta.leafCount === undefined && delta.startable === undefined) {
+    return undefined;
+  }
+  return { byChange: { [changeSlug]: delta } };
+}
+
 /**
  * Shared commit pipeline for one atomic task edit: one lock, one staged source
  * write and one graph refresh. Both the single-mutation and the batch entries
@@ -4223,6 +4266,7 @@ async function commitOrgTaskEdit<Plan extends OrgTaskEditPlanLike>(
     graph?: OrgTaskGraphCommitStatus;
     newlyReady?: OrgTaskNewlyReadyEntry[];
     blockedDownstream?: OrgTaskBlockedDownstreamEntry[];
+    changes?: WriteCountDeltas;
   }
 > {
   const graphPaths = resolveOrgTaskGraphPaths(
@@ -4274,33 +4318,33 @@ async function commitOrgTaskEdit<Plan extends OrgTaskEditPlanLike>(
       sourceSha256: nextSourceSha256,
       execution: nextGraph,
     });
-    const completionPayload =
-      completionReport === 'newly-ready' && beforeDoc
-        ? {
-            newlyReady: computeNewlyReadyOrgTasks(
-              projectOrgTaskGraph(beforeDoc, {
-                sourcePath: graphPaths.sourceRelativePath,
-                sourceSha256: beforeSourceSha256,
-              }),
-              projectOrgTaskGraph(nextDoc, {
-                persistedGraph,
-                sourcePath: graphPaths.sourceRelativePath,
-                sourceSha256: nextSourceSha256,
-              })
-            ),
-          }
-        : completionReport === 'blocked-downstream'
-          ? {
-              blockedDownstream: computeBlockedDownstreamOrgTasks(
-                projectOrgTaskGraph(nextDoc, {
-                  persistedGraph,
-                  sourcePath: graphPaths.sourceRelativePath,
-                  sourceSha256: nextSourceSha256,
-                }),
-                affectedTaskIds ?? []
-              ),
-            }
-          : {};
+    const beforeGraph =
+      beforeDoc && (completionReport === 'newly-ready' || options.changeSlug)
+        ? projectOrgTaskGraph(beforeDoc, {
+            sourcePath: graphPaths.sourceRelativePath,
+            sourceSha256: beforeSourceSha256,
+          })
+        : undefined;
+    const afterGraph =
+      completionReport !== undefined || options.changeSlug
+        ? projectOrgTaskGraph(nextDoc, {
+            persistedGraph,
+            sourcePath: graphPaths.sourceRelativePath,
+            sourceSha256: nextSourceSha256,
+          })
+        : undefined;
+    const changes =
+      options.changeSlug && beforeGraph && afterGraph
+        ? computeWriteCountDeltas(options.changeSlug, beforeGraph, afterGraph)
+        : undefined;
+    const completionPayload = {
+      ...(completionReport === 'newly-ready' && beforeGraph && afterGraph
+        ? { newlyReady: computeNewlyReadyOrgTasks(beforeGraph, afterGraph) }
+        : completionReport === 'blocked-downstream' && afterGraph
+          ? { blockedDownstream: computeBlockedDownstreamOrgTasks(afterGraph, affectedTaskIds ?? []) }
+          : {}),
+      ...(changes ? { changes } : {}),
+    };
     const hooks = options.commitHooks;
 
     const stagedSource = await (hooks?.stageSource ?? stageOrgTaskSourceFile)(
