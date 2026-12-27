@@ -18,6 +18,22 @@ import { resolvePlanningDir } from './project-dir.js';
 import { readWikiCore, type WikiStartupInput } from './org-task-graph-wiki.js';
 import { checkStateMachineModel, type FsmLifecycle, type StateMachineTransition } from './model/index.js';
 import { FileSystemUtils } from '../utils/file-system.js';
+import { readProjectConfig } from './project-config.js';
+import {
+  RESEARCH_GRAPH_KINDS,
+  createDefaultWorktreeGraphState,
+  projectResearchGraphsPayload,
+  type GraphReaderContext,
+  type ResearchGraphKind,
+  type ResearchGraphsSnapshotPayload,
+  type RuntimeNodeGraphProjection,
+  type WorktreeResearchBaseline,
+} from './research/research-graph-projection.js';
+import {
+  researchEnablementDiagnostic,
+  resolveResearchEnablement,
+  type ResearchEnablement,
+} from './research/research-guidance.js';
 
 const IDENTITY = { product: 'OpenSpec', service: 'task-graph', protocol: 1 } as const;
 const WATCH_DEBOUNCE_MS = 75;
@@ -140,6 +156,13 @@ export async function loadGlobalFsmGraphs(planningRoot: string): Promise<GlobalF
   return graphs;
 }
 
+export interface ResearchGraphsServeInput {
+  readonly enablement?: ResearchEnablement;
+  readonly baseline: WorktreeResearchBaseline;
+  readonly reader: GraphReaderContext;
+  readonly runtimeSnapshot?: RuntimeNodeGraphProjection;
+}
+
 export interface StartOrgTaskGraphServerOptions {
   planningRoot: string;
   changeNames: readonly string[];
@@ -148,6 +171,60 @@ export interface StartOrgTaskGraphServerOptions {
   depth?: number;
   maxNodes?: number;
   wiki?: WikiStartupInput;
+  research?: ResearchGraphsServeInput;
+}
+
+function parseRequestedOpenGraphs(raw: string | null): Readonly<Record<ResearchGraphKind, boolean>> {
+  const openGraphs: Record<ResearchGraphKind, boolean> = {
+    question: false,
+    knowledge: false,
+    execution: false,
+  };
+  if (raw === null || raw.trim() === '') return openGraphs;
+  for (const part of raw.split(',')) {
+    const kind = part.trim();
+    if (!kind) continue;
+    if (!(RESEARCH_GRAPH_KINDS as readonly string[]).includes(kind)) {
+      throw new Error(
+        `Invalid research graph kind '${kind}'. Expected one of: ${RESEARCH_GRAPH_KINDS.join(', ')}.`
+      );
+    }
+    openGraphs[kind as ResearchGraphKind] = true;
+  }
+  return openGraphs;
+}
+
+function resolveServeResearchEnablement(
+  planningRoot: string,
+  input: ResearchGraphsServeInput | undefined
+): ResearchEnablement {
+  return (
+    input?.enablement ??
+    resolveResearchEnablement({
+      projectRoot: planningRoot,
+      projectConfig: readProjectConfig(planningRoot),
+    })
+  );
+}
+
+/** Projects authorized Research graphs for the server, returning undefined when disabled or unconfigured. */
+export function loadResearchGraphsPayload(
+  planningRoot: string,
+  input: ResearchGraphsServeInput | undefined,
+  openGraphs: Readonly<Record<ResearchGraphKind, boolean>>
+): ResearchGraphsSnapshotPayload | undefined {
+  const enablement = resolveServeResearchEnablement(planningRoot, input);
+  if (!enablement.enabled || !input) return undefined;
+  return projectResearchGraphsPayload({
+    enablement,
+    baseline: input.baseline,
+    viewState: {
+      ...createDefaultWorktreeGraphState(input.baseline.worktreeRoot, input.baseline.baselineRef),
+      openGraphs,
+    },
+    reader: input.reader,
+    runtimeSnapshot: input.runtimeSnapshot,
+  });
 }
 
 export interface OrgTaskGraphServer {
@@ -450,6 +527,47 @@ export async function startOrgTaskGraphServer(
         json(response, 200, { fsms: await loadGlobalFsmGraphs(root) });
         return;
       }
+      if (url.pathname === '/api/research') {
+        let openGraphs: Readonly<Record<ResearchGraphKind, boolean>>;
+        try {
+          openGraphs = parseRequestedOpenGraphs(url.searchParams.get('open'));
+        } catch (error) {
+          json(response, 400, { error: error instanceof Error ? error.message : String(error) });
+          return;
+        }
+        const enablement = resolveServeResearchEnablement(root, options.research);
+        if (!enablement.enabled) {
+          const diagnostic = researchEnablementDiagnostic(enablement);
+          json(response, 404, {
+            code: 'research_disabled',
+            error: 'Research is disabled for this project.',
+            ...(diagnostic ? { next: diagnostic.next } : {}),
+          });
+          return;
+        }
+        if (!options.research) {
+          json(response, 404, {
+            code: 'research_unavailable',
+            error: 'Research graph projection input is not configured for this server.',
+          });
+          return;
+        }
+        const research = projectResearchGraphsPayload({
+          enablement,
+          baseline: options.research.baseline,
+          viewState: {
+            ...createDefaultWorktreeGraphState(
+              options.research.baseline.worktreeRoot,
+              options.research.baseline.baselineRef
+            ),
+            openGraphs,
+          },
+          reader: options.research.reader,
+          runtimeSnapshot: options.research.runtimeSnapshot,
+        });
+        json(response, 200, { research });
+        return;
+      }
       if (url.pathname === '/' || url.pathname === '/api/graph' || url.pathname === '/api/events' || url.pathname === '/api/evidence') {
         const change = url.searchParams.get('change');
         if (url.pathname !== '/' && url.pathname !== '/api/events' && !change) {
@@ -484,12 +602,21 @@ export async function startOrgTaskGraphServer(
         const snapshot = selected ? await ensureSnapshot(selected) : undefined;
         if (!snapshot && !(url.pathname === '/api/events' && !selected)) { notFound(response); return; }
         if (url.pathname === '/api/graph' && snapshot) {
+          let openGraphs: Readonly<Record<ResearchGraphKind, boolean>>;
+          try {
+            openGraphs = parseRequestedOpenGraphs(url.searchParams.get('open'));
+          } catch (error) {
+            json(response, 400, { error: error instanceof Error ? error.message : String(error) });
+            return;
+          }
+          const research = loadResearchGraphsPayload(root, options.research, openGraphs);
           json(response, 200, {
             revision: snapshot.revision,
             change: selected,
             changes,
             graph: pagePayload(snapshot.html),
             graphs: await loadGlobalFsmGraphs(root),
+            ...(research !== undefined ? { research } : {}),
           });
           return;
         }
@@ -506,12 +633,18 @@ export async function startOrgTaskGraphServer(
             const last = typeof raw === 'string' && /^[1-9][0-9]*$/u.test(raw) ? Number(raw) : undefined;
             const replay = replayGraphEvents(last, snapshot.revision, histories.get(selected!) ?? []);
             if (replay === null) {
+              const research = loadResearchGraphsPayload(root, options.research, {
+                question: false,
+                knowledge: false,
+                execution: false,
+              });
               send(response, 'snapshot', {
                 revision: snapshot.revision,
                 change: selected,
                 changes,
                 graph: pagePayload(snapshot.html),
                 graphs: await loadGlobalFsmGraphs(root),
+                ...(research !== undefined ? { research } : {}),
               }, snapshot.revision);
             }
             else for (const event of replay) send(response, 'graph-delta', event, event.revision);
