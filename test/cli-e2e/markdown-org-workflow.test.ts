@@ -60,10 +60,15 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
     const listed = (await json(['spec', 'list'])) as Array<{ id: string; title: string }>;
     expect(listed.map(({ id }) => id)).toEqual([capability]);
     expect((await json(['spec', 'show', capability, '--req', 'Retain session'])).requirements[0].text).toBe(body);
-    expect((await json(['change', 'show', name])).deltas).toMatchObject([{ spec: capability, operation: 'ADDED' }]);
+    expect(await json(['spec', 'diff', capability, '--change', name])).toMatchObject({
+      capability,
+      change: name,
+      changes: [{ operation: 'ADDED', requirementName: 'Retain session' }],
+    });
+    expect((await json(['change', 'show', name])).changes[0]).toMatchObject({ change: name });
     const raw = await run(['change', 'show', name]);
     expect(raw.exitCode).toBe(0);
-    expect(raw.stdout.trimEnd()).toBe(proposal);
+    expect(raw.stdout).toContain(`CHANGE      ${name}`);
     await json(['change', 'validate', name, '--strict']);
     await json(['spec', 'validate', capability, '--strict']);
   } finally {
