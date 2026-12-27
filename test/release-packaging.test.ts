@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { packageRelease, RELEASE_TARGETS, verifyReleasePackages } from '../scripts/binary/release-package.mjs';
 import { verifyInstalledModule } from '../scripts/binary/verify-installed-module.mjs';
@@ -608,5 +609,78 @@ describe('release packaging', () => {
         ...({ graphInterfaceVersion: 'org-task-graph-v3', graphFormatVersion: 3 } as Record<string, unknown>),
       })).rejects.toThrow(`graph interface metadata is incomplete (missing ${expectedField})`);
     }
+  });
+
+  it('exports ./org-task-graph from package.json and loads a read-only graph from dist', async () => {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
+      exports?: Record<string, { types?: string; default?: string }>;
+    };
+    const graphExport = pkg.exports?.['./org-task-graph'];
+    expect(graphExport).toEqual({
+      types: './dist/core/org-task-graph.d.ts',
+      default: './dist/core/org-task-graph.js',
+    });
+    const modulePath = path.resolve(graphExport!.default!);
+    const typesPath = path.resolve(graphExport!.types!);
+    expect(fs.existsSync(modulePath)).toBe(true);
+    expect(fs.existsSync(typesPath)).toBe(true);
+
+    const mod = await import(pathToFileURL(modulePath).href) as {
+      ORG_TASK_GRAPH_FORMAT_VERSION: number;
+      loadProjectedOrgTaskGraph: (input: {
+        changeDir: string;
+        sourcePath: string;
+        mode: 'readonly';
+      }) => Promise<{
+        missing: boolean;
+        graph?: {
+          nodes: Array<{ id: string; handle?: string; state: string }>;
+          edges: Array<{ fromTaskId: string; toTaskId: string; kind: string; resolved: boolean }>;
+        };
+      }>;
+    };
+    expect(mod.ORG_TASK_GRAPH_FORMAT_VERSION).toBe(3);
+    expect(typeof mod.loadProjectedOrgTaskGraph).toBe('function');
+
+    const changeDir = path.join(root, 'export-sample');
+    fs.mkdirSync(changeDir, { recursive: true });
+    const sourcePath = path.join(changeDir, 'tasks.org');
+    const tasksContent = [
+      '#+TITLE: Export Sample',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
+      '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
+      '',
+      '* TODO Root task',
+      ':PROPERTIES:',
+      ':ID: 11111111-1111-4111-8111-111111111111',
+      ':HANDLE: root-task',
+      ':END:',
+      '',
+      '* TODO Dependent task',
+      ':PROPERTIES:',
+      ':ID: 22222222-2222-4222-8222-222222222222',
+      ':HANDLE: dependent-task',
+      ':DEPENDS_ON: 11111111-1111-4111-8111-111111111111',
+      ':END:',
+      '',
+    ].join('\n');
+    fs.writeFileSync(sourcePath, tasksContent, 'utf8');
+
+    const loaded = await mod.loadProjectedOrgTaskGraph({ changeDir, sourcePath, mode: 'readonly' });
+    expect(loaded.missing).toBe(false);
+    expect(loaded.graph?.nodes.map((node) => [node.id, node.handle, node.state])).toEqual([
+      ['11111111-1111-4111-8111-111111111111', 'root-task', 'TODO'],
+      ['22222222-2222-4222-8222-222222222222', 'dependent-task', 'TODO'],
+    ]);
+    expect(loaded.graph?.edges).toEqual([
+      expect.objectContaining({
+        fromTaskId: '22222222-2222-4222-8222-222222222222',
+        toTaskId: '11111111-1111-4111-8111-111111111111',
+        kind: 'depends_on',
+        resolved: true,
+      }),
+    ]);
+    expect(fs.readFileSync(sourcePath, 'utf8')).toBe(tasksContent);
+    expect(fs.readdirSync(changeDir)).toEqual(['tasks.org']);
   });
 });
