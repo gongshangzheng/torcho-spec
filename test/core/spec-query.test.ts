@@ -95,4 +95,27 @@ describe('spec-query', () => {
   it('rejects a blank query', async () => {
     await expect(searchSpecs(specsDir, '   ')).rejects.toThrow('Search query must not be empty.');
   });
+
+  it('lists and searches Markdown spec.md files when requested', async () => {
+    await fs.mkdir(path.join(specsDir, 'md-auth'), { recursive: true });
+    await fs.writeFile(
+      path.join(specsDir, 'md-auth', 'spec.md'),
+      ['# Markdown Auth Specification', '', '## Requirements', '### Requirement: Sign in', 'Return ERR_MD_DENIED.'].join('\n')
+    );
+
+    const specs = await listSpecs(specsDir, 'spec.md');
+    expect(specs.map(({ id, title }) => ({ id, title }))).toEqual([
+      { id: 'md-auth', title: 'Markdown Auth Specification' },
+    ]);
+
+    const hits = await searchSpecs(specsDir, 'ERR_MD_DENIED', 'spec.md');
+    expect(hits).toEqual([
+      {
+        id: 'md-auth',
+        specFile: path.join(specsDir, 'md-auth', 'spec.md'),
+        line: 5,
+        excerpt: 'Return ERR_MD_DENIED.',
+      },
+    ]);
+  });
 });

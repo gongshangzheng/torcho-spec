@@ -183,7 +183,7 @@ export async function specListCommand(options: { json?: boolean; long?: boolean;
       return;
     }
 
-    const specs = await listSpecs(root.specsDir);
+    const specs = await listSpecs(root.specsDir, specFilenameFor(mainSpecFormat(root.path)));
     if (options.json) {
       console.log(JSON.stringify(specs, null, 2));
       return;
@@ -221,7 +221,7 @@ export async function specSearchCommand(query: string, options: { json?: boolean
       return;
     }
 
-    const hits = await searchSpecs(root.specsDir, query);
+    const hits = await searchSpecs(root.specsDir, query, specFilenameFor(mainSpecFormat(root.path)));
     if (options.json) {
       console.log(JSON.stringify(hits, null, 2));
       return;
