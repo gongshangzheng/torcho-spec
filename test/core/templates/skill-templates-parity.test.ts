@@ -53,13 +53,13 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getOpsxContinueCommandTemplate: '0f2b173186ae4b6e377fcf670e6a02c7e3b03d7d9303f4f0e937004dfb8b815b',
   getOpsxApplyCommandTemplate: '7a0523b0d3b9ae20412fd256d018fcc824cc79399eeb09e92b100a08f5636453',
   getOpsxFfCommandTemplate: '75eae551311003e95e73024c6628986b7ff36438c07e5a3d67a8be29fc2d4a80',
-  getOpsxSyncCommandTemplate: 'c964daf91cfc6634c08bf7ea13975c06f8d5c18024b9553fb32474eb9ec05775',
-  getOpsxArchiveCommandTemplate: '6b532ef3602bbe206044c6c5f2f8f77cd58860be22c3c2cf4c193ad0b4a1753e',
-  getOpsxOnboardCommandTemplate: '83e27b247c3efd20d39804e078d63c5005b5e3c2a2fa032afc1c20c4fe89230a',
-  getOpsxBulkArchiveCommandTemplate: 'e5391cd50cfd9c5ee2f416adce0c08a654adbbcebd0dba8864bdd7976bf48d72',
+  getOpsxSyncCommandTemplate: 'ddc4795fb368e9a676193108f60b70a717966fc6a2307902c688f08e228a866d',
+  getOpsxArchiveCommandTemplate: '3f55e80d2391e403984eee81cd68dc141ce3262d2488e5e4c28436c09062a5a4',
+  getOpsxOnboardCommandTemplate: '28bccc2d0d2cc9974857f2016bca3ee20ae041e53f31b3b69a2089001cce1daa',
+  getOpsxBulkArchiveCommandTemplate: '711c514145e71fccd86494fc1a25d0343331eec9c3504f5982e7a0e40f0d9744',
   getOpsxVerifyCommandTemplate: 'a54f957d83374a8a0c84f454c961ea10576bf1df1719985862f2b79480b609c6',
   getOpsxProposeCommandTemplate: '440959f82a5423a8c9f4985a4f32d8d0b108b8b18890cea365e2d5f0c950ec88',
-  getOpsxUpdateCommandTemplate: '490875ffde1d1db58bfb1c7e679845144f4a43f0dcaeb5c5e8daff73b2f981f8',
+  getOpsxUpdateCommandTemplate: 'ece892876c203d62d4d990cea272c1e9bc6238124f07e892e9cca2ff409da2f2',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
@@ -967,12 +967,9 @@ describe('skill templates split parity', () => {
         const tokens = bare.split(/\s+/).filter(Boolean);
         if (tokens[0] !== 'tspec') return false;
         const archiveAt = tokens.indexOf('archive');
-        if (archiveAt < 1) return false;
-        // Anything between `openspec` and `archive` has to be a global flag or
-        // one's value, or this is a different subcommand that merely mentions
-        // the word (`tspec list archive`).
+        if (archiveAt < 2 || tokens[archiveAt - 1] !== 'change') return false;
         return tokens
-          .slice(1, archiveAt)
+          .slice(1, archiveAt - 1)
           .every((token, i, before) => token.startsWith('-') || !!before[i - 1]?.startsWith('-'));
       });
     }

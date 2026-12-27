@@ -515,7 +515,7 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
       expect(viewFromA.stdout).toContain('platform-auth');
       expect(viewFromA.stdout).toContain('2 requirements');
 
-      const archiveFromA = await runCLI(['archive', 'cross-repo-auth', '--yes'], {
+      const archiveFromA = await runCLI(['change', 'archive', 'cross-repo-auth', '--yes'], {
         cwd: serviceA,
         env,
       });
@@ -555,7 +555,7 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
         (await runCLI(['validate', 'md-regression', '--strict'], { cwd: legacyWeb, env })).exitCode
       ).toBe(0);
       expect(
-        (await runCLI(['archive', 'md-regression', '--yes'], { cwd: legacyWeb, env })).exitCode
+        (await runCLI(['change', 'archive', 'md-regression', '--yes'], { cwd: legacyWeb, env })).exitCode
       ).toBe(0);
       expect(
         fs.readFileSync(path.join(legacyWeb, 'openspec', 'specs', 'web-ui', 'spec.md'), 'utf-8')

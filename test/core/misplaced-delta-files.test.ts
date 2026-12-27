@@ -425,7 +425,7 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
     expect(validated.exitCode).not.toBe(0);
     expect(validated.stdout + validated.stderr).toContain('specs/user-auth.md');
 
-    const archived = await c.cli(['archive', 'add-login', '--yes']);
+    const archived = await c.cli(['change', 'archive', 'add-login', '--yes']);
     expect(archived.exitCode).not.toBe(0);
     expect(await exists(c.dir)).toBe(true);
     expect(await exists(c.mainSpec)).toBe(false);
@@ -450,7 +450,7 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
     expect(warningsRes.exitCode).toBe(1);
     expect(JSON.parse(warningsRes.stdout).status[0].message).toContain('Unknown apply detail key');
     expect((await c.cli(['change', 'validate', 'add-login'])).exitCode).toBe(0);
-    expect((await c.cli(['archive', 'add-login', '--yes'])).exitCode).toBe(0);
+    expect((await c.cli(['change', 'archive', 'add-login', '--yes'])).exitCode).toBe(0);
     expect(await fs.readFile(c.mainSpec, 'utf-8')).toContain('Password Login');
   }, T);
 });

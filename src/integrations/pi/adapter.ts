@@ -933,7 +933,7 @@ async function buildHarnessSnapshot(
       'All Org tasks are verified ready (' + String(verifiedDoneCount) + '/' + String(total) + ').',
       HARNESS_LIVING_VERIFY,
       'Next: run ' + harnessCommand('tspec change validate ' + change + ' --strict --json', store),
-      'After validation passes and the user confirms: ' + harnessCommand('tspec archive ' + change, store),
+      'After validation passes and the user confirms: ' + harnessCommand('tspec change archive ' + change, store),
     ];
     const fingerprint = ['verify-archive', change, String(verifiedDoneCount), String(total)].join('|');
     return {

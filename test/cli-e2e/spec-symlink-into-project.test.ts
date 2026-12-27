@@ -113,7 +113,7 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
     });
 
     it('archives through the link, leaving the link and the docs file in place', async () => {
-      const result = await runCLI(['archive', 'add-mfa', '--yes'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-mfa', '--yes'], { cwd: projectDir });
       expect(result.exitCode).toBe(0);
 
       // The merge landed in the file the docs own, and kept what was there.
@@ -146,7 +146,7 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
     });
 
     it('refuses to archive, and writes nothing', async () => {
-      const result = await runCLI(['archive', 'add-mfa', '--yes'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-mfa', '--yes'], { cwd: projectDir });
       expect(result.exitCode).not.toBe(0);
       expect(`${result.stdout}${result.stderr}`).toContain('outside the allowed directory');
       await expect(fs.readFile(outside, 'utf-8')).resolves.toBe(MAIN_SPEC);

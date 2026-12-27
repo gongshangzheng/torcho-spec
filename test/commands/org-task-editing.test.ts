@@ -712,7 +712,7 @@ describe('tspec task editing CLI commands', () => {
       ].join('\n'),
       'utf-8'
     );
-    const archive = await runCLI(['archive', 'demo', '-y', '--json'], { cwd });
+    const archive = await runCLI(['change', 'archive', 'demo', '-y', '--json'], { cwd });
     expect(archive.exitCode).toBe(1);
     expect(JSON.parse(archive.stdout).status[0].code).toBe('archive_org_tasks_not_ready');
   }, 25_000);

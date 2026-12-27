@@ -495,7 +495,7 @@ Archived changes become your project's decision history—you can always find th
 
 **DO:** Archive the change (\`--yes\` answers the confirmation prompts, which you cannot answer from a tool call):
 \`\`\`bash
-tspec archive "<name>" --yes
+tspec change archive "<name>" --yes
 \`\`\`
 
 **SHOW:**

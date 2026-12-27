@@ -27,7 +27,7 @@ const SYNC_GUARDRAIL =
 export function getBulkArchiveChangeSkillTemplate(): SkillTemplate {
   return {
     name: 'openspec-bulk-archive-change',
-    description: 'Archive multiple completed tspec changes at once. Use when archiving several parallel changes. Also use for a plural archive request - "tspec bulk-archive", "opsx bulk-archive", "tspec archive all", or "tspec archive these changes".',
+    description: 'Archive multiple completed tspec changes at once. Use when archiving several parallel changes. Also use for a plural archive request - "tspec bulk-archive", "opsx bulk-archive", "tspec change archive all", or "tspec change archive these changes".',
     instructions: `Archive multiple completed changes in a single operation.
 
 ${LIVING_CHANGE_GUIDANCE}
@@ -117,11 +117,11 @@ ${PROJECT_ROOT_GUARD}
         batches where some schemas have no \`specs\` artifact.
 
    d. **Archive target** - Compute each change's target name once and record it as that change's \`<target-name>\`
-      - Use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<name>\` (same rule as \`tspec archive\`)
+      - Use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<name>\` (same rule as \`tspec change archive\`)
       - Check whether \`<planningHome.changesDir>/archive/<target-name>\` already exists
       - If it exists, or another selected change resolves to the same target name, mark every such change \`Blocked\` with \`Archive directory already exists\`
       - A blocked change is never synced or moved: show it as \`Blocked\` in the step 6 table, leave it out of conflict resolution (resolve its conflicts using only the other changes), and record it as Failed in step 8d
-      - Checking here, before any main spec is written, matches \`tspec archive\`: a collision found after sync would leave main specs rewritten for an archive that never happened
+      - Checking here, before any main spec is written, matches \`tspec change archive\`: a collision found after sync would leave main specs rewritten for an archive that never happened
 
 4. **Detect spec conflicts**
 
@@ -491,11 +491,11 @@ ${PROJECT_ROOT_GUARD}
         batches where some schemas have no \`specs\` artifact.
 
    d. **Archive target** - Compute each change's target name once and record it as that change's \`<target-name>\`
-      - Use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<name>\` (same rule as \`tspec archive\`)
+      - Use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<name>\` (same rule as \`tspec change archive\`)
       - Check whether \`<planningHome.changesDir>/archive/<target-name>\` already exists
       - If it exists, or another selected change resolves to the same target name, mark every such change \`Blocked\` with \`Archive directory already exists\`
       - A blocked change is never synced or moved: show it as \`Blocked\` in the step 6 table, leave it out of conflict resolution (resolve its conflicts using only the other changes), and record it as Failed in step 8d
-      - Checking here, before any main spec is written, matches \`tspec archive\`: a collision found after sync would leave main specs rewritten for an archive that never happened
+      - Checking here, before any main spec is written, matches \`tspec change archive\`: a collision found after sync would leave main specs rewritten for an archive that never happened
 
 4. **Detect spec conflicts**
 

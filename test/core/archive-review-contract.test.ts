@@ -179,7 +179,7 @@ describe('archive review confirmation and history retention', () => {
 
   it('blocks archiving an unconfirmed review_contract change without moving it or adding acceptance files', async () => {
     const { changeDir } = await createArchivableChange(root, 'unconfirmed-change');
-    const res = await runCLI(['archive', 'unconfirmed-change', '--yes', '--json'], { cwd: root });
+    const res = await runCLI(['change', 'archive', 'unconfirmed-change', '--yes', '--json'], { cwd: root });
     expect(res.exitCode).not.toBe(0);
     expect(res.stdout + res.stderr).toContain('Review confirmation is required for proposal');
     expect(res.stdout + res.stderr).toContain('torcho-core');
@@ -200,7 +200,7 @@ describe('archive review confirmation and history retention', () => {
       })
     );
 
-    const expiredProposal = await runCLI(['archive', 'expired-change', '--yes', '--json'], { cwd: root });
+    const expiredProposal = await runCLI(['change', 'archive', 'expired-change', '--yes', '--json'], { cwd: root });
     expect(expiredProposal.exitCode).not.toBe(0);
     expect(expiredProposal.stdout + expiredProposal.stderr).toContain('Review confirmation for proposal is expired');
     await expect(fs.access(changeDir)).resolves.toBeUndefined();
@@ -215,7 +215,7 @@ describe('archive review confirmation and history retention', () => {
         ],
       })
     );
-    const expiredSpec = await runCLI(['archive', 'expired-change', '--yes', '--json'], { cwd: root });
+    const expiredSpec = await runCLI(['change', 'archive', 'expired-change', '--yes', '--json'], { cwd: root });
     expect(expiredSpec.exitCode).not.toBe(0);
     expect(expiredSpec.stdout + expiredSpec.stderr).toContain('Review confirmation for spec is expired');
     await expect(fs.access(changeDir)).resolves.toBeUndefined();
@@ -247,7 +247,7 @@ describe('archive review confirmation and history retention', () => {
       })
     );
 
-    const res = await runCLI(['archive', 'pending-change', '--yes', '--json'], { cwd: root });
+    const res = await runCLI(['change', 'archive', 'pending-change', '--yes', '--json'], { cwd: root });
     expect(res.exitCode).not.toBe(0);
     expect(res.stdout + res.stderr).toContain('Pending decision blocks archive');
     expect(res.stdout + res.stderr).toContain('Pause undefined prod action?');
@@ -265,7 +265,7 @@ describe('archive review confirmation and history retention', () => {
     });
     await fs.writeFile(path.join(changeDir, 'decisions.yaml'), decisionsContent);
 
-    const res = await runCLI(['archive', 'confirmed-change', '--yes', '--json'], { cwd: root });
+    const res = await runCLI(['change', 'archive', 'confirmed-change', '--yes', '--json'], { cwd: root });
     expect(res.exitCode, res.stdout + res.stderr).toBe(0);
 
     const archiveRoot = path.join(root, 'tspec', 'changes', 'archive');
@@ -280,7 +280,7 @@ describe('archive review confirmation and history retention', () => {
 
   it('still archives ordinary changes without review_contract or decisions.yaml', async () => {
     await createArchivableChange(root, 'ordinary-change', { reviewContract: false });
-    const res = await runCLI(['archive', 'ordinary-change', '--yes', '--json'], { cwd: root });
+    const res = await runCLI(['change', 'archive', 'ordinary-change', '--yes', '--json'], { cwd: root });
     expect(res.exitCode, res.stdout + res.stderr).toBe(0);
     const archiveRoot = path.join(root, 'tspec', 'changes', 'archive');
     const archivedNames = await fs.readdir(archiveRoot);

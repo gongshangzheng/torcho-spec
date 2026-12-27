@@ -72,7 +72,7 @@ async function seededProject() {
   await fs.writeFile(path.join(seedDir, 'proposal.md'), PROPOSAL);
   await fs.writeFile(path.join(seedDir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
   await fs.writeFile(path.join(seedDir, 'specs', 'billing', 'spec.md'), SEED);
-  expect((await cli(['archive', 'seed', '--yes'])).exitCode).toBe(0);
+  expect((await cli(['change', 'archive', 'seed', '--yes'])).exitCode).toBe(0);
 
   expect((await cli(['change', 'new', 'edit', '--clarified'])).exitCode).toBe(0);
   const editDir = path.join(project, 'tspec', 'changes', 'edit');
@@ -96,7 +96,7 @@ describe('archive with a closed REMOVED heading', () => {
   it('removes the requirement for a plain REMOVED heading (control)', async () => {
     const p = await seededProject();
     await p.writeDelta('## REMOVED Requirements\n### Requirement: Late Fees\n**Reason**: no longer charged\n');
-    const result = await p.cli(['archive', 'edit', '--yes']);
+    const result = await p.cli(['change', 'archive', 'edit', '--yes']);
     expect(result.exitCode).toBe(0);
     expect(await p.headers()).toEqual(['Invoice Generation']);
   }, TIMEOUT);
@@ -104,7 +104,7 @@ describe('archive with a closed REMOVED heading', () => {
   it('removes the requirement for a REMOVED heading with a closing # run', async () => {
     const p = await seededProject();
     await p.writeDelta('## REMOVED Requirements\n### Requirement: Late Fees ###\n**Reason**: no longer charged\n');
-    const result = await p.cli(['archive', 'edit', '--yes']);
+    const result = await p.cli(['change', 'archive', 'edit', '--yes']);
     expect(result.exitCode).toBe(0);
     expect(result.stdout + result.stderr).not.toContain('treating it as already removed');
     expect(await p.headers()).toEqual(['Invoice Generation']);

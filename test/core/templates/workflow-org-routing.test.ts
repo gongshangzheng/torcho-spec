@@ -136,7 +136,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
       /spec-driven-org/,
       /spec\.org/,
       /tspec sync "<name>"/,
-      /tspec archive "<name>"/,
+      /tspec change archive "<name>"/,
       /tasks\.md/,
     ],
     markdownPreservedPatterns: [

@@ -570,9 +570,9 @@ function rerunCommand(
   // goes last, behind the `--` that ends option parsing. The store flag has
   // to stay in front of that `--` to still be read as an option.
   if (changeName.startsWith('-')) {
-    return `${withStoreFlag(root, `tspec archive ${flags}`)} -- ${quoteChangeName(changeName)}`;
+    return `${withStoreFlag(root, `tspec change archive ${flags}`)} -- ${quoteChangeName(changeName)}`;
   }
-  return withStoreFlag(root, `tspec archive ${quoteChangeName(changeName)} ${flags}`);
+  return withStoreFlag(root, `tspec change archive ${quoteChangeName(changeName)} ${flags}`);
 }
 
 /**
@@ -1684,7 +1684,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'archive_change_name_required',
           'A change name is required: archive --json is non-interactive.',
-          withStoreFlag(root, 'tspec archive <change-name> --json')
+          withStoreFlag(root, 'tspec change archive <change-name> --json')
         );
       }
       const selectedChange = await this.selectChange(changesDir, root, options);
@@ -2073,7 +2073,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'archive_confirmation_required',
           'Skipping validation requires confirmation: rerun with --yes.',
-          withStoreFlag(root, 'tspec archive <change-name> --json --no-validate --yes')
+          withStoreFlag(root, 'tspec change archive <change-name> --json --no-validate --yes')
         );
       }
     } else {
@@ -2117,7 +2117,7 @@ export class ArchiveCommand {
             throw new ArchiveBlockedError(
               'archive_org_tasks_not_ready',
               `Missing Org tasks file for change '${changeName}': ${orgReadiness.sourcePath}`,
-              `Create the tracked Org tasks file and verify tasks before archiving, or rerun with ${withStoreFlag(root, `tspec archive ${changeName} --no-validate --yes`)}.`
+              `Create the tracked Org tasks file and verify tasks before archiving, or rerun with ${withStoreFlag(root, `tspec change archive ${changeName} --no-validate --yes`)}.`
             );
           }
           console.log(
@@ -2153,7 +2153,7 @@ export class ArchiveCommand {
             throw new ArchiveBlockedError(
               'archive_org_tasks_not_ready',
               `Org tasks for '${changeName}' are not archive-ready (${readiness.verifiedDoneCount}/${readiness.total} verified DONE; raw DONE: ${readiness.doneCount}${countSuffix}; ${readiness.issues.length} issue(s)).`,
-              `Run ${withStoreFlag(root, `tspec task ready --change ${changeName}`)} to inspect issues, or rerun with ${withStoreFlag(root, `tspec archive ${changeName} --no-validate --yes`)}.`
+              `Run ${withStoreFlag(root, `tspec task ready --change ${changeName}`)} to inspect issues, or rerun with ${withStoreFlag(root, `tspec change archive ${changeName} --no-validate --yes`)}.`
             );
           }
           console.log(
@@ -2295,7 +2295,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'research_archive_baseline_changed',
           `Research archive baseline changed before commit (${summary})${detailSuffix}.`,
-          `Review the changed baseline files and rerun ${withStoreFlag(root, `tspec archive ${changeName}`)} to revalidate.`
+          `Review the changed baseline files and rerun ${withStoreFlag(root, `tspec change archive ${changeName}`)} to revalidate.`
         );
       }
       if (!fresh.valid) {
@@ -2303,7 +2303,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'research_archive_revalidation_failed',
           `Research archive revalidation failed before commit: ${details}`,
-          `Resolve the research diagnostics and rerun ${withStoreFlag(root, `tspec archive ${changeName}`)}.`
+          `Resolve the research diagnostics and rerun ${withStoreFlag(root, `tspec change archive ${changeName}`)}.`
         );
       }
     };
@@ -2431,7 +2431,7 @@ export class ArchiveCommand {
             throw new ArchiveBlockedError(
               'archive_confirmation_required',
               `Updating ${specUpdates.length} spec(s) requires confirmation: rerun with --yes.`,
-              withStoreFlag(root, 'tspec archive <change-name> --json --yes')
+              withStoreFlag(root, 'tspec change archive <change-name> --json --yes')
             );
           }
           shouldUpdateSpecs = await confirmOrBlock(
@@ -3243,7 +3243,7 @@ export class ArchiveCommand {
       throw new ArchiveBlockedError(
         'archive_change_name_required',
         'A change name is required: no terminal is available to choose one from a list.',
-        withStoreFlag(root, `tspec archive <change-name> ${rerunFlags(options).join(' ')}`)
+        withStoreFlag(root, `tspec change archive <change-name> ${rerunFlags(options).join(' ')}`)
       );
     }
 
@@ -3285,7 +3285,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'archive_change_name_required',
           'A change name is required: no answer could be read from stdin.',
-          withStoreFlag(root, `tspec archive <change-name> ${rerunFlags(options).join(' ')}`)
+          withStoreFlag(root, `tspec change archive <change-name> ${rerunFlags(options).join(' ')}`)
         );
       }
       // User cancelled (Ctrl+C)

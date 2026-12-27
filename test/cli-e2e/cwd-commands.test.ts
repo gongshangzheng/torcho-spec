@@ -141,7 +141,7 @@ describe('openspec -C on every root-scoped command', () => {
     await expect(fs.access(path.join(b, 'tspec', 'changes', 'gamma'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(a, 'tspec', 'changes', 'gamma'))).rejects.toMatchObject({ code: 'ENOENT' });
 
-    const archived = await runCLI(['archive', 'beta', '--yes', '--no-validate', '--json', '-C', b], { cwd: a, env });
+    const archived = await runCLI(['change', 'archive', 'beta', '--yes', '--no-validate', '--json', '-C', b], { cwd: a, env });
     expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
     const archivedPayload = JSON.parse(archived.stdout);
     expect(archivedPayload.archive.change).toBe('beta');
@@ -194,7 +194,7 @@ describe('openspec -C on every root-scoped command', () => {
     expect(listDiagnostic.message).toContain(empty);
     expect(listDiagnostic.fix).toContain('tspec init');
 
-    const archive = await runCLI(['archive', 'beta', '--json', '-C', empty], { cwd: a, env });
+    const archive = await runCLI(['change', 'archive', 'beta', '--json', '-C', empty], { cwd: a, env });
     expect(archive.exitCode).not.toBe(0);
     const archivePayload = JSON.parse(archive.stdout);
     expect(archivePayload.archive).toBeNull();
@@ -234,7 +234,7 @@ describe('openspec -C on every root-scoped command', () => {
       'status',
       'instructions',
       'sync',
-      'archive',
+      'change archive',
       'schemas',
       'doctor',
     ]) {

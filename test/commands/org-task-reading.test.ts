@@ -1351,7 +1351,7 @@ describe('org-task-reading (OS cache read recovery & zero in-repo graph files)',
     ).toBe(0);
     expect((await runCLI(['change', 'list', '--json'], { cwd })).exitCode).toBe(0);
     expect((await runCLI(['status', ...options, '--json'], { cwd })).exitCode).toBe(0);
-    expect((await runCLI(['archive', 'demo', '--yes', '--json'], { cwd })).exitCode).toBe(1);
+    expect((await runCLI(['change', 'archive', 'demo', '--yes', '--json'], { cwd })).exitCode).toBe(1);
 
     await expect(fs.stat(graphPath)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.stat(path.join(changeDir, '.tasks.org.lock'))).rejects.toMatchObject({

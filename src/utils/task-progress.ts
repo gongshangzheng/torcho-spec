@@ -43,7 +43,7 @@ import {
  *
  * Permissive on purpose, and safe to keep that way: any character class
  * tightened here drops lines that used to count, and a task this parser drops
- * is a task `tspec archive` stops warning about. The cost of the wide class
+ * is a task `tspec change archive` stops warning about. The cost of the wide class
  * is over-counting - `- [1] ...` in a tasks file now reads as one unfinished
  * task - which is a loud, correctable false positive, unlike the silent loss.
  *

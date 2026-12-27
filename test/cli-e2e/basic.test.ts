@@ -241,7 +241,7 @@ describe('openspec CLI e2e basics', () => {
 
     const before = await runCLI(['change', 'list', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(before);
-    const archived = await runCLI(['archive', changeName, '--skip-specs', '--yes'], { cwd: projectDir });
+    const archived = await runCLI(['change', 'archive', changeName, '--skip-specs', '--yes'], { cwd: projectDir });
     expect(archived.exitCode, archived.stderr).toBe(0);
     const archivedNotes = path.join(changesDir, 'archive', changeName, 'notes.md');
     expect((await fs.lstat(archivedNotes)).isSymbolicLink()).toBe(true);
@@ -268,7 +268,7 @@ describe('openspec CLI e2e basics', () => {
     })]);
   });
 
-  it.each(['archive', ''])('reports malformed changes/%s as an error instead of an empty JSON list', async (entry) => {
+  it.each(['change', 'archive',  ''])('reports malformed changes/%s as an error instead of an empty JSON list', async (entry) => {
     const projectDir = await prepareFixture('tmp-init');
     const malformedPath = path.join(projectDir, 'tspec', 'changes', entry);
     await fs.rm(malformedPath, { recursive: true, force: true });
@@ -568,13 +568,13 @@ describe('openspec CLI e2e basics', () => {
 
     it('reports the flag to pass instead of a closed-prompt error', async () => {
       const projectDir = await prepareChange();
-      const result = await runCLI(['archive', 'add-greeting'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-greeting'], { cwd: projectDir });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
       expect(output).not.toContain('force closed the prompt');
       expect(output).toContain('no answer could be read from stdin');
-      expect(output).toContain('tspec archive add-greeting --yes');
+      expect(output).toContain('tspec change archive add-greeting --yes');
 
       // The change is untouched: nothing was archived or merged.
       expect(await fileExists(path.join(projectDir, 'tspec', 'changes', 'add-greeting', 'proposal.md'))).toBe(true);
@@ -583,40 +583,40 @@ describe('openspec CLI e2e basics', () => {
 
     it('reports the incomplete-task prompt the same way', async () => {
       const projectDir = await prepareChange({ tasksComplete: false });
-      const result = await runCLI(['archive', 'add-greeting'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-greeting'], { cwd: projectDir });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
       expect(output).not.toContain('force closed the prompt');
       expect(output).toContain('1 incomplete task(s) found');
-      expect(output).toContain('tspec archive add-greeting --yes');
+      expect(output).toContain('tspec change archive add-greeting --yes');
     });
 
     it('keeps the caller\'s own flags in the suggested rerun', async () => {
       // Suggesting a bare --yes rerun here would merge the deltas that
       // --skip-specs was passed to leave alone.
       const projectDir = await prepareChange({ tasksComplete: false });
-      const result = await runCLI(['archive', 'add-greeting', '--skip-specs'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-greeting', '--skip-specs'], { cwd: projectDir });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
-      expect(output).toContain('tspec archive add-greeting --skip-specs --yes');
+      expect(output).toContain('tspec change archive add-greeting --skip-specs --yes');
     });
 
     it('reports the skip-validation prompt the same way', async () => {
       const projectDir = await prepareChange();
-      const result = await runCLI(['archive', 'add-greeting', '--no-validate'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-greeting', '--no-validate'], { cwd: projectDir });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
       expect(output).not.toContain('force closed the prompt');
       expect(output).toContain('Skipping validation requires confirmation');
-      expect(output).toContain('tspec archive add-greeting --no-validate --yes');
+      expect(output).toContain('tspec change archive add-greeting --no-validate --yes');
     });
 
     it('archives normally once that flag is passed', async () => {
       const projectDir = await prepareChange();
-      const result = await runCLI(['archive', 'add-greeting', '--yes'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive', 'add-greeting', '--yes'], { cwd: projectDir });
 
       expect(result.exitCode).toBe(0);
       expect(await fileExists(path.join(projectDir, 'tspec', 'specs', 'greeting', 'spec.md'))).toBe(true);
@@ -656,14 +656,14 @@ describe('openspec CLI e2e basics', () => {
       const scratch = path.join(base, 'no-root-here');
       await fs.mkdir(scratch, { recursive: true });
 
-      const result = await runCLI(['archive', 'add-greeting', '--store', 'team-store'], {
+      const result = await runCLI(['change', 'archive', 'add-greeting', '--store', 'team-store'], {
         cwd: scratch,
         env,
       });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
-      expect(output).toContain('tspec archive add-greeting --yes --store team-store');
+      expect(output).toContain('tspec change archive add-greeting --yes --store team-store');
     });
 
     it('keeps --store in front of the `--` for a dash-leading change name', async () => {
@@ -693,14 +693,14 @@ describe('openspec CLI e2e basics', () => {
       const scratch = path.join(base, 'no-root-here');
       await fs.mkdir(scratch, { recursive: true });
 
-      const result = await runCLI(['archive', '--store', 'team-store', '--', '--force'], {
+      const result = await runCLI(['change', 'archive', '--store', 'team-store', '--', '--force'], {
         cwd: scratch,
         env,
       });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
-      expect(output).toContain('tspec archive --yes --store team-store -- --force');
+      expect(output).toContain('tspec change archive --yes --store team-store -- --force');
     });
   });
 });

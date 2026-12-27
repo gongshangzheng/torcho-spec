@@ -33,7 +33,7 @@ export const SYNC_FALLBACK_SAFEGUARDS =
 export function getArchiveChangeSkillTemplate(): SkillTemplate {
   return {
     name: 'openspec-archive-change',
-    description: 'Archive a completed tspec change in the experimental workflow. Use when the user wants to finalize and archive a change after implementation is complete. Also use when the user says "tspec archive" or "opsx archive".',
+    description: 'Archive a completed tspec change in the experimental workflow. Use when the user wants to finalize and archive a change after implementation is complete. Also use when the user says "tspec change archive" or "opsx archive".',
     instructions: `Archive a completed change in the experimental workflow.
 
 ${LIVING_CHANGE_GUIDANCE}
@@ -129,11 +129,11 @@ ${PROJECT_ROOT_GUARD}
 
    **Native Org task evidence gate (\`spec-driven-org\` or custom \`.org\` forks):**
    - If the active schema tracks \`.org\` tasks (\`tasks.org\`), also run \`tspec task ready --change "<name>" --json\` with the same selected-root flags to check that every leaf task is \`DONE\` with fresh, non-stale \`PASS\` evidence (or explicitly cancelled without breaking downstream delivery) — never create or update a \`tasks.md\` projection
-   - Unlike Markdown task warnings, \`tspec archive\` runs full fallback validation (specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` graph, ignoring incremental validation cache) and enforces a hard Org evidence gate: unverified or stale \`tasks.org\` entries block archiving even when \`-y\` / \`--yes\` is passed; only explicit \`--no-validate\` bypasses the gate with a warning
+   - Unlike Markdown task warnings, \`tspec change archive\` runs full fallback validation (specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` graph, ignoring incremental validation cache) and enforces a hard Org evidence gate: unverified or stale \`tasks.org\` entries block archiving even when \`-y\` / \`--yes\` is passed; only explicit \`--no-validate\` bypasses the gate with a warning
 
 4. **Assess delta spec sync state**
 
-   **Check the archive target first:** Record the target name as \`<target-name>\`: use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<change-name>\`. Never stack a second date (same rule as \`tspec archive\`).
+   **Check the archive target first:** Record the target name as \`<target-name>\`: use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<change-name>\`. Never stack a second date (same rule as \`tspec change archive\`).
 
    If \`<planningHome.changesDir>/archive/<target-name>\` already exists, stop before writing any main spec. Report the collision, name any main specs this run already synced, leave \`changeRoot\` where it is, and suggest renaming the existing archive or this change.
 
@@ -147,8 +147,8 @@ ${PROJECT_ROOT_GUARD}
    - A missing main spec is **not automatically** "already synced". For a new capability, the main spec is an *output* of the sync, not an input:
      - If the delta has MODIFIED or RENAMED requirements, report that only ADDED requirements can create a new main spec and mark that capability as sync-blocked. Never invent a requirement that has no current version.
      - Otherwise, if the delta has only REMOVED requirements and the change's \`.tspec.yaml\` declares \`retire_capabilities: true\`, the capability is already retired: count it as already synced, warn that there is nothing left to remove, and do not recreate the main spec. Apply this rule both now and when verifying a completed sync.
-     - Otherwise, if the delta has no ADDED requirements, report that no sync is possible and mark that capability as sync-blocked. For a REMOVED-only delta, warn that there is no main spec to remove from and leave the main-spec tree unchanged. \`tspec archive\` refuses the unmarked REMOVED-only case with \`Spec must have at least one requirement\`.
-     - Otherwise, count the capability as needing sync and name it in the summary (\`<capability-path>: new main spec will be created\`). If the delta also has REMOVED requirements, warn that they will be ignored because there is no main spec to remove from. The sync creates the main spec from only the delta's ADDED requirements, exactly as \`tspec archive\` does.
+     - Otherwise, if the delta has no ADDED requirements, report that no sync is possible and mark that capability as sync-blocked. For a REMOVED-only delta, warn that there is no main spec to remove from and leave the main-spec tree unchanged. \`tspec change archive\` refuses the unmarked REMOVED-only case with \`Spec must have at least one requirement\`.
+     - Otherwise, count the capability as needing sync and name it in the summary (\`<capability-path>: new main spec will be created\`). If the delta also has REMOVED requirements, warn that they will be ignored because there is no main spec to remove from. The sync creates the main spec from only the delta's ADDED requirements, exactly as \`tspec change archive\` does.
    - Determine what changes would be applied (adds, modifications, removals, renames)
    - Continue assessing the remaining capabilities even when one is sync-blocked. Show a combined summary before prompting.
 
@@ -197,7 +197,7 @@ ${PROJECT_ROOT_GUARD}
 
 5. **Perform the archive**
 
-   For native Org schemas (\`spec-driven-org\` or custom \`.org\` forks), running \`tspec archive "<name>"\` runs full fallback validation across specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` (unless \`--no-validate\` is passed), enforces the \`tasks.org\` evidence gate, merges or retires native \`<planningHome.root>/tspec/specs/<capability-path>/spec.org\` specs idempotently (respecting \`retire_capabilities: true\`), merges full or delta FSMs into the planning root \`fsms/<name>.mmd\`, stripping delta section headers, and archives \`changeRoot\` without creating \`tasks.md\` or \`model.view.json\`.
+   For native Org schemas (\`spec-driven-org\` or custom \`.org\` forks), running \`tspec change archive "<name>"\` runs full fallback validation across specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` (unless \`--no-validate\` is passed), enforces the \`tasks.org\` evidence gate, merges or retires native \`<planningHome.root>/tspec/specs/<capability-path>/spec.org\` specs idempotently (respecting \`retire_capabilities: true\`), merges full or delta FSMs into the planning root \`fsms/<name>.mmd\`, stripping delta section headers, and archives \`changeRoot\` without creating \`tasks.md\` or \`model.view.json\`.
 
    Create an \`archive\` directory under \`planningHome.changesDir\` if it doesn't exist:
    \`\`\`bash
@@ -359,11 +359,11 @@ ${PROJECT_ROOT_GUARD}
 
    **Native Org task evidence gate (\`spec-driven-org\` or custom \`.org\` forks):**
    - If the active schema tracks \`.org\` tasks (\`tasks.org\`), also run \`tspec task ready --change "<name>" --json\` with the same selected-root flags to check that every leaf task is \`DONE\` with fresh, non-stale \`PASS\` evidence (or explicitly cancelled without breaking downstream delivery) — never create or update a \`tasks.md\` projection
-   - Unlike Markdown task warnings, \`tspec archive\` runs full fallback validation (specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` graph, ignoring incremental validation cache) and enforces a hard Org evidence gate: unverified or stale \`tasks.org\` entries block archiving even when \`-y\` / \`--yes\` is passed; only explicit \`--no-validate\` bypasses the gate with a warning
+   - Unlike Markdown task warnings, \`tspec change archive\` runs full fallback validation (specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` graph, ignoring incremental validation cache) and enforces a hard Org evidence gate: unverified or stale \`tasks.org\` entries block archiving even when \`-y\` / \`--yes\` is passed; only explicit \`--no-validate\` bypasses the gate with a warning
 
 4. **Assess delta spec sync state**
 
-   **Check the archive target first:** Record the target name as \`<target-name>\`: use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<change-name>\`. Never stack a second date (same rule as \`tspec archive\`).
+   **Check the archive target first:** Record the target name as \`<target-name>\`: use the change name as-is when it already starts with a \`YYYY-MM-DD-\` prefix; otherwise prepend the current date as \`YYYY-MM-DD-<change-name>\`. Never stack a second date (same rule as \`tspec change archive\`).
 
    If \`<planningHome.changesDir>/archive/<target-name>\` already exists, stop before writing any main spec. Report the collision, name any main specs this run already synced, leave \`changeRoot\` where it is, and suggest renaming the existing archive or this change.
 
@@ -377,8 +377,8 @@ ${PROJECT_ROOT_GUARD}
    - A missing main spec is **not automatically** "already synced". For a new capability, the main spec is an *output* of the sync, not an input:
      - If the delta has MODIFIED or RENAMED requirements, report that only ADDED requirements can create a new main spec and mark that capability as sync-blocked. Never invent a requirement that has no current version.
      - Otherwise, if the delta has only REMOVED requirements and the change's \`.tspec.yaml\` declares \`retire_capabilities: true\`, the capability is already retired: count it as already synced, warn that there is nothing left to remove, and do not recreate the main spec. Apply this rule both now and when verifying a completed sync.
-     - Otherwise, if the delta has no ADDED requirements, report that no sync is possible and mark that capability as sync-blocked. For a REMOVED-only delta, warn that there is no main spec to remove from and leave the main-spec tree unchanged. \`tspec archive\` refuses the unmarked REMOVED-only case with \`Spec must have at least one requirement\`.
-     - Otherwise, count the capability as needing sync and name it in the summary (\`<capability-path>: new main spec will be created\`). If the delta also has REMOVED requirements, warn that they will be ignored because there is no main spec to remove from. The sync creates the main spec from only the delta's ADDED requirements, exactly as \`tspec archive\` does.
+     - Otherwise, if the delta has no ADDED requirements, report that no sync is possible and mark that capability as sync-blocked. For a REMOVED-only delta, warn that there is no main spec to remove from and leave the main-spec tree unchanged. \`tspec change archive\` refuses the unmarked REMOVED-only case with \`Spec must have at least one requirement\`.
+     - Otherwise, count the capability as needing sync and name it in the summary (\`<capability-path>: new main spec will be created\`). If the delta also has REMOVED requirements, warn that they will be ignored because there is no main spec to remove from. The sync creates the main spec from only the delta's ADDED requirements, exactly as \`tspec change archive\` does.
    - Determine what changes would be applied (adds, modifications, removals, renames)
    - Continue assessing the remaining capabilities even when one is sync-blocked. Show a combined summary before prompting.
 
@@ -427,7 +427,7 @@ ${PROJECT_ROOT_GUARD}
 
 5. **Perform the archive**
 
-   For native Org schemas (\`spec-driven-org\` or custom \`.org\` forks), running \`tspec archive "<name>"\` runs full fallback validation across specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` (unless \`--no-validate\` is passed), enforces the \`tasks.org\` evidence gate, merges or retires native \`<planningHome.root>/tspec/specs/<capability-path>/spec.org\` specs idempotently (respecting \`retire_capabilities: true\`), merges full or delta FSMs into the planning root \`fsms/<name>.mmd\`, stripping delta section headers, and archives \`changeRoot\` without creating \`tasks.md\` or \`model.view.json\`.
+   For native Org schemas (\`spec-driven-org\` or custom \`.org\` forks), running \`tspec change archive "<name>"\` runs full fallback validation across specs, optional \`fsms/<name>.mmd\`, and \`tasks.org\` (unless \`--no-validate\` is passed), enforces the \`tasks.org\` evidence gate, merges or retires native \`<planningHome.root>/tspec/specs/<capability-path>/spec.org\` specs idempotently (respecting \`retire_capabilities: true\`), merges full or delta FSMs into the planning root \`fsms/<name>.mmd\`, stripping delta section headers, and archives \`changeRoot\` without creating \`tasks.md\` or \`model.view.json\`.
 
    Create an \`archive\` directory under \`planningHome.changesDir\` if it doesn't exist:
    \`\`\`bash

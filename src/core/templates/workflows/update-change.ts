@@ -32,7 +32,7 @@ const APPLY_GUARDRAIL =
   'stop after revising the plan and identify any code changes it calls for';
 
 const ARCHIVE_HANDOFF =
-  'suggest archiving with `tspec archive "<name>"`';
+  'suggest archiving with `tspec change archive "<name>"`';
 
 const INTENT_CHANGE_GUARDRAIL =
   'ask for a distinct unused name and recommend `tspec change new "<new-change-name>"`';
