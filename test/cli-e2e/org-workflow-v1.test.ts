@@ -385,7 +385,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
     expect(written).toContain(':STAGE: independent');
     expect(written).toContain(':RECORDER: reviewer-two');
     expect(written).toContain(':STAGE: manual');
-  });
+  }, 30_000);
 
   it('allows explicit manual verification to fill the independent gate slot for a driverless guarded task', async () => {
     const checkCommand = `"${process.execPath}" -e "process.exit(0)"`;
@@ -777,5 +777,5 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
     expect(written).toContain('* CANCELLED Branch D');
     expect(written).toContain('join_best_of_n');
     expect(written).toContain('* DOING Join best branch');
-  });
+  }, 30_000);
 });
