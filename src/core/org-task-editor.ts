@@ -157,6 +157,7 @@ export interface EditOrgTaskMutation extends OrgTaskWorkflowMutation {
   resources?: string;
   driver?: string;
   priority?: OrgTaskPriority | '';
+  properties?: Partial<Record<OrgTaskPropertyKey, string>>;
   force?: boolean;
 }
 
@@ -600,6 +601,9 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
         ...(mutation.priority !== undefined
           ? { priority: mutation.priority === '' ? '' : validatePriorityValue(mutation.priority) }
           : {}),
+        ...(mutation.properties !== undefined
+          ? { properties: normalizePropertyUpdates(mutation.properties) }
+          : {}),
         ...(mutation.force ? { force: true } : {}),
         ...normalizeWorkflowMutation(mutation),
       };
@@ -964,14 +968,182 @@ function updateDependsOnInLines(
   ];
 }
 
-type OrgTaskDispatchPropertyKey = 'FILES' | 'RESOURCES' | 'DRIVER' | 'PRIORITY';
+type OrgTaskDispatchPropertyKey =
+  | 'FILES'
+  | 'RESOURCES'
+  | 'DRIVER'
+  | 'ROLE'
+  | 'EFFORT'
+  | 'PRIORITY'
+  | 'FORK'
+  | 'TO'
+  | 'WORKTREE';
 
-const ORG_TASK_DISPATCH_PROPERTY_KEYS: readonly OrgTaskDispatchPropertyKey[] = [
-  'FILES',
-  'RESOURCES',
-  'DRIVER',
-  'PRIORITY',
-];
+export const ORG_TASK_PROPERTY_KEYS = [
+  'files',
+  'resources',
+  'driver',
+  'role',
+  'effort',
+  'priority',
+  'fork',
+  'to',
+  'worktree',
+] as const;
+
+export type OrgTaskPropertyKey = (typeof ORG_TASK_PROPERTY_KEYS)[number];
+
+interface OrgTaskPropertyDefinition {
+  orgKey: OrgTaskDispatchPropertyKey;
+  mutexGroup?: 'target';
+}
+
+export const ORG_TASK_PROPERTY_DEFINITIONS: Readonly<
+  Record<OrgTaskPropertyKey, OrgTaskPropertyDefinition>
+> = {
+  files: { orgKey: 'FILES' },
+  resources: { orgKey: 'RESOURCES' },
+  driver: { orgKey: 'DRIVER' },
+  role: { orgKey: 'ROLE' },
+  effort: { orgKey: 'EFFORT' },
+  priority: { orgKey: 'PRIORITY' },
+  fork: { orgKey: 'FORK', mutexGroup: 'target' },
+  to: { orgKey: 'TO', mutexGroup: 'target' },
+  worktree: { orgKey: 'WORKTREE' },
+};
+
+const ORG_TASK_DISPATCH_PROPERTY_KEYS: readonly OrgTaskDispatchPropertyKey[] =
+  ORG_TASK_PROPERTY_KEYS.map((key) => ORG_TASK_PROPERTY_DEFINITIONS[key].orgKey);
+
+const PROTECTED_TASK_PROPERTY_KEYS: ReadonlySet<string> = new Set([
+  'id',
+  'handle',
+  'state',
+  'dependson',
+  'depends_on',
+  'tags',
+  'round',
+  'confirm',
+  'title',
+  'description',
+  'criteria',
+  'kind',
+  'options',
+  'reason',
+  'resumestate',
+  'resume_state',
+  'branches',
+  'check',
+  'revisits',
+  'maxrounds',
+  'max_rounds',
+  'until',
+  'joinmode',
+  'join_mode',
+  'acceptancefor',
+  'acceptance_for',
+  'parentid',
+  'parent_id',
+]);
+
+export function validateOrgTaskPropertyKey(key: string): OrgTaskPropertyKey {
+  if (Object.hasOwn(ORG_TASK_PROPERTY_DEFINITIONS, key)) {
+    return key as OrgTaskPropertyKey;
+  }
+  if (PROTECTED_TASK_PROPERTY_KEYS.has(key.toLowerCase())) {
+    throw new OrgTaskEditError(
+      `Property '${key}' is protected and cannot be modified via task property commands.`,
+      'protected_task_property',
+      { fix: `Use the dedicated command for '${key}', or choose one of: ${ORG_TASK_PROPERTY_KEYS.join(', ')}.` }
+    );
+  }
+  throw new OrgTaskEditError(
+    `Unknown task property '${key}'. Supported properties: ${ORG_TASK_PROPERTY_KEYS.join(', ')}.`,
+    'unknown_task_property',
+    { fix: `Use one of: ${ORG_TASK_PROPERTY_KEYS.join(', ')}.` }
+  );
+}
+
+export function validateOrgTaskPropertyValue(key: OrgTaskPropertyKey, value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new OrgTaskEditError(
+      `Invalid value for property '${key}': expected a string.`,
+      'invalid_task_property_value'
+    );
+  }
+  if (value.trim() === '' || /[\r\n]/.test(value)) {
+    throw new OrgTaskEditError(
+      `Invalid value for property '${key}': must be non-empty and single-line.`,
+      'invalid_task_property_value'
+    );
+  }
+  if (key === 'priority') {
+    return validatePriorityValue(value);
+  }
+  if ((key === 'role' || key === 'effort') && value.includes(',')) {
+    throw new OrgTaskEditError(
+      `Invalid value for property '${key}': must be a single value; commas are not allowed.`,
+      'invalid_task_property_value'
+    );
+  }
+  return value;
+}
+
+export function readOrgTaskProperties(
+  task: OrgTaskStructure
+): Partial<Record<OrgTaskPropertyKey, string>> {
+  const result: Partial<Record<OrgTaskPropertyKey, string>> = {};
+  const drawer = task.propertyDrawer;
+  if (!drawer) return result;
+  for (const key of ORG_TASK_PROPERTY_KEYS) {
+    const orgKey = ORG_TASK_PROPERTY_DEFINITIONS[key].orgKey;
+    const matches = drawer.properties.filter((property) => property.key === orgKey);
+    if (matches.length > 1) {
+      throw new OrgTaskEditError(
+        `Duplicate :${orgKey}: property on task '${task.task.id}'.`,
+        'duplicate_task_property'
+      );
+    }
+    if (matches.length === 1) {
+      result[key] = matches[0].value;
+    }
+  }
+  return result;
+}
+
+function assertOrgTaskPropertyMutex(
+  values: Partial<Record<OrgTaskPropertyKey, string>>
+): void {
+  const seenByGroup = new Map<string, OrgTaskPropertyKey>();
+  for (const key of ORG_TASK_PROPERTY_KEYS) {
+    const value = values[key];
+    if (value === undefined || value === '') continue;
+    const group = ORG_TASK_PROPERTY_DEFINITIONS[key].mutexGroup;
+    if (!group) continue;
+    const existing = seenByGroup.get(group);
+    if (existing !== undefined) {
+      throw new OrgTaskEditError(
+        `Cannot persist mutually exclusive properties '${existing}' and '${key}' together.`,
+        'conflicting_task_properties',
+        { fix: `Unset '${existing}' before setting '${key}', or pass only one of them.` }
+      );
+    }
+    seenByGroup.set(group, key);
+  }
+}
+
+function normalizePropertyUpdates(
+  properties: Partial<Record<OrgTaskPropertyKey, string>>
+): Partial<Record<OrgTaskPropertyKey, string>> {
+  const normalized: Partial<Record<OrgTaskPropertyKey, string>> = {};
+  for (const [rawKey, rawValue] of Object.entries(properties)) {
+    const key = validateOrgTaskPropertyKey(rawKey);
+    if (rawValue === undefined) continue;
+    normalized[key] = rawValue === '' ? '' : validateOrgTaskPropertyValue(key, rawValue);
+  }
+  assertOrgTaskPropertyMutex(normalized);
+  return normalized;
+}
 
 function updateDispatchPropertiesInLines(
   lines: OrgLine[],
@@ -1384,8 +1556,12 @@ function applyEdit(
   mutation: EditOrgTaskMutation
 ): { nextLines: OrgLine[]; summary: string; details: Record<string, unknown> } {
   const workflow = workflowPropertyUpdates(mutation);
+  const propertyEntries = mutation.properties
+    ? (Object.entries(mutation.properties) as Array<[OrgTaskPropertyKey, string]>)
+    : [];
   const hasAnyUpdate =
     workflow.length > 0 ||
+    propertyEntries.length > 0 ||
     mutation.handle !== undefined ||
     mutation.title !== undefined ||
     mutation.description !== undefined ||
@@ -1429,6 +1605,27 @@ function applyEdit(
       `:PRIORITY: is only allowed on leaf tasks; task '${target.task.id}' has child tasks.`,
       'invalid_priority'
     );
+  }
+  let nextProperties: Partial<Record<OrgTaskPropertyKey, string>> | undefined;
+  if (propertyEntries.length > 0) {
+    const candidate = readOrgTaskProperties(target);
+    const hasChildTasks = doc.tasks.some(({ task }) => task.parentId === target.task.id);
+    for (const [key, value] of propertyEntries) {
+      if (value === '') {
+        delete candidate[key];
+        continue;
+      }
+      if (hasChildTasks) {
+        const orgKey = ORG_TASK_PROPERTY_DEFINITIONS[key].orgKey;
+        throw new OrgTaskEditError(
+          `:${orgKey}: is only allowed on leaf tasks; task '${target.task.id}' has child tasks.`,
+          'invalid_task_property_target'
+        );
+      }
+      candidate[key] = value;
+    }
+    assertOrgTaskPropertyMutex(candidate);
+    nextProperties = candidate;
   }
   const offset = target.startLine;
   let slice = doc.lines.slice(target.startLine, target.endLine);
@@ -1503,12 +1700,25 @@ function applyEdit(
     allocatedHandle = claimOrgTaskHandle(mutation.handle, target.task.id, usedHandles);
   }
 
+  const directOrgKeys = new Set<string>([
+    ...(mutation.files !== undefined ? ['FILES'] : []),
+    ...(mutation.resources !== undefined ? ['RESOURCES'] : []),
+    ...(mutation.driver !== undefined ? ['DRIVER'] : []),
+    ...(mutation.priority !== undefined ? ['PRIORITY'] : []),
+  ]);
+  const propertyUpdates = propertyEntries
+    .map(([key, value]) => ({
+      key: ORG_TASK_PROPERTY_DEFINITIONS[key].orgKey,
+      value,
+    }))
+    .filter((entry) => !directOrgKeys.has(entry.key));
   if (
     allocatedHandle !== undefined ||
     mutation.files !== undefined ||
     mutation.resources !== undefined ||
     mutation.driver !== undefined ||
     mutation.priority !== undefined ||
+    propertyUpdates.length > 0 ||
     workflow.length > 0
   ) {
     const current = reparseSlice();
@@ -1521,6 +1731,7 @@ function applyEdit(
         { key: 'RESOURCES', value: mutation.resources },
         { key: 'DRIVER', value: mutation.driver },
         { key: 'PRIORITY', value: mutation.priority },
+        ...propertyUpdates,
         ...workflow,
       ],
       doc.eol
@@ -1616,6 +1827,7 @@ function applyEdit(
     mutation.resources !== undefined ? 'resources' : '',
     mutation.driver !== undefined ? 'driver' : '',
     mutation.priority !== undefined ? 'priority' : '',
+    propertyEntries.length > 0 ? `properties(${propertyEntries.map(([key]) => key).join(', ')})` : '',
     ...workflow.map(({ key }) => key),
     mutation.custom?.length ? `custom(${mutation.custom.map((c) => c.title).join(', ')})` : '',
   ].filter(Boolean);
@@ -1627,6 +1839,7 @@ function applyEdit(
       taskId: mutation.taskId,
       editedFields,
       ...(allocatedHandle !== undefined ? { handle: allocatedHandle } : {}),
+      ...(nextProperties !== undefined ? { properties: nextProperties } : {}),
     },
   };
 }

@@ -104,11 +104,15 @@ import {
   migrateOrgTaskHandles,
   planOrgTaskBatch,
   planOrgTaskMutation,
+  readOrgTaskProperties,
+  validateOrgTaskPropertyKey,
+  validateOrgTaskPropertyValue,
   type EditOrgTaskCustomSection,
   type OrgTaskBatchAction,
   type OrgTaskBatchPlan,
   type OrgTaskBatchRequest,
   type OrgTaskMutation,
+  type OrgTaskPropertyKey,
   type OrgTaskWorkflowMutation,
   type SplitOrgTaskPart,
 } from '../core/org-task-editor.js';
@@ -239,6 +243,19 @@ export interface TaskTagMutateOptions extends TaskMutationBaseOptions {
   clear?: boolean;
   force?: boolean;
 }
+
+export interface TaskPropertyListOptions {
+  change: string;
+  json?: boolean;
+  store?: string;
+  cwd?: string;
+}
+
+export interface TaskPropertySetOptions extends TaskMutationBaseOptions {
+  input: string;
+}
+
+export type TaskPropertyUnsetOptions = TaskMutationBaseOptions;
 
 export interface TaskCriterionAddOptions {
   change: string;
@@ -1894,6 +1911,130 @@ export async function taskTagMutateCommand(
       taskId: `id:${target.task.id}`,
       tags: nextTags,
       ...(options.force ? { force: true } : {}),
+    },
+    options
+  );
+}
+
+export async function taskPropertyListCommand(
+  taskId: string,
+  keys: string[],
+  options: TaskPropertyListOptions
+): Promise<void> {
+  const requestedKeys = [...new Set(keys.map((raw) => validateOrgTaskPropertyKey(raw.trim())))];
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, change, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+  const declared = readOrgTaskProperties(target);
+  const properties: Partial<Record<OrgTaskPropertyKey, string>> = {};
+  if (requestedKeys.length > 0) {
+    for (const key of requestedKeys) {
+      if (declared[key] !== undefined) properties[key] = declared[key];
+    }
+  } else {
+    Object.assign(properties, declared);
+  }
+  const rootOutput = options.json ? { root: toRootOutput(root) } : {};
+
+  if (options.json) {
+    console.log(JSON.stringify({ change, taskId: target.task.id, properties, ...rootOutput }, null, 2));
+    return;
+  }
+  const entries = Object.entries(properties);
+  if (entries.length === 0) {
+    console.log(
+      requestedKeys.length > 0
+        ? `Task '${target.task.id}' has no matching declared properties.`
+        : `Task '${target.task.id}' has no declared properties.`
+    );
+    return;
+  }
+  console.log(entries.map(([key, value]) => `${key}: ${value}`).join('\n'));
+}
+
+export async function taskPropertySetCommand(
+  taskId: string,
+  options: TaskPropertySetOptions
+): Promise<void> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(options.input);
+  } catch (error) {
+    throw new OrgTaskEditError(
+      `Invalid JSON for --input: ${error instanceof Error ? error.message : String(error)}`,
+      'invalid_property_input'
+    );
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new OrgTaskEditError(
+      'Invalid --input value: expected a JSON object of dispatch properties.',
+      'invalid_property_input'
+    );
+  }
+  const rawEntries = Object.entries(parsed as Record<string, unknown>);
+  if (rawEntries.length === 0) {
+    throw new OrgTaskEditError(
+      'property set requires at least one field in --input.',
+      'missing_property_values'
+    );
+  }
+  const properties: Partial<Record<OrgTaskPropertyKey, string>> = {};
+  for (const [rawKey, rawValue] of rawEntries) {
+    const key = validateOrgTaskPropertyKey(rawKey);
+    properties[key] = validateOrgTaskPropertyValue(key, rawValue);
+  }
+
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+
+  await taskMutateCommand(
+    {
+      type: 'edit',
+      taskId: `id:${target.task.id}`,
+      properties,
+    },
+    options
+  );
+}
+
+export async function taskPropertyUnsetCommand(
+  taskId: string,
+  keys: string[],
+  options: TaskPropertyUnsetOptions
+): Promise<void> {
+  if (keys.length === 0) {
+    throw new OrgTaskEditError(
+      'property unset requires at least one property key.',
+      'missing_property_keys'
+    );
+  }
+  const properties: Partial<Record<OrgTaskPropertyKey, string>> = {};
+  for (const rawKey of keys) {
+    properties[validateOrgTaskPropertyKey(rawKey.trim())] = '';
+  }
+
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+
+  await taskMutateCommand(
+    {
+      type: 'edit',
+      taskId: `id:${target.task.id}`,
+      properties,
     },
     options
   );
