@@ -12,9 +12,9 @@ describe('validate with an unparseable config.yaml', () => {
 
   beforeEach(async () => {
     testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-validate-config-'));
-    const specDir = path.join(testDir, 'openspec', 'specs', 'alpha');
+    const specDir = path.join(testDir, 'tspec', 'specs', 'alpha');
     await fs.mkdir(specDir, { recursive: true });
-    await fs.mkdir(path.join(testDir, 'openspec', 'changes'), { recursive: true });
+    await fs.mkdir(path.join(testDir, 'tspec', 'changes'), { recursive: true });
     await fs.writeFile(
       path.join(specDir, 'spec.md'),
       [
@@ -47,7 +47,7 @@ describe('validate with an unparseable config.yaml', () => {
         '- *THEN* alpha responds',
       ].join('\n')
     );
-    configPath = path.join(testDir, 'openspec', 'config.yaml');
+    configPath = path.join(testDir, 'tspec', 'config.yaml');
     // The reproduction from #1892: an unterminated quote in a rules item.
     await fs.writeFile(
       configPath,
@@ -59,56 +59,60 @@ describe('validate with an unparseable config.yaml', () => {
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
-  it.each([[['--all']], [['--specs']], [['alpha']]])('fails `validate %s` with the parse error', async (args) => {
-    const result = await runCLI(['validate', ...args], { cwd: testDir });
+  it.each([
+    [['change', 'validate', '--all']],
+    [['spec', 'validate', '--all']],
+    [['spec', 'validate', 'alpha']],
+  ])('fails `%s` with the parse error', async (args) => {
+    const result = await runCLI(args, { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('Error: Could not parse');
     expect(result.stderr).toContain('Fix: Fix the YAML syntax in');
-    expect(result.stderr).toContain(path.join('openspec', 'config.yaml'));
+    expect(result.stderr).toContain(path.join('tspec', 'config.yaml'));
   });
 
   it('fails the same way when the config is spelled config.yml', async () => {
-    const ymlPath = path.join(testDir, 'openspec', 'config.yml');
+    const ymlPath = path.join(testDir, 'tspec', 'config.yml');
     await fs.rename(configPath, ymlPath);
 
-    const result = await runCLI(['validate', '--all'], { cwd: testDir });
+    const result = await runCLI(['change', 'validate', '--all'], { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(path.join('openspec', 'config.yml'));
+    expect(result.stderr).toContain(path.join('tspec', 'config.yml'));
   });
 
   it('leaves other commands warning and carrying on', async () => {
-    const result = await runCLI(['list', '--specs'], { cwd: testDir });
+    const result = await runCLI(['spec', 'list'], { cwd: testDir });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('alpha');
   });
 
   it('reports the parse error in the JSON status envelope', async () => {
-    const result = await runCLI(['validate', '--all', '--json'], { cwd: testDir });
+    const result = await runCLI(['change', 'validate', '--all', '--json'], { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
     const output = JSON.parse(result.stdout);
     expect(output.status).toHaveLength(1);
     expect(output.status[0]).toMatchObject({ severity: 'error', code: 'unparseable_config' });
     expect(output.status[0].message).toContain('Could not parse');
-    expect(output.status[0].message).toContain(path.join('openspec', 'config.yaml'));
+    expect(output.status[0].message).toContain(path.join('tspec', 'config.yaml'));
   });
 
   it('reports a config path that cannot be read as a read failure, not bad YAML', async () => {
     await fs.rm(configPath);
     await fs.mkdir(configPath);
 
-    const result = await runCLI(['validate', '--all'], { cwd: testDir });
+    const result = await runCLI(['change', 'validate', '--all'], { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('Error: Could not read');
-    expect(result.stderr).toContain(path.join('openspec', 'config.yaml'));
+    expect(result.stderr).toContain(path.join('tspec', 'config.yaml'));
     expect(result.stderr).not.toContain('Could not parse');
     expect(result.stderr).not.toContain('YAML syntax');
 
-    const json = await runCLI(['validate', '--all', '--json'], { cwd: testDir });
+    const json = await runCLI(['change', 'validate', '--all', '--json'], { cwd: testDir });
     expect(json.exitCode).toBe(1);
     const output = JSON.parse(json.stdout);
     expect(output.status).toHaveLength(1);
@@ -118,7 +122,7 @@ describe('validate with an unparseable config.yaml', () => {
   it('still passes once the YAML is fixed', async () => {
     await fs.writeFile(configPath, 'schema: spec-driven\n');
 
-    const result = await runCLI(['validate', '--all'], { cwd: testDir });
+    const result = await runCLI(['change', 'validate', '--all'], { cwd: testDir });
 
     expect(result.exitCode).toBe(0);
   });
