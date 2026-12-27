@@ -88,7 +88,7 @@ function formatLanguageContext(language: string): string {
   return [
     `Language: ${language}`,
     `All artifacts must be written in ${language}.`,
-    'Keep OpenSpec structural headings and SHALL/MUST keywords in English.',
+    'Keep tspec structural headings and SHALL/MUST keywords in English.',
   ].join('\n');
 }
 
@@ -321,7 +321,7 @@ export class InitCommand {
     });
     if (results.failedTools.length > 0) {
       throw new Error(
-        `OpenSpec setup failed for: ${results.failedTools.map((tool) => tool.name).join(', ')}`
+        `TSpec setup failed for: ${results.failedTools.map((tool) => tool.name).join(', ')}`
       );
     }
   }
@@ -514,7 +514,7 @@ export class InitCommand {
     for (const error of cleanup.toolFailures.values()) throw error;
     // The skills are gone from the repo, so a saved "keep them here" no longer holds.
     await forgetProjectSkills(projectPath).catch(() => {});
-    console.log(chalk.dim("Removed this project's own OpenSpec skills"));
+    console.log(chalk.dim("Removed this project's own TSpec skills"));
   }
 
   private async validate(
@@ -710,7 +710,7 @@ export class InitCommand {
       .map((toolId) => AI_TOOLS.find((t) => t.value === toolId)?.name || toolId);
 
     if (configuredNames.length > 0) {
-      console.log(`OpenSpec configured: ${configuredNames.join(', ')} (pre-selected)`);
+      console.log(`TSpec configured: ${configuredNames.join(', ')} (pre-selected)`);
     }
 
     const detectedOnlyNames = detectedTools
@@ -864,7 +864,7 @@ export class InitCommand {
       return;
     }
 
-    const spinner = this.startSpinner('Creating OpenSpec structure...');
+    const spinner = this.startSpinner('Creating TSpec structure...');
 
     for (const dir of directories) {
       FileSystemUtils.assertProjectArtifactPath(path.dirname(openspecPath), dir);
@@ -875,7 +875,7 @@ export class InitCommand {
 
     spinner.stopAndPersist({
       symbol: PALETTE.white('▌'),
-      text: PALETTE.white('OpenSpec structure created'),
+      text: PALETTE.white('TSpec structure created'),
     });
   }
 
@@ -1041,7 +1041,7 @@ export class InitCommand {
     const serializedContext = `${formatLanguageContext(normalized)}\n`;
     if (Buffer.byteLength(serializedContext, 'utf8') > MAX_CONTEXT_SIZE) {
       throw new Error(
-        `The --language option is too long for OpenSpec's ${MAX_CONTEXT_SIZE / 1024}KB project context limit.`
+        `The --language option is too long for TSpec's ${MAX_CONTEXT_SIZE / 1024}KB project context limit.`
       );
     }
     return normalized;
@@ -1081,7 +1081,7 @@ export class InitCommand {
     if (existingContext?.includes(languageContext)) return;
 
     throw new Error(
-      '--language does not overwrite an existing OpenSpec config. ' +
+      '--language does not overwrite an existing TSpec config. ' +
       'Add the language instruction to its context field instead.'
     );
   }
@@ -1140,7 +1140,7 @@ export class InitCommand {
     console.log();
     console.log(
       chalk.bold(
-        results.failedTools.length > 0 ? 'OpenSpec Setup Incomplete' : 'OpenSpec Setup Complete'
+        results.failedTools.length > 0 ? 'TSpec Setup Incomplete' : 'TSpec Setup Complete'
       )
     );
     console.log();
@@ -1187,7 +1187,7 @@ export class InitCommand {
       if (copilot.collisions.length > 0) {
         console.log(
           chalk.dim(
-            `Left your existing ${copilot.collisions.join(' and ')} untouched — add the OpenSpec ` +
+            `Left your existing ${copilot.collisions.join(' and ')} untouched — add the TSpec ` +
               `install step by hand so the Copilot cloud agent can run tspec.`
           )
         );
