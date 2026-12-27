@@ -247,9 +247,36 @@ export const DecidedDecisionHistoryEntrySchema = z
     decision_reason: NonEmptyTrimmedStringSchema,
     decider: z.enum(DECISION_DECIDERS),
     needs_you_id: NeedsYouIdSchema.optional(),
+    subject: z.enum(['proposal', 'spec']).optional(),
+    subject_hash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u, { message: 'must be a lowercase SHA-256 digest' })
+      .optional(),
+    approver: NonEmptyTrimmedStringSchema.optional(),
     decided_at: TimestampSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((entry, ctx) => {
+    const hasReviewField =
+      entry.subject !== undefined ||
+      entry.subject_hash !== undefined ||
+      entry.approver !== undefined;
+    if (!hasReviewField) return;
+    if (entry.subject_hash === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['subject_hash'],
+        message: 'subject_hash is required on review confirmation history entries',
+      });
+    }
+    if (entry.approver === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['approver'],
+        message: 'approver is required on review confirmation history entries',
+      });
+    }
+  });
 
 export type DecidedDecisionHistoryEntry = z.infer<typeof DecidedDecisionHistoryEntrySchema>;
 
