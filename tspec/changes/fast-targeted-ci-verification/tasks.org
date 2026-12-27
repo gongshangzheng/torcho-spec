@@ -41,7 +41,7 @@ Independent verification by ci-batch-verifier on HEAD/main 72efecbe. Verified .g
 :END:
 Accepted by ci-batch-verifier after independent verification.
 
-* VERIFY 取得真实冷热缓存证据
+* DONE 取得真实冷热缓存证据
 :PROPERTIES:
 :ID: 7f30dbcd-40ba-4285-a6cd-283920f6a808
 :HANDLE: collect-cold-warm-cache-evidence
@@ -77,6 +77,25 @@ Isolated local macOS benchmark on commit 996521cdff6e5e597fd7831be8841211f16adb2
 :RECORDED_AT: 2026-12-27T02:23:26.822Z
 :END:
 Real GitHub Actions Windows runner execution succeeded via ~workflow_dispatch~ on run 52043324428 (attempt 1, commit ~01d74a2ac38beb4b96f2ac420a443cdb459bce63~, https://github.com/gongshangzheng/torcho-spec/actions/runs/52043324428; warm job 160916957652, cold job 160916957919). Downloaded and inspected both artifacts in a temporary directory (removed after inspection): ~targeted-verification-windows-graph-cold/cold-evidence.json~ and ~targeted-verification-windows-graph-warm/warm-evidence.json~. Both passed ~schemaVersion~ 1 field checks with identical ~commitSha~, ~workflow~ (~.github/workflows/targeted-windows-verification.yml~), ~runId~ 52043324428, ~runAttempt~ 1, ~runnerOs~ ~Windows~, ~targetId~ ~windows-graph~, fixed 3-file test list (~test/commands/graph.test.ts~, ~test/core/org-task-graph-changes.test.ts~, ~test/core/org-task-graph-svg-sample.test.ts~), exact vitest command (~pnpm exec vitest run test/commands/graph.test.ts test/core/org-task-graph-changes.test.ts test/core/org-task-graph-svg-sample.test.ts~), all 4 stage names (~queue/init~, ~install~, ~build~, ~test~), and ~overallResult~ ~success~. Cold (~requestedMode~ ~cold~, ~observedHit~ ~false~): ~queue/init~ 49273ms, ~install~ 11273ms, ~build~ 7705ms, ~test~ 7351ms (stage sum 75602ms). Warm (~requestedMode~ ~warm~, ~observedHit~ ~false~): ~queue/init~ 46028ms, ~install~ 14754ms, ~build~ 10639ms, ~test~ 9178ms (stage sum 80599ms). Because this was the first run populating the Windows cache key, warm ~observedHit~ was ~false~, so no cache-hit speedup claim is made from this run; ~requestedMode~ and ~observedHit~ are explicitly distinguished as required by the spec.
+*** [PASS] 2026-12-27T02:24:29.092Z Independent verifier (targeted-ci-verifier) pass on 898f791b (4adc5afc)
+:PROPERTIES:
+:ID: bc9acc30-aecf-4470-ae9b-7e47068950ae
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 03508a2f87b09aa6f8318abe393b3697d1b7461c517d7471933fbedb450322a8
+:RECORDED_AT: 2026-12-27T02:24:29.092Z
+:END:
+Independent verification by targeted-ci-verifier on origin/main 898f791b (including 4adc5afc). Reviewed record-2 evidence for real GitHub Actions Windows runner run 52043324428 (commit 01d74a2ac38beb4b96f2ac420a443cdb459bce63; cold job 160916957919, warm job 160916957652) against Criterion cold-warm-evidence-check: both cold and warm artifacts pass schemaVersion 1 checks with matching commitSha, targetId (windows-graph), 3-file test list, vitest command, and 4 comparable stage names (queue/init, install, build, test); requestedMode and observedHit are explicitly distinguished (cold: requestedMode=cold, observedHit=false; warm: requestedMode=warm, observedHit=false on the first cache-populating run, with no false speedup claim). Re-ran ~pnpm exec vitest run test/targeted-ci-verification.test.ts test/targeted-ci-verification-invalid-cache.test.ts~ (2/2 files, 7/7 tests passed, zero mocks) and ~node bin/tspec.js change validate fast-targeted-ci-verification --strict --no-cache~ (valid, exit 0). Follow-up note: a second workflow_dispatch run is triggered to capture a warm observedHit=true sample; GitHub artifacts were reviewed from record-2 rather than re-fetched.
+*** [PASS] 2026-12-27T02:24:29.304Z Accepted by targeted-ci-verifier
+:PROPERTIES:
+:ID: aa1a31ed-328a-499e-9b36-dd569f4001e2
+:SLUG: record-4
+:RESULT: pass
+:CRITERIA_SHA256: 03508a2f87b09aa6f8318abe393b3697d1b7461c517d7471933fbedb450322a8
+:RECORDED_AT: 2026-12-27T02:24:29.304Z
+:RECORDER: targeted-ci-verifier
+:END:
+Accepted by targeted-ci-verifier after independent verification.
 
 * TODO 严格校验并审计 CI 隔离边界
 :PROPERTIES:
