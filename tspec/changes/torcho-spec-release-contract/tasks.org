@@ -151,7 +151,7 @@ Independent verification by release-manifest-verifier on origin/main b4d1e1b7 (i
 :END:
 Accepted by release-manifest-verifier after independent verification.
 
-* VERIFY 在使用安装包前校验来源和完整性
+* DONE 在使用安装包前校验来源和完整性
 :PROPERTIES:
 :ID: f733914c-f923-4b16-862a-a5c1098ba894
 :HANDLE: preinstall-source-integrity
@@ -186,6 +186,25 @@ Local installer integrity checks from bb145846 and 94422c9c pass on 5ebececf: te
 :RECORDED_AT: 2026-12-27T02:22:13.892Z
 :END:
 Advanced torcho-spec-release-contract/f733914c (preinstall-source-integrity) on origin/main 5fa21c7f after upstream 47b018a6 reached DONE (c1241122). Added zero-mock missing-sums test (absent SHA256SUMS refused with non-zero exit, preserved install bytes, zero leftovers, binaryExecuted=false) and added binaryExecuted=false assertion to the tampered archive test in ~test/binary-installer.test.ts~. Verified ~pnpm run build && pnpm exec tsc --noEmit~ exit 0; vitest passed 3/3 files (98/98 tests, zero mocks): ~binary-installer.test.ts~ 40/40, ~install-standalone.test.ts~ 26/26, ~release-packaging.test.ts~ 32/32; covering wrong platform, duplicate target, missing manifest/summary/SHA256SUMS/interfaceVersion, mismatched digest, tampered archive, symlink escape, missing graph module, mismatched graph interface, and ~install-standalone.ts~ refusing production installs with TRUSTED_INSTALLER_MISSING until a trusted installer asset is published. Real 3-platform CI runs and published GitHub Release assets remain scoped to 153015d8 and Core integration to 5dbfb655/ee5f7eeb. Set :DRIVER: orca and submitted f733914c to VERIFY.
+*** [PASS] 2026-12-27T02:23:52.749Z Independent verifier (preinstall-integrity-verifier) pass on 61310a05 (7da47100)
+:PROPERTIES:
+:ID: d1df86aa-0e22-4b4d-88c8-f59baff2bf79
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 4abbd9b27452456b1a3c581d647cec96c0661787bb28dabae864cfe187ed7298
+:RECORDED_AT: 2026-12-27T02:23:52.749Z
+:END:
+Independent verification by preinstall-integrity-verifier on HEAD/main 61310a05 (commit 7da47100). Reviewed test/binary-installer.test.ts diff confirming missing-sums fixture removes SHA256SUMS, asserts non-zero exit, preserved existing-tspec bytes, zero leftovers, binaryExecuted=false, and diagnostic message, and tampered archive test asserts binaryExecuted=false. Verified binaryExecuted checks a real execution marker file (fs.existsSync(path.join(home, "executed")), true on the valid install path) and confirmed zero mocks across all 3 test files. Upstream 47b018a6 is DONE. Executed checks: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, vitest 3/3 files 98/98 tests passed (binary-installer 40/40, install-standalone 26/26, release-packaging 32/32), and ~tspec change validate torcho-spec-release-contract --strict --no-cache~ valid. Scope note: ~src/commands/install-standalone.ts~ intentionally refuses production installs with TRUSTED_INSTALLER_MISSING until trusted release installer assets are published; 3-platform CI runs remain scoped to 153015d8 and Core integration to 5dbfb655/ee5f7eeb.
+*** [PASS] 2026-12-27T02:23:53.033Z Accepted by preinstall-integrity-verifier
+:PROPERTIES:
+:ID: e6adbed4-7e6b-4271-8472-2eca60d1c809
+:SLUG: record-4
+:RESULT: pass
+:CRITERIA_SHA256: 4abbd9b27452456b1a3c581d647cec96c0661787bb28dabae864cfe187ed7298
+:RECORDED_AT: 2026-12-27T02:23:53.033Z
+:RECORDER: preinstall-integrity-verifier
+:END:
+Accepted by preinstall-integrity-verifier after independent verification.
 
 * TODO 在 Windows CI、macOS 和 Linux 验证独立安装与模块定位
 :PROPERTIES:
