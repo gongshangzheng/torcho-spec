@@ -621,7 +621,7 @@ describe('ArchiveCommand', () => {
       await expect(fs.access(outsideDir)).resolves.not.toThrow();
     });
 
-    it('rejects an archive directory symlink outside the OpenSpec root', async () => {
+    it('rejects an archive directory symlink outside the TSpec root', async () => {
       if (process.platform === 'win32') return;
 
       const changeName = 'stay-inside';
@@ -640,7 +640,7 @@ describe('ArchiveCommand', () => {
           noValidate: true,
           skipSpecs: true,
         })
-      ).rejects.toThrow(/outside the OpenSpec root/u);
+      ).rejects.toThrow(/outside the TSpec root/u);
       await expect(fs.access(changeDir)).resolves.not.toThrow();
       await expect(fs.readdir(outsideDir)).resolves.toEqual([]);
     });
@@ -780,7 +780,7 @@ describe('ArchiveCommand', () => {
 
       await expect(
         archiveCommand.execute(changeName, { yes: true, noValidate: true, skipSpecs: true })
-      ).rejects.toThrow(/outside the OpenSpec root/u);
+      ).rejects.toThrow(/outside the TSpec root/u);
       await expect(fs.access(path.join(sharedChanges, changeName))).resolves.not.toThrow();
       await expect(fs.readdir(outsideDir)).resolves.toEqual([]);
     });
