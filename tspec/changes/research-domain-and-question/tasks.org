@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* VERIFY 实现 Domain 与 QUESTION 解析校验
+* DONE 实现 Domain 与 QUESTION 解析校验
 :PROPERTIES:
 :ID: 6d361102-a10e-4b01-98d0-6ea70f5d5061
 :HANDLE: domain-question-parse-validation
@@ -22,6 +22,25 @@
 :RECORDED_AT: 2026-12-25T16:38:00.174Z
 :END:
 At 1924593d, research parsing binds QUESTION identity to the file-level Domain metadata, keeps machine fields stable across display changes, and rejects overwrite, malformed UUID, missing VERSION, and unknown metadata. test/core/research/org-entity-model.test.ts passed in a 3-file 43-test run; the linked DAG and competing-answer leaf remains TODO.
+*** [PASS] 2026-12-27T01:58:34.958Z Independent verifier (research-batch-verifier) PASS on 72efecbe (org-entity-model 26/26, research suite 212/212)
+:PROPERTIES:
+:ID: ca988150-c38d-46dc-82c0-99f1fc387b33
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 97bd09f8fae008aefbc7d7bbc54da89ab3f4abd2ebb2fa15184be2189a53b419
+:RECORDED_AT: 2026-12-27T01:58:34.958Z
+:END:
+Verified at 72efecbe: src/core/research/org-entity-model.ts enforces file-level #+DOMAIN_ID/#+DOMAIN_VERSION/#+DOMAIN_SCOPE/#+DOMAIN_READERS metadata, binds QUESTION identity to file-level Domain metadata, keeps UUID and machine fields (:QUESTION:/:METRIC_REF:/:STOP_CONDITION:/:VERSION:) stable across display title/body changes, and rejects DOMAIN as a node type, duplicate UUID overwrites, malformed UUIDs, missing VERSION/title, mismatched DOMAIN_ID, and unknown metadata. pnpm test test/core/research/ passed 14/14 files (212/212 tests; org-entity-model.test.ts 26/26); ~tspec change validate research-domain-and-question --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T01:58:35.529Z Accepted by research-batch-verifier
+:PROPERTIES:
+:ID: ad98ff47-74e6-4067-bb70-f43ecfab3d23
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 97bd09f8fae008aefbc7d7bbc54da89ab3f4abd2ebb2fa15184be2189a53b419
+:RECORDED_AT: 2026-12-27T01:58:35.529Z
+:RECORDER: research-batch-verifier
+:END:
+Accepted by research-batch-verifier after independent verification.
 * TODO DAG、竞争引用与答案合并校验
 :PROPERTIES:
 :ID: 8c8a5285-3e9b-4000-ae43-10cf13045fdb

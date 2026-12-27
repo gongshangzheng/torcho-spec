@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* VERIFY HYP 状态机与独立结算
+* DONE HYP 状态机与独立结算
 :PROPERTIES:
 :ID: 51d741d3-5cbc-48d2-b78c-a6d6dfcfd5b2
 :HANDLE: hyp-state-machine-settlement
@@ -22,6 +22,25 @@
 :RECORDED_AT: 2026-12-25T16:38:00.924Z
 :END:
 At 1924593d, HypothesisStateMachine applies the researching/open/testing transitions, requires a planned experiment to start testing, requires an independent completed non-archived EXP and independent judgment to confirm or refute, keeps inconclusive terminal, and rejects unlisted transitions. test/core/research/hypothesis-fsm.test.ts passed in a 3-file 43-test run; EXP gates remain TODO.
+*** [PASS] 2026-12-27T01:58:36.180Z Independent verifier (research-batch-verifier) PASS on 72efecbe (hypothesis-fsm 15/15, research suite 212/212)
+:PROPERTIES:
+:ID: e86f1f19-654e-4574-8709-61b13a0ec6e9
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: a67bbc45e137cf113f902d75d61941fc8c9c5c9002aa79de807c0e0162b6bdfb
+:RECORDED_AT: 2026-12-27T01:58:36.180Z
+:END:
+Verified at 72efecbe: src/core/research/hypothesis-fsm.ts enforces the authoritative HYP_TRANSITION_MATRIX and verifies tspec/changes/research-hypothesis-experiment-fsm/fsms/hypothesis.mmd. All scenarios in HYP 生命周期与独立判断 hold: open_hypothesis -> start_testing keeps EXP planned, reopen_research returns open -> researching with reason, inconclusive/confirmed/refuted/deferred are terminal, missing/aborted/archived EXP or non-independent JUDGE_ID cannot confirm/refute, and unlisted transitions reject without mutating state or events. pnpm test test/core/research/ passed 14/14 files (212/212 tests; hypothesis-fsm.test.ts 15/15); ~tspec change validate research-hypothesis-experiment-fsm --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T01:58:36.907Z Accepted by research-batch-verifier
+:PROPERTIES:
+:ID: 9caf1f81-bcde-426e-af69-988099bf40b6
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: a67bbc45e137cf113f902d75d61941fc8c9c5c9002aa79de807c0e0162b6bdfb
+:RECORDED_AT: 2026-12-27T01:58:36.907Z
+:RECORDER: research-batch-verifier
+:END:
+Accepted by research-batch-verifier after independent verification.
 * TODO EXP 四闸与单变量执行
 :PROPERTIES:
 :ID: 617c3d62-adb8-4415-a7f8-e02351b54b86
