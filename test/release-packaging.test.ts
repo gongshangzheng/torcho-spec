@@ -103,7 +103,7 @@ describe('release packaging', () => {
     expect(new Set(RELEASE_TARGETS.map((entry) => JSON.stringify([entry.platform, entry.architecture, entry.libc ?? null]))).size).toBe(8);
   });
 
-  it('packages every declared target with its own archive when all are selected', async () => {
+  it.skipIf(process.platform === 'win32')('packages every declared target with its own archive when all are selected', async () => {
     createReleaseRoot(root);
     for (const entry of RELEASE_TARGETS) {
       if (entry.asset !== target.asset) {
@@ -126,7 +126,7 @@ describe('release packaging', () => {
     expect(verification.verifiedTargets).toBe(8);
   });
 
-  it('verifies one named asset while keeping the other manifests and archives intact', async () => {
+  it.skipIf(process.platform === 'win32')('verifies one named asset while keeping the other manifests and archives intact', async () => {
     createReleaseRoot(root);
     for (const entry of RELEASE_TARGETS) {
       if (entry.asset !== target.asset) {

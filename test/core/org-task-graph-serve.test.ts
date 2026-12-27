@@ -1,10 +1,12 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as http from 'node:http';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startOrgTaskGraphServer } from '../../src/core/org-task-graph-serve.js';
 import type { WikiStartupInput } from '../../src/core/org-task-graph-wiki.js';
 
@@ -12,6 +14,16 @@ const tempRoots: string[] = [];
 const runningServers: Array<{ close: () => Promise<void> }> = [];
 let previousCacheDir: string | undefined;
 let previousPath: string | undefined;
+let winLauncherDir: string | null = null;
+let winLauncherBytes: Buffer | null = null;
+
+afterAll(async () => {
+  if (winLauncherDir !== null) {
+    await fs.rm(winLauncherDir, { recursive: true, force: true });
+    winLauncherDir = null;
+    winLauncherBytes = null;
+  }
+});
 
 beforeEach(async () => {
   const cacheRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-graph-serve-cache-'));
@@ -44,18 +56,83 @@ async function makeRoot(): Promise<string> {
   return root;
 }
 
+function coreFileName(name: string): string {
+  return process.platform === 'win32' && !name.endsWith('.exe') ? `${name}.exe` : name;
+}
+
+function getWindowsLauncherBytes(): Buffer {
+  if (winLauncherBytes !== null) return winLauncherBytes;
+  const winDir = process.env.WINDIR ?? 'C:\\Windows';
+  const candidates = [
+    path.join(winDir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+    path.join(winDir, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe'),
+  ];
+  const csc = candidates.find((candidate) => fsSync.existsSync(candidate));
+  if (!csc) {
+    throw new Error(`Unable to locate csc.exe to build Windows test fixture launcher (checked: ${candidates.join(', ')})`);
+  }
+  winLauncherDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'graph-serve-win-launcher-'));
+  const sourcePath = path.join(winLauncherDir, 'launcher.cs');
+  const exePath = path.join(winLauncherDir, 'launcher.exe');
+  const escapedNode = process.execPath.replaceAll('"', '""');
+  const source = [
+    'using System;',
+    'using System.Diagnostics;',
+    'using System.Reflection;',
+    'using System.Text;',
+    'class Launcher {',
+    '  static string Quote(string arg) {',
+    '    if (arg.Length > 0 && arg.IndexOfAny(new[] { \' \', \'\\t\', \'"\' }) < 0) return arg;',
+    '    var sb = new StringBuilder();',
+    '    sb.Append(\'"\');',
+    '    int bs = 0;',
+    '    foreach (char c in arg) {',
+    '      if (c == \'\\\\\') { bs++; continue; }',
+    '      if (c == \'"\') { sb.Append(\'\\\\\', bs * 2 + 1); sb.Append(\'"\'); bs = 0; continue; }',
+    '      if (bs > 0) { sb.Append(\'\\\\\', bs); bs = 0; }',
+    '      sb.Append(c);',
+    '    }',
+    '    if (bs > 0) sb.Append(\'\\\\\', bs * 2);',
+    '    sb.Append(\'"\');',
+    '    return sb.ToString();',
+    '  }',
+    '  static int Main(string[] args) {',
+    '    var scriptPath = Assembly.GetExecutingAssembly().Location + ".js";',
+    '    var fullArgs = new StringBuilder(Quote(scriptPath));',
+    '    foreach (var arg in args) { fullArgs.Append(\' \'); fullArgs.Append(Quote(arg)); }',
+    `    var psi = new ProcessStartInfo(@"${escapedNode}", fullArgs.ToString()) { UseShellExecute = false };`,
+    '    using (var proc = Process.Start(psi)) {',
+    '      proc.WaitForExit();',
+    '      return proc.ExitCode;',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n');
+  fsSync.writeFileSync(sourcePath, source, 'utf8');
+  execFileSync(csc, ['/nologo', '/target:exe', `/out:${exePath}`, sourcePath]);
+  winLauncherBytes = fsSync.readFileSync(exePath);
+  return winLauncherBytes;
+}
+
+async function writeCoreFixture(dir: string, name: string, body: readonly string[]): Promise<string> {
+  const file = path.join(dir, coreFileName(name));
+  if (process.platform === 'win32') {
+    await fs.writeFile(file, getWindowsLauncherBytes());
+    await fs.writeFile(`${file}.js`, [...body, ''].join('\n'), 'utf8');
+  } else {
+    await fs.writeFile(file, [`#!${process.execPath}`, ...body, ''].join('\n'), { mode: 0o755 });
+  }
+  return file;
+}
+
 async function installWikiCore(dir: string, designScript: string, version = '9.9.3', name = 'hc'): Promise<string> {
-  const file = path.join(dir, name);
-  await fs.writeFile(file, [
-    `#!${process.execPath}`,
+  return await writeCoreFixture(dir, name, [
     `if (process.argv.includes('--version')) process.stdout.write('hc ${version}\\n');`,
     "if (process.argv.includes('design-principles')) {",
     `  ${designScript}`,
     '}',
     'process.exit(0);',
-    '',
-  ].join('\n'), { mode: 0o755 });
-  return file;
+  ]);
 }
 
 function makeWikiOutputScript(contentFile: string, versionFile?: string, schemaVersion = 1): string {
@@ -83,9 +160,7 @@ async function installRecordingWikiCore(
   content: string,
   name = 'hc'
 ): Promise<string> {
-  const file = path.join(dir, name);
-  await fs.writeFile(file, [
-    `#!${process.execPath}`,
+  return await writeCoreFixture(dir, name, [
     "const fs = require('node:fs');",
     "const crypto = require('node:crypto');",
     `fs.appendFileSync(${JSON.stringify(markerFile)}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
@@ -100,9 +175,7 @@ async function installRecordingWikiCore(
     '  }));',
     '}',
     'process.exit(0);',
-    '',
-  ].join('\n'), { mode: 0o755 });
-  return file;
+  ]);
 }
 
 async function readMarkerLines(markerFile: string): Promise<string[]> {
@@ -258,9 +331,7 @@ describe('read-only Org task graph HTTP service', () => {
     const initialContent = '= Design Principles\n\nFirst body.\n';
     await fs.writeFile(contentFile, initialContent);
     await fs.writeFile(versionFile, '9.9.3\n');
-    const core = path.join(wikiDir, 'hc');
-    await fs.writeFile(core, [
-      `#!${process.execPath}`,
+    const core = await writeCoreFixture(wikiDir, 'hc', [
       "const fs = require('node:fs');",
       `const version = fs.readFileSync(${JSON.stringify(versionFile)}, 'utf8').trim();`,
       "if (process.argv.includes('--version')) process.stdout.write(`hc ${version}\\n`);",
@@ -268,8 +339,7 @@ describe('read-only Org task graph HTTP service', () => {
       makeWikiOutputScript(contentFile, versionFile),
       '}',
       'process.exit(0);',
-      '',
-    ].join('\n'), { mode: 0o755 });
+    ]);
     const service = await startOrgTaskGraphServer({
       planningRoot: root,
       changeNames: ['sample-change'],
@@ -434,8 +504,10 @@ describe('read-only Org task graph HTTP service', () => {
     const pathDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wiki-fallback-path-'));
     tempRoots.push(invalidDir, pathDir);
     const pathMarker = path.join(pathDir, 'invocations.log');
-    const invalidCore = path.join(invalidDir, 'hc');
-    await fs.writeFile(invalidCore, '#!/bin/sh\necho "not-hc"\nexit 0\n', { mode: 0o755 });
+    const invalidCore = await writeCoreFixture(invalidDir, 'hc', [
+      "process.stdout.write('not-hc');",
+      'process.exit(0);',
+    ]);
     await installRecordingWikiCore(pathDir, pathMarker, '3.0.0', '= Fallback\n\nShould not run.\n', 'hc');
     process.env.PATH = `${pathDir}${path.delimiter}${previousPath ?? ''}`;
 

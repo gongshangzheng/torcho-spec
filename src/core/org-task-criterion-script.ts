@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { constants as fsConstants, promises as fs, type Stats } from 'node:fs';
+import { constants as fsConstants, existsSync, promises as fs, type Stats } from 'node:fs';
 import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import {
@@ -44,6 +44,7 @@ export interface ResolvedCriterionScript {
   readonly relativePath: string;
   readonly version: string;
   readonly size: number;
+  readonly shebang: string | null;
 }
 
 export type CriterionScriptExecutionErrorCode =
@@ -200,7 +201,84 @@ function buildIsolatedScriptEnv(): NodeJS.ProcessEnv {
     const value = process.env[key];
     if (value !== undefined) env[key] = value;
   }
+  if (process.platform === 'win32') env.PYTHONUTF8 = '1';
   return env;
+}
+
+function parseScriptShebang(bytes: Buffer): string | null {
+  if (bytes.byteLength < 2 || bytes[0] !== 0x23 || bytes[1] !== 0x21) return null;
+  const lineEnd = bytes.indexOf(0x0a);
+  const raw = bytes.subarray(2, lineEnd === -1 ? bytes.byteLength : lineEnd).toString('utf8');
+  const shebang = raw.replace(/\r$/, '').trim();
+  return shebang === '' ? null : shebang;
+}
+
+function windowsExecutableCandidates(command: string): string[] {
+  const lower = command.toLowerCase();
+  const extensions = (process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD')
+    .split(';')
+    .map((extension) => extension.trim().toLowerCase())
+    .filter((extension) => extension !== '');
+  const withExtensions = (base: string): string[] => {
+    if (extensions.some((extension) => base.toLowerCase().endsWith(extension))) return [base];
+    return [`.exe`, `.com`]
+      .filter((extension) => extensions.includes(extension))
+      .map((extension) => `${base}${extension}`);
+  };
+  if (lower === 'python3' || lower === 'python') {
+    return [...withExtensions(command), ...withExtensions('python')];
+  }
+  return withExtensions(command);
+}
+
+function resolveWindowsCommand(command: string): string {
+  if (path.isAbsolute(command) || command.includes('/') || command.includes('\\')) {
+    if (existsSync(command)) return command;
+    for (const candidate of windowsExecutableCandidates(command)) {
+      if (existsSync(candidate)) return candidate;
+    }
+    return command;
+  }
+  const directories = (process.env.PATH ?? '').split(path.delimiter).filter((directory) => directory !== '');
+  for (const directory of directories) {
+    for (const candidateName of windowsExecutableCandidates(command)) {
+      const candidate = path.join(directory, candidateName);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return command;
+}
+
+function windowsScriptLaunch(script: ResolvedCriterionScript): {
+  readonly executablePath: string;
+  readonly args: readonly string[];
+} {
+  if (process.platform !== 'win32') {
+    return { executablePath: script.absolutePath, args: [] };
+  }
+  if (script.shebang === null) {
+    return { executablePath: script.absolutePath, args: [] };
+  }
+  const parts = script.shebang.split(/\s+/).filter((part) => part !== '');
+  if (parts.length === 0) {
+    return { executablePath: script.absolutePath, args: [] };
+  }
+  const isEnv = path.basename(parts[0]).toLowerCase() === 'env';
+  const interpreterIndex = isEnv
+    ? parts.findIndex((part, index) => index > 0 && !part.startsWith('-'))
+    : 0;
+  const interpreter = interpreterIndex === -1 ? undefined : parts[interpreterIndex];
+  if (interpreter === undefined) {
+    return { executablePath: script.absolutePath, args: [] };
+  }
+  const executablePath = resolveWindowsCommand(interpreter);
+  const resolvedArgs = isEnv
+    ? parts.slice(interpreterIndex + 1)
+    : parts.slice(1);
+  return {
+    executablePath,
+    args: [...resolvedArgs, script.absolutePath],
+  };
 }
 
 function serializeCriterionInput(
@@ -386,6 +464,7 @@ export async function resolveCriterionScriptPath(
     relativePath: scriptPath,
     version,
     size: bytes.byteLength,
+    shebang: parseScriptShebang(bytes),
   };
 }
 
@@ -484,6 +563,7 @@ interface ProcessRunOutcome {
 
 function runIsolatedScriptProcess(input: {
   executablePath: string;
+  args: readonly string[];
   cwd: string;
   stdinBuffer: Buffer | null;
   timeoutMs: number;
@@ -514,7 +594,7 @@ function runIsolatedScriptProcess(input: {
 
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(input.executablePath, [], {
+      child = spawn(input.executablePath, [...input.args], {
         cwd: input.cwd,
         env: buildIsolatedScriptEnv(),
         shell: false,
@@ -674,8 +754,10 @@ export async function executeCriterionScript(input: {
     throw error;
   }
 
+  const launch = windowsScriptLaunch(resolved);
   const run = await runIsolatedScriptProcess({
-    executablePath: resolved.absolutePath,
+    executablePath: launch.executablePath,
+    args: launch.args,
     cwd: realWorktreeRoot,
     stdinBuffer: serializedInput.buffer,
     timeoutMs,
