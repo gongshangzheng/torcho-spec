@@ -247,7 +247,7 @@ function extractOrgPurposeSection(content: string): string | undefined {
   return rawBody || undefined;
 }
 
-export function buildOrgSpecSkeleton(
+function buildOrgSpecSkeleton(
   specFolderName: string,
   changeName: string,
   purpose?: string

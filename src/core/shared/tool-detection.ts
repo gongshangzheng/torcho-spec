@@ -117,7 +117,7 @@ export function isListedToolPresent(projectRoot: string, toolId: string, view: F
  * support (a small file holding its target). Either way the tool is set up,
  * and update rebuilds what the links need.
  */
-export function hasSkillLinks(projectRoot: string, tool: AIToolOption, view: FileView = DISK_VIEW): boolean {
+function hasSkillLinks(projectRoot: string, tool: AIToolOption, view: FileView = DISK_VIEW): boolean {
   const linkDir = resolveSkillLinkDir(projectRoot, tool);
   if (!linkDir) return false;
   const sharedDir = resolveSharedSkillsDir(projectRoot);
@@ -178,7 +178,7 @@ export function getToolSkillStatus(
 /**
  * Checks whether a tool has at least one generated OpenSpec command file.
  */
-export function toolHasAnyConfiguredCommand(
+function toolHasAnyConfiguredCommand(
   projectPath: string,
   toolId: string,
   view: FileView = DISK_VIEW

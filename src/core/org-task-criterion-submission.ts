@@ -341,7 +341,7 @@ export function readTaskSubmitInputOption(options: {
   return parseTaskSubmitInput(raw);
 }
 
-export function computeCriterionSnapshotEntry(
+function computeCriterionSnapshotEntry(
   input: CriterionSnapshotInput
 ): CriterionSnapshotEntry {
   const { criterion, scriptVersion } = input;

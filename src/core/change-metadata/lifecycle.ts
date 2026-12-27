@@ -10,7 +10,7 @@ export function canonicalId(value: string): string {
 }
 
 export const LIFECYCLE_METADATA_FILENAME = '.tspec.yaml';
-export const LEGACY_METADATA_FILENAME = '.openspec.yaml';
+const LEGACY_METADATA_FILENAME = '.openspec.yaml';
 
 export const CHANGE_LIFECYCLE_STATES = [
   'planning',
