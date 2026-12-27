@@ -28,13 +28,13 @@ describe('setup documentation', () => {
     expect(claude?.skillsDir).toBeDefined();
     // Claude's skills are links in its own folder to the one shared copy.
     expect(SKILL_LINKED_TOOL_IDS.has('claude')).toBe(true);
-    expect(SETUP).toContain(`\`${claude?.skillsDir}/skills/openspec-*\`, which link to \`${SHARED_SKILLS_ROOT}/skills/openspec-*\``);
+    expect(SETUP).toContain(`\`${claude?.skillsDir}/skills/tspec\`, which links to \`${SHARED_SKILLS_ROOT}/skills/tspec\``);
     // 2.0 installs skills only: the recovery is a plain update, never a
     // command path or a delivery switch.
     expect(SETUP).not.toContain(`\`${claudeCommandPath}\``);
     expect(SETUP).not.toContain('tspec config set delivery');
     expect(SETUP).toContain('tspec update');
-    expect(SETUP).toContain('`/openspec-propose`');
+    expect(SETUP).toContain('`/tspec`');
   });
 
   it('lists every workflow in the core profile', () => {
