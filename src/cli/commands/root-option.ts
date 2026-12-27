@@ -40,7 +40,6 @@ export const ROOT_SCOPED_COMMAND_PATHS = [
   'fsm rename',
   'automation list',
   'automation show',
-  'status',
   'instructions',
   'sync',
   'schemas',

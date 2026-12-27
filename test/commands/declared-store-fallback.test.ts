@@ -65,25 +65,23 @@ describe('declared store fallback (3.2)', () => {
       store_id: 'team-context',
     });
 
-    const statusHuman = await runCLI(['status', '--change', 'billing-rework'], {
+    const showHuman = await runCLI(['change', 'show', 'billing-rework', '--artifacts'], {
       cwd: pointerRepo,
       env,
     });
-    expect(statusHuman.exitCode).toBe(0);
-    expect(statusHuman.stderr).toContain('Using tspec root: team-context');
+    expect(showHuman.exitCode).toBe(0);
+    expect(showHuman.stderr).toContain('Using tspec root: team-context');
 
-    // Hint continuity: follow-ups carry --store on BOTH surfaces. A text
-    // `Next:` line that dropped the flag would resolve against the pointer
-    // repo instead of the store.
-    expect(statusHuman.stdout).toContain(
-      'Next: tspec instructions specs --change "billing-rework" --store team-context --json'
-    );
-
-    const statusJson = await runCLI(['status', '--change', 'billing-rework', '--json'], {
+    const statusJson = await runCLI(['change', 'show', 'billing-rework', '--artifacts', '--json'], {
       cwd: pointerRepo,
       env,
     });
-    expect(parseJson(statusJson).nextSteps.join(' ')).toContain('--store team-context');
+    expect(statusJson.exitCode).toBe(0);
+    expect(parseJson(statusJson).root).toEqual({
+      path: fs.realpathSync.native(storeRoot),
+      source: 'declared',
+      store_id: 'team-context',
+    });
 
     const instructions = await runCLI(
       ['instructions', 'proposal', '--change', 'billing-rework', '--json'],

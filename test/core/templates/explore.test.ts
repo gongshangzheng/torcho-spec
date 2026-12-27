@@ -391,7 +391,7 @@ describe('explore templates', () => {
         'Keep the selected `--store <id>` on every applicable follow-up `status` and `instructions` command'
       );
       const initialStatus = transition.indexOf(
-        '2. Run `tspec status --change "<name>" --json`'
+        '2. Run `tspec change show "<name>" --artifacts --json`'
       );
 
       expect(retainStore, label).toBeGreaterThan(scaffold);
@@ -410,7 +410,7 @@ describe('explore templates', () => {
     for (const [label, body] of bodies) {
       const transition = newChangeTransition(body, label);
 
-      expect(transition, label).toContain('tspec status --change "<name>" --json');
+      expect(transition, label).toContain('tspec change show "<name>" --artifacts --json');
       expect(transition, label).toContain(
         'tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json'
       );
@@ -422,7 +422,7 @@ describe('explore templates', () => {
         'process the requested artifacts in dependency order'
       );
       expect(transition, label).toContain(
-        'After creating each artifact, re-run `tspec status --change "<name>" --json`'
+        'After creating each artifact, re-run `tspec change show "<name>" --artifacts --json`'
       );
       expect(transition, label).toContain(
         'If the instruction delegates creation to a specific skill or command'
@@ -438,7 +438,7 @@ describe('explore templates', () => {
       const transition = newChangeTransition(body, label);
       const scaffold = transition.indexOf('1. Run `tspec change new "<name>"`');
       const initialStatus = transition.indexOf(
-        '2. Run `tspec status --change "<name>" --json`'
+        '2. Run `tspec change show "<name>" --artifacts --json`'
       );
       const readyInstructions = transition.indexOf(
         'For each requested artifact that is `ready`, run `tspec instructions'
@@ -447,7 +447,7 @@ describe('explore templates', () => {
         'Verify that the selected concrete output exists'
       );
       const refreshStatus = transition.indexOf(
-        'After creating each artifact, re-run `tspec status'
+        'After creating each artifact, re-run `tspec change show "<name>" --artifacts'
       );
 
       expect(scaffold, label).toBeGreaterThanOrEqual(0);
@@ -457,7 +457,7 @@ describe('explore templates', () => {
       expect(refreshStatus, label).toBeGreaterThan(verifyOutput);
       expect(occurrenceCount(transition, 'tspec change new "<name>"'), label).toBe(1);
       expect(
-        occurrenceCount(transition, 'tspec status --change "<name>" --json'),
+        occurrenceCount(transition, 'tspec change show "<name>" --artifacts --json'),
         label
       ).toBe(2);
       expect(
@@ -473,7 +473,7 @@ describe('explore templates', () => {
         label
       ).toBe(1);
       expect(
-        occurrenceCount(transition, 'After creating each artifact, re-run `tspec status'),
+        occurrenceCount(transition, 'After creating each artifact, re-run `tspec change show "<name>" --artifacts'),
         label
       ).toBe(1);
     }

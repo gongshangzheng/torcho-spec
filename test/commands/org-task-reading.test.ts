@@ -1317,7 +1317,18 @@ describe('org-task-reading (OS cache read recovery & zero in-repo graph files)',
   it('keeps check-id, --preview, change list, status, and archive preflight non-writing for task-graph.json', async () => {
     const graphPath = path.join(changeDir, 'task-graph.json');
     await fs.writeFile(path.join(changeDir, 'proposal.org'), '* Why\nPreflight test.\n');
-    await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven-org\nskip_specs: true\n');
+    await fs.writeFile(
+      path.join(changeDir, '.tspec.yaml'),
+      [
+        'schema: spec-driven-org',
+        'id: 01950000-0000-7000-8000-000000000201',
+        'slug: demo',
+        'state: active',
+        'created: "2026-01-01"',
+        'skip_specs: true',
+        '',
+      ].join('\n')
+    );
     await fs.writeFile(
       sourcePath,
       [
@@ -1350,7 +1361,7 @@ describe('org-task-reading (OS cache read recovery & zero in-repo graph files)',
       ).exitCode
     ).toBe(0);
     expect((await runCLI(['change', 'list', '--json'], { cwd })).exitCode).toBe(0);
-    expect((await runCLI(['status', ...options, '--json'], { cwd })).exitCode).toBe(0);
+    expect((await runCLI(['change', 'show', 'demo', '--artifacts', '--json'], { cwd })).exitCode).toBe(0);
     expect((await runCLI(['change', 'archive', 'demo', '--yes', '--json'], { cwd })).exitCode).toBe(1);
 
     await expect(fs.stat(graphPath)).rejects.toMatchObject({ code: 'ENOENT' });

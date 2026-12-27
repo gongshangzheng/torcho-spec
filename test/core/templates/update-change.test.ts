@@ -200,7 +200,7 @@ describe('update-change templates', () => {
     for (const [label, body] of bodies) {
       expect(body, label).toContain(STORE_SELECTION_GUIDANCE);
       expect(body, label).toContain('tspec change list --json');
-      expect(body, label).toContain('tspec status --change "<name>" --json');
+      expect(body, label).toContain('tspec change show "<name>" --artifacts --json');
       expect(body, label).toContain('tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json');
     }
   });
@@ -237,7 +237,7 @@ describe('update-change templates', () => {
         'use the returned `detail.value` fields'
       );
       expect(body, label).toContain('Run `--detail context` and `--detail rules` for their constraints; do not copy them into the file');
-      expect(body, label).toContain('Use `tspec status --change "<name>" --json` for skipped and warning state');
+      expect(body, label).toContain('Use `tspec change show "<name>" --artifacts --json` for skipped and warning state');
       expect(body, label).toContain('Read current dependency files from disk');
       expect(body, label).toContain('if a required non-skipped dependency is missing, stop and ask the user to restore it first');
       expect(body, label).toContain('If `instruction` delegates creation to another skill or command');
@@ -330,7 +330,7 @@ describe('update-change templates', () => {
 
   it('shows the next ready artifact and how to get its instructions', () => {
     for (const [label, body] of bodies) {
-      expect(body, label).toContain('tspec status --change "<name>" --json');
+      expect(body, label).toContain('tspec change show "<name>" --artifacts --json');
       expect(body, label).toContain('tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json');
     }
   });

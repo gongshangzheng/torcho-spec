@@ -267,7 +267,7 @@ describe('pi host adapter lifecycle and extension tools', () => {
     expect(fs.existsSync(extensionDir)).toBe(false);
     expect(fs.readFileSync(customPiFile, 'utf-8')).toBe('// user-owned note\n');
     expect(fs.existsSync(path.join(projectDir, '.agents', 'skills', 'tspec', 'SKILL.md'))).toBe(true);
-    expect((await runCLI(['status', '--json'], { cwd: projectDir })).exitCode).toBe(0);
+    expect((await runCLI(['change', 'list', '--json'], { cwd: projectDir })).exitCode).toBe(0);
     expect(fs.existsSync(path.join(tempDir, 'home', '.pi'))).toBe(false);
     expect(fs.existsSync(path.join(tempDir, 'xdg-config', 'pi'))).toBe(false);
     expect(fs.readdirSync(path.join(tempDir, 'xdg-config'))).toEqual(xdgSnapshotAfterFirstUpdate);

@@ -95,7 +95,7 @@ describe('openspec -C on every root-scoped command', () => {
       { name: 'change show', args: ['change', 'show', 'beta', '--json'] },
       { name: 'sync', args: ['sync', 'beta', '--json'] },
       { name: 'schemas', args: ['schemas', '--json'] },
-      { name: 'status', args: ['status', '--change', 'beta', '--json'] },
+      { name: 'change show artifacts', args: ['change', 'show', 'beta', '--artifacts', '--json'] },
       { name: 'instructions', args: ['instructions', 'proposal', '--change', 'beta', '--json'] },
       { name: 'doctor', args: ['doctor', '--json'] },
     ];
@@ -121,7 +121,7 @@ describe('openspec -C on every root-scoped command', () => {
 
   it('treats --cwd exactly like -C', async () => {
     const { a, b, env } = fixture;
-    for (const args of [['change', 'list', '--json'], ['status', '--change', 'beta', '--json'], ['doctor', '--json']]) {
+    for (const args of [['change', 'list', '--json'], ['change', 'show', 'beta', '--artifacts', '--json'], ['doctor', '--json']]) {
       const short = await runCLI([...args, '-C', b], { cwd: a, env });
       const long = await runCLI([...args, '--cwd', b], { cwd: a, env });
       expect(long.exitCode, `${args.join(' ')} exit`).toBe(short.exitCode);
@@ -231,7 +231,6 @@ describe('openspec -C on every root-scoped command', () => {
       'change validate',
       'spec list',
       'spec show',
-      'status',
       'instructions',
       'sync',
       'change archive',

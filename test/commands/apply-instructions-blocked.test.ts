@@ -87,7 +87,7 @@ describe('generateApplyInstructions blocked prerequisites', () => {
     // `continue` is not in CORE_WORKFLOWS, so the default install never had the
     // skill the old message named.
     expect(instructions.instruction).not.toContain('openspec-continue-change');
-    expect(instructions.instruction).toContain('tspec status --change my-change');
+    expect(instructions.instruction).toContain('tspec change show my-change --artifacts');
   });
 
   it('reports no prerequisites once the change is ready to apply', async () => {

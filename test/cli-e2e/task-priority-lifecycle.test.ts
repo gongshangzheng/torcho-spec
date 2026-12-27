@@ -584,8 +584,9 @@ describe('tspec task-priority full lifecycle e2e', () => {
     expect(byName.changes.map((entry) => entry.name)).toEqual(['bad-priority', 'good-meta']);
     expect(byName.changes.every((entry) => !('priority' in entry))).toBe(true);
 
-    const status = await runCLI(['status', '--change', 'bad-meta', '--json'], { cwd: rootDir });
-    expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+    const shown = await runCLI(['change', 'show', 'bad-meta', '--artifacts', '--json'], { cwd: rootDir });
+    expect(shown.exitCode).toBe(1);
+    expect(shown.stdout).toContain('mystery_key');
     const instructions = await runCLI(['instructions', 'tasks', '--change', 'bad-meta', '--json'], {
       cwd: rootDir,
     });

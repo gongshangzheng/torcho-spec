@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke-tests a standalone binary from build.mjs: version, built-in schemas,
-# and a real init → change → status → instructions run in a scratch project.
+# and a real init → change → change show --artifacts → instructions run in a scratch project.
 #
 #   bash scripts/binary/smoke.sh dist-bin/tspec-<os>-<arch>
 set -euo pipefail
@@ -34,7 +34,7 @@ version=$("$bin" --version)
 [ -f .claude/skills/tspec/SKILL.md ] || fail "Claude cannot read the tspec skill"
 [ -f tspec/config.yaml ] || fail "init did not write tspec/config.yaml"
 "$bin" change new demo --clarified --artifacts proposal,specs,design,tasks > /dev/null
-"$bin" status --change demo --json | grep -q '"schemaName": "spec-driven-org"' || fail "status did not resolve the schema"
+"$bin" change show demo --artifacts --json | grep -q '"id": "proposal"' || fail "change show --artifacts did not report proposal"
 "$bin" instructions proposal --change demo --detail template | grep -q '#+TITLE: Proposal' || fail "instructions missing the proposal template"
 
 # A damaged copy of the extracted schemas is repaired, not trusted.

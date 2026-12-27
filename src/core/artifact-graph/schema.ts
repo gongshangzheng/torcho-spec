@@ -114,8 +114,8 @@ function validateApplyReferences(schema: SchemaYaml): void {
  * `tracks`, so this is a progress-discovery problem, not a claim that nothing
  * produces the file: a glob `generates: tasks/*.md` really does generate
  * `tracks: tasks/main.md`, yet the strings differ, so the lookup still misses.
- * Either way apply keeps working (it reads the path directly), but `openspec
- * list` and `tspec status` fall back to counting the top-level `tasks.md`,
+ * Either way apply keeps working (it reads the path directly), but `tspec
+ * change list` and `tspec change show --artifacts` fall back to counting the top-level `tasks.md`,
  * and apply's remedy cannot name an artifact to build. A typo such as
  * `task.md` is the other usual cause.
  */

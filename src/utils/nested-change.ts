@@ -82,7 +82,7 @@ async function looksLikeChange(dir: string, projectRoot: string): Promise<boolea
 
 /**
  * Whether `dir` already holds a file exactly where the schema it resolves to
- * would generate one - the signal `tspec status` itself uses to call an
+ * would generate one - the signal `tspec change show --artifacts` uses to call an
  * artifact done. It covers the subdirectory-rooted custom schema before any
  * delta spec exists, when neither other signal can. A schema that cannot be
  * resolved gives no signal, which leaves the other two in charge.
@@ -160,7 +160,7 @@ export async function findNestedChangesIn(
   name: string
 ): Promise<NestedChangeFinding | undefined> {
   // `archive` is not a change and never was, so its dated entries must not be
-  // read as nested changes and offered up for renaming. `list`, `status` and
+  // read as nested changes and offered up for renaming. `list`, `change show` and
   // `validate` already exclude it; `show` does not.
   if (name === 'archive' || name.startsWith('.')) return undefined;
   const dir = path.join(changesDir, name);

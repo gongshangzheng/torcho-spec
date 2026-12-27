@@ -69,7 +69,17 @@ describe('artifact-workflow CLI commands', () => {
   ): Promise<string> {
     const changeDir = path.join(changesDir, changeName);
     await fs.mkdir(changeDir, { recursive: true });
-    await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven\n');
+    await fs.writeFile(
+      path.join(changeDir, '.tspec.yaml'),
+      [
+        'schema: spec-driven',
+        `id: ${globalThis.crypto.randomUUID()}`,
+        `slug: ${changeName}`,
+        'state: active',
+        'created: "2026-01-01"',
+        '',
+      ].join('\n')
+    );
 
     // Always create proposal.md for the change to be detected as active
     // Content varies based on whether 'proposal' is in artifacts list
@@ -127,404 +137,6 @@ describe('artifact-workflow CLI commands', () => {
     return changeDir;
   }
 
-  describe('status command', () => {
-    it('shows status for scaffolded change without proposal.md', async () => {
-      // Create empty change directory (no proposal.md)
-      const changeDir = path.join(changesDir, 'scaffolded-change');
-      await fs.mkdir(changeDir, { recursive: true });
-      await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven\n');
-
-      const result = await runCLI(['status', '--change', 'scaffolded-change'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('scaffolded-change');
-      expect(result.stdout).toContain('0/4 artifacts complete');
-    });
-
-    it('shows status for a change with proposal only', async () => {
-      // createTestChange always creates proposal.md, so this has 1 artifact complete
-      await createTestChange('minimal-change');
-
-      const result = await runCLI(['status', '--change', 'minimal-change'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('minimal-change');
-      expect(result.stdout).toContain('spec-driven');
-      expect(result.stdout).toContain('1/4 artifacts complete');
-    });
-
-    it('shows status for a change with proposal and design', async () => {
-      await createTestChange('partial-change', ['proposal', 'design']);
-
-      const result = await runCLI(['status', '--change', 'partial-change'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('2/4 artifacts complete');
-      expect(result.stdout).toContain('[x]');
-    });
-
-    it('outputs JSON when --json flag is used', async () => {
-      await createTestChange('json-change', ['proposal', 'design']);
-
-      const result = await runCLI(['status', '--change', 'json-change', '--json'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-      expect(result.stderr).toBe('');
-
-      const json = JSON.parse(result.stdout);
-      expect(json.changeName).toBe('json-change');
-      expect(json.schemaName).toBe('spec-driven');
-      expect(json.isPlanningComplete).toBe(false);
-      expect(json.isComplete).toBe(false);
-      expect(Array.isArray(json.artifacts)).toBe(true);
-      expect(json.artifacts).toHaveLength(4);
-
-      const proposalArtifact = json.artifacts.find((a: any) => a.id === 'proposal');
-      expect(proposalArtifact.status).toBe('done');
-    });
-
-    it('keeps unknown metadata warnings inside status and instructions JSON', async () => {
-      const changeDir = await createTestChange('unknown-metadata-json', ['proposal']);
-      await fs.writeFile(
-        path.join(changeDir, '.tspec.yaml'),
-        'schema: spec-driven\nskip_design: true\n'
-      );
-
-      const statusResult = await runCLI(
-        ['status', '--change', 'unknown-metadata-json', '--json'],
-        { cwd: tempDir }
-      );
-      expect(statusResult.exitCode).toBe(0);
-      expect(statusResult.stderr).toBe('');
-      expect(JSON.parse(statusResult.stdout).warnings).toEqual([
-        expect.stringContaining('skip_design'),
-      ]);
-
-      const warnings = await detail('design', ['warnings'], 'unknown-metadata-json');
-      expect(warnings.warnings).toEqual([expect.stringContaining('skip_design')]);
-    });
-
-    it('recommends specs before design for a proposal-only change', async () => {
-      await createTestChange('order-change');
-
-      const result = await runCLI(['status', '--change', 'order-change', '--json'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-
-      const json = JSON.parse(result.stdout);
-      expect(json.artifacts.map((a: any) => a.id)).toEqual(['proposal', 'specs', 'design', 'tasks']);
-      expect(json.nextSteps[0]).toContain('tspec instructions specs');
-    });
-
-    // #906: the text surface reported state and no verb, so someone resuming a
-    // change - after a lost session, or on a change they did not start - had to
-    // already know which command comes next. The command is now printed.
-    describe('next step', () => {
-      /**
-       * The line closes the output, so a `toContain` would still pass if some
-       * later line pushed it into the middle of the report.
-       */
-      function lastLine(result: { stdout: string }): string {
-        // Split on \r?\n so a CRLF stream does not leave the carriage return
-        // attached to the line being compared.
-        const lines = result.stdout.split(/\r?\n/).filter((line) => line.trim() !== '');
-        return lines[lines.length - 1] ?? '';
-      }
-
-      it('names the command for the next ready artifact', async () => {
-        await createTestChange('resume-planning');
-
-        const result = await runCLI(['status', '--change', 'resume-planning'], { cwd: tempDir });
-
-        expect(result.exitCode).toBe(0);
-        expect(lastLine(result)).toBe(
-          'Next: tspec instructions specs --change "resume-planning" --json'
-        );
-      });
-
-      it('names the apply command once planning is complete', async () => {
-        await createTestChange('resume-apply', ['proposal', 'design', 'specs', 'tasks']);
-
-        const result = await runCLI(['status', '--change', 'resume-apply'], { cwd: tempDir });
-
-        expect(result.exitCode).toBe(0);
-        // The completion line alone reads as "you are done" even while tasks
-        // remain, so it must be followed by the command that resumes the work.
-        expect(result.stdout).toContain('All planning artifacts complete!');
-        expect(lastLine(result)).toBe(
-          'Next: tspec instructions apply --change "resume-apply" --json'
-        );
-      });
-
-      it('names artifacts from a custom schema, not spec-driven ones', async () => {
-        // The line is built from the resolved artifact id, so a project whose
-        // schema has no proposal/specs/design/tasks must still get a usable
-        // command rather than a hard-coded default-schema one.
-        const schemaDir = path.join(tempDir, 'tspec', 'schemas', 'lean');
-        await fs.mkdir(path.join(schemaDir, 'templates'), { recursive: true });
-        await fs.writeFile(path.join(schemaDir, 'templates', 'brief.md'), '# Brief\n');
-        await fs.writeFile(path.join(schemaDir, 'templates', 'plan.md'), '# Plan\n');
-        await fs.writeFile(
-          path.join(schemaDir, 'schema.yaml'),
-          [
-            'name: lean',
-            'version: 1',
-            'artifacts:',
-            '  - id: brief',
-            '    generates: brief.md',
-            '    description: One-page brief',
-            '    template: brief.md',
-            '    requires: []',
-            '  - id: plan',
-            '    generates: plan.md',
-            '    description: Execution plan',
-            '    template: plan.md',
-            '    requires: [brief]',
-            'apply:',
-            '  requires: [plan]',
-            '',
-          ].join('\n')
-        );
-
-        const changeDir = path.join(changesDir, 'lean-change');
-        await fs.mkdir(changeDir, { recursive: true });
-        await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: lean\n');
-        await fs.writeFile(path.join(changeDir, 'brief.md'), '# Brief\n\nThe brief.\n');
-
-        const ready = await runCLI(['status', '--change', 'lean-change'], { cwd: tempDir });
-        expect(ready.exitCode).toBe(0);
-        expect(lastLine(ready)).toBe(
-          'Next: tspec instructions plan --change "lean-change" --json'
-        );
-
-        await fs.writeFile(path.join(changeDir, 'plan.md'), '# Plan\n\nThe plan.\n');
-
-        const complete = await runCLI(['status', '--change', 'lean-change'], { cwd: tempDir });
-        expect(complete.exitCode).toBe(0);
-        expect(lastLine(complete)).toBe(
-          'Next: tspec instructions apply --change "lean-change" --json'
-        );
-      });
-
-      it('never points at a skipped artifact', async () => {
-        const changeDir = await createTestChange('skip-next-step', ['proposal']);
-        await fs.writeFile(
-          path.join(changeDir, '.tspec.yaml'),
-          'schema: spec-driven\nskip_specs: true\n'
-        );
-
-        const result = await runCLI(['status', '--change', 'skip-next-step'], { cwd: tempDir });
-
-        expect(result.exitCode).toBe(0);
-        // A skipped artifact satisfies its dependents but must never be
-        // created, so naming it would send the author to write a file the
-        // change forbids.
-        expect(result.stdout).toContain('[~] specs');
-        expect(lastLine(result)).toBe(
-          'Next: tspec instructions design --change "skip-next-step" --json'
-        );
-      });
-
-      it('stays out of the JSON payload', async () => {
-        await createTestChange('json-clean');
-
-        const result = await runCLI(['status', '--change', 'json-clean', '--json'], {
-          cwd: tempDir,
-        });
-
-        expect(result.exitCode).toBe(0);
-        // The text line must not leak into --json: it would break the parse
-        // for every agent reading this command.
-        expect(result.stdout).not.toContain('Next: ');
-        expect(() => JSON.parse(result.stdout)).not.toThrow();
-      });
-
-      it('prints the same command the JSON nextSteps sentence names', async () => {
-        for (const artifacts of [[], ['proposal', 'design', 'specs', 'tasks']] as const) {
-          const changeName = `parity-${artifacts.length}`;
-          await createTestChange(changeName, [...artifacts]);
-
-          const text = await runCLI(['status', '--change', changeName], { cwd: tempDir });
-          const json = await runCLI(['status', '--change', changeName, '--json'], { cwd: tempDir });
-
-          const closing = lastLine(text);
-          expect(closing.startsWith('Next: ')).toBe(true);
-
-          // One source of truth: the printed command must appear verbatim
-          // inside the published JSON sentence.
-          const printed = closing.slice('Next: '.length);
-          expect(JSON.parse(json.stdout).nextSteps[0]).toContain(printed);
-        }
-      });
-    });
-
-    it('shows planning completion when all artifacts exist', async () => {
-      await createTestChange('complete-change', ['proposal', 'design', 'specs', 'tasks']);
-
-      const result = await runCLI(['status', '--change', 'complete-change'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('4/4 artifacts complete');
-      expect(result.stdout).toContain('All planning artifacts complete!');
-      expect(result.stdout).not.toContain('All artifacts complete!');
-    });
-
-    it('distinguishes planning completion from implementation task completion', async () => {
-      await createTestChange('planned-change', ['proposal', 'design', 'specs', 'tasks']);
-
-      const statusResult = await runCLI(['status', '--change', 'planned-change', '--json'], {
-        cwd: tempDir,
-      });
-      expect(statusResult.exitCode).toBe(0);
-
-      const status = JSON.parse(statusResult.stdout);
-      const apply = await detail('apply', ['state', 'progress'], 'planned-change');
-      expect(status.isPlanningComplete).toBe(true);
-      expect(status.isComplete).toBe(true);
-      expect(status.nextSteps[0]).toContain(
-        'tspec instructions apply --change "planned-change" --json'
-      );
-      expect(status.nextSteps[0]).not.toContain('before implementation');
-      expect(apply.state).toBe('ready');
-      expect((apply.progress as { remaining: number }).remaining).toBe(1);
-    });
-
-    it('reports skipped planning artifacts as complete without creating them', async () => {
-      const changeDir = await createTestChange('skip-specs-change', [
-        'proposal',
-        'design',
-        'tasks',
-      ]);
-      await fs.writeFile(
-        path.join(changeDir, '.tspec.yaml'),
-        'schema: spec-driven\nskip_specs: true\n'
-      );
-
-      const result = await runCLI(['status', '--change', 'skip-specs-change', '--json'], {
-        cwd: tempDir,
-      });
-
-      expect(result.exitCode).toBe(0);
-      const status = JSON.parse(result.stdout);
-      expect(status.isPlanningComplete).toBe(true);
-      expect(status.isComplete).toBe(status.isPlanningComplete);
-      expect(status.artifacts.find((artifact: any) => artifact.id === 'specs')?.status).toBe(
-        'skipped'
-      );
-      expect(status.artifactPaths.specs.existingOutputPaths).toEqual([]);
-      const skipped = await detail('specs', ['skipped', 'existingOutputPaths', 'warning'], 'skip-specs-change');
-      expect(skipped).toMatchObject({
-        skipped: true,
-        existingOutputPaths: [],
-        warning: expect.stringContaining('Do not create spec files'),
-      });
-      await expect(fs.stat(path.join(changeDir, 'specs'))).rejects.toMatchObject({ code: 'ENOENT' });
-    });
-
-    it('exits gracefully when no changes exist', async () => {
-      const result = await runCLI(['status'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('No active changes');
-      expect(result.stdout).toContain('tspec change new');
-    });
-
-    it('exits gracefully with JSON when no changes exist', async () => {
-      const result = await runCLI(['status', '--json'], { cwd: tempDir });
-      expect(result.exitCode).toBe(0);
-
-      const json = JSON.parse(result.stdout);
-      expect(json.changes).toEqual([]);
-      expect(json.message).toBe('No active changes.');
-    });
-
-    it('errors when --change is missing and lists available changes', async () => {
-      await createTestChange('some-change');
-
-      const result = await runCLI(['status'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain('Missing required option --change');
-      expect(output).toContain('some-change');
-    });
-
-    it('errors for unknown change name and lists available changes', async () => {
-      await createTestChange('existing-change');
-
-      const result = await runCLI(['status', '--change', 'nonexistent'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain("Change 'nonexistent' not found");
-      expect(output).toContain('existing-change');
-    });
-
-    it('supports --schema option', async () => {
-      await createTestChange('schema-change');
-
-      const result = await runCLI(['status', '--change', 'schema-change', '--schema', 'spec-driven'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('spec-driven');
-    });
-
-    it('errors for unknown schema', async () => {
-      await createTestChange('test-change');
-
-      const result = await runCLI(['status', '--change', 'test-change', '--schema', 'unknown'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain("Schema 'unknown' not found");
-    });
-
-    it('rejects path traversal in change name', async () => {
-      const result = await runCLI(['status', '--change', '../foo'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain('Invalid change name');
-    });
-
-    it('rejects absolute path in change name', async () => {
-      const result = await runCLI(['status', '--change', '/etc/passwd'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain('Invalid change name');
-    });
-
-    it('rejects slashes in change name', async () => {
-      const result = await runCLI(['status', '--change', 'foo/bar'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain('Invalid change name');
-    });
-
-    it('rejects hidden directory names', async () => {
-      const result = await runCLI(['status', '--change', '.hidden'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain('Invalid change name');
-    });
-
-    it('rejects the reserved archive directory name', async () => {
-      await fs.mkdir(path.join(changesDir, 'archive'), { recursive: true });
-
-      const result = await runCLI(['status', '--change', 'archive'], { cwd: tempDir });
-      expect(result.exitCode).toBe(1);
-      const output = getOutput(result);
-      expect(output).toContain('Invalid change name');
-    });
-
-    it('accepts digit-leading change names that exist on disk (#1308)', async () => {
-      await createTestChange('2026-07-04-voice-copilot-v1', ['proposal', 'design']);
-
-      const result = await runCLI(['status', '--change', '2026-07-04-voice-copilot-v1'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('2026-07-04-voice-copilot-v1');
-      expect(result.stdout).toContain('2/4 artifacts complete');
-    });
-  });
-
   describe('instructions command', () => {
     it('keeps instructions available for missing companion outputs after a glob artifact is done', async () => {
       const schemaName = 'companion-outputs';
@@ -570,7 +182,17 @@ rules:
       const changeName = 'companion-review';
       const changeDir = path.join(changesDir, changeName);
       await fs.mkdir(changeDir, { recursive: true });
-      await fs.writeFile(path.join(changeDir, '.tspec.yaml'), `schema: ${schemaName}\n`);
+      await fs.writeFile(
+        path.join(changeDir, '.tspec.yaml'),
+        [
+          `schema: ${schemaName}`,
+          'id: 01950000-0000-7000-8000-000000000301',
+          'slug: companion-review',
+          'state: active',
+          'created: "2026-01-01"',
+          '',
+        ].join('\n')
+      );
       const briefPath = path.join(changeDir, 'brief.md');
       await fs.writeFile(briefPath, '# Brief\nReview the API and UI.\n');
       const apiPath = path.join(changeDir, 'reviews', 'api', 'notes.md');
@@ -582,26 +204,24 @@ rules:
         return JSON.parse(result.stdout);
       }
 
-      const empty = await readJson(['status']);
-      expect(empty.artifacts).toMatchObject([
-        { id: 'brief', status: 'done' },
+      const empty = (await runCLI(['change', 'show', changeName, '--artifacts', '--json'], { cwd: tempDir }));
+      expect(empty.exitCode).toBe(0);
+      expect(JSON.parse(empty.stdout).changes[0].artifacts).toMatchObject([
+        { id: 'brief', status: 'created' },
         { id: 'assessments', status: 'ready' },
         { id: 'signoff', status: 'blocked', missingDeps: ['assessments'] },
       ]);
-      expect(empty.artifactPaths.assessments.existingOutputPaths).toEqual([]);
 
       // Fixture writes simulate authored outputs; the CLI only reports their state.
       const existingContent = '# Review\n\n## Findings\nKeep this API finding.\n';
       await fs.mkdir(path.dirname(apiPath), { recursive: true });
       await fs.writeFile(apiPath, existingContent);
-      const partial = await readJson(['status']);
-      expect(partial.artifacts).toMatchObject([
-        { id: 'brief', status: 'done' },
-        { id: 'assessments', status: 'done' },
+      const partialRes = await runCLI(['change', 'show', changeName, '--artifacts', '--json'], { cwd: tempDir });
+      expect(partialRes.exitCode).toBe(0);
+      expect(JSON.parse(partialRes.stdout).changes[0].artifacts).toMatchObject([
+        { id: 'brief', status: 'created' },
+        { id: 'assessments', status: 'created' },
         { id: 'signoff', status: 'ready' },
-      ]);
-      expect(partial.artifactPaths.assessments.existingOutputPaths.map(canonical)).toEqual([
-        canonical(apiPath),
       ]);
       const instructions = await detail(
         'assessments',
@@ -625,20 +245,21 @@ rules:
 
       await fs.mkdir(path.dirname(uiPath), { recursive: true });
       await fs.writeFile(uiPath, '# Review\n\n## Findings\nNew UI finding.\n');
-      const expanded = await readJson(['status']);
-      expect(expanded.artifacts).toEqual(partial.artifacts);
-      expect(expanded.nextSteps).toEqual(partial.nextSteps);
-      expect(expanded.artifactPaths.assessments.existingOutputPaths.map(canonical)).toEqual(
-        [apiPath, uiPath].map(canonical).sort()
+      const expandedRes = await runCLI(['change', 'show', changeName, '--artifacts', '--json'], { cwd: tempDir });
+      expect(expandedRes.exitCode).toBe(0);
+      expect(JSON.parse(expandedRes.stdout).changes[0].artifacts).toEqual(
+        JSON.parse(partialRes.stdout).changes[0].artifacts
       );
       expect(await fs.readFile(apiPath, 'utf-8')).toBe(existingContent);
       await expect(fs.stat(path.join(changeDir, 'signoff.md'))).rejects.toMatchObject({ code: 'ENOENT' });
 
       await fs.unlink(briefPath);
-      const missingInput = await readJson(['status']);
-      expect(missingInput.artifacts.find((artifact: any) => artifact.id === 'assessments')).toMatchObject({
-        status: 'done',
-        requires: ['brief'],
+      const missingRes = await runCLI(['change', 'show', changeName, '--artifacts', '--json'], { cwd: tempDir });
+      expect(missingRes.exitCode).toBe(0);
+      expect(
+        JSON.parse(missingRes.stdout).changes[0].artifacts.find((artifact: any) => artifact.id === 'assessments')
+      ).toMatchObject({
+        status: 'created',
       });
       expect((await detail('assessments', ['dependencies'], 'companion-review')).dependencies).toMatchObject([
         { id: 'brief', done: false, path: 'brief.md' },
@@ -818,11 +439,12 @@ rules:
       expect(result.exitCode, getOutput(result)).toBe(0);
       return JSON.parse(result.stdout);
     };
-    const status = (name: string) => runJson(['status', '--change', name]);
+    const showArtifacts = async (name: string) =>
+      (await runJson(['change', 'show', name, '--artifacts'])).changes[0];
     const markdown = await runJson(['change', 'new', 'markdown-change', '--clarified']);
     expect(markdown.change.schema).toBe('spec-driven');
-    const before = await status('markdown-change');
-    expect(before.artifactPaths.tasks.outputPath).toBe('tasks.md');
+    const before = await showArtifacts('markdown-change');
+    expect(before.artifacts.map(({ id }: { id: string }) => id)).toContain('tasks');
 
     await fs.writeFile(path.join(tempDir, 'tspec', 'config.yaml'), 'schema: spec-driven-org\n');
     const org = await runJson(['change', 'new', 'org-change', '--clarified']);
@@ -834,19 +456,11 @@ rules:
     await fs.mkdir(specDir, { recursive: true });
     await fs.writeFile(path.join(specDir, 'spec.org'), '* ADDED Requirements\n');
 
-    const selected = await status('org-change');
-    expect(selected.artifacts.map(({ id, requires }: { id: string; requires: string[] }) => ({ id, requires })))
-      .toEqual([
-        { id: 'proposal', requires: [] },
-        { id: 'specs', requires: ['proposal'] },
-        { id: 'design', requires: ['proposal'] },
-        { id: 'fsm', requires: ['proposal', 'specs'] },
-        { id: 'tasks', requires: ['specs'] },
-      ]);
-    expect(selected.applyRequires).toEqual(before.applyRequires);
+    const selected = await showArtifacts('org-change');
+    expect(selected.artifacts.map(({ id }: { id: string }) => id))
+      .toEqual(['proposal', 'specs', 'design', 'fsm', 'tasks']);
     expect(Object.fromEntries(selected.artifacts.map(({ id, status }: { id: string; status: string }) => [id, status])))
-      .toEqual({ proposal: 'done', specs: 'done', design: 'ready', fsm: 'ready', tasks: 'ready' });
-    expect(selected.artifactPaths.specs.existingOutputPaths).toEqual([path.join(specDir, 'spec.org')]);
+      .toEqual({ proposal: 'created', specs: 'created', design: 'ready', fsm: 'ready', tasks: 'ready' });
     const templates = await runJson(['templates', '--schema', 'spec-driven-org']);
     for (const [id, output, sample] of [
       ['proposal', 'proposal.org', '* Why'],
@@ -892,9 +506,8 @@ rules:
     expect(applyInstructions.instruction).toContain('tspec task reopen');
     expect(applyInstructions.instruction).toContain('tspec task cancel');
     expect(applyInstructions.instruction).toContain('tspec task ready');
-    const existing = await status('markdown-change');
-    expect(existing.schemaName).toBe('spec-driven');
-    expect(existing.artifactPaths).toEqual(before.artifactPaths);
+    const existing = await showArtifacts('markdown-change');
+    expect(existing.artifacts).toEqual(before.artifacts);
   }, 60_000);
 
   describe('new change command', () => {
@@ -1635,11 +1248,11 @@ The system SHALL support the example behavior.
 `
       );
 
-      const status = await runCLI(['status', '--change', changeName, '--json'], {
+      const shown = await runCLI(['change', 'show', changeName, '--artifacts', '--json'], {
         cwd: tempDir,
       });
-      expect(status.exitCode).toBe(0);
-      expect(JSON.parse(status.stdout).artifacts[0].status).toBe('done');
+      expect(shown.exitCode).toBe(0);
+      expect(JSON.parse(shown.stdout).changes[0].artifacts[0].status).toBe('created');
 
       const validation = await runCLI(['change', 'validate', changeName], {
         cwd: tempDir,
@@ -1968,21 +1581,29 @@ apply:
       const changeDir = path.join(changesDir, 'single-star-glob');
       const specPath = path.join(changeDir, 'specs', 'single-star-glob', 'spec.md');
       await fs.mkdir(path.dirname(specPath), { recursive: true });
-      await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: glob-test\n');
+      await fs.writeFile(
+        path.join(changeDir, '.tspec.yaml'),
+        [
+          'schema: glob-test',
+          'id: 01950000-0000-7000-8000-000000000302',
+          'slug: single-star-glob',
+          'state: active',
+          'created: "2026-01-01"',
+          '',
+        ].join('\n')
+      );
       await fs.writeFile(specPath, '# Nested spec\n');
 
-      const statusResult = await runCLI(['status', '--change', 'single-star-glob', '--json'], {
+      const showResult = await runCLI(['change', 'show', 'single-star-glob', '--artifacts', '--json'], {
         cwd: tempDir,
       });
-      expect(statusResult.exitCode).toBe(0);
-      const statusJson = JSON.parse(statusResult.stdout);
-      expect(statusJson.artifacts).toEqual([
-        {
+      expect(showResult.exitCode).toBe(0);
+      const showJson = JSON.parse(showResult.stdout);
+      expect(showJson.changes[0].artifacts).toEqual([
+        expect.objectContaining({
           id: 'specs',
-          outputPath: 'specs/*/spec.md',
-          status: 'done',
-          requires: [],
-        },
+          status: 'created',
+        }),
       ]);
 
       const applyResult = await runCLI(
@@ -2484,10 +2105,10 @@ operations:
   });
 
   describe('help text', () => {
-    it('status command help shows description', async () => {
+    it('rejects retired top-level status command help', async () => {
       const result = await runCLI(['status', '--help']);
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Display artifact completion status');
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr + result.stdout).toContain("unknown command 'status");
     });
 
     it('instructions command help shows description', async () => {
@@ -2639,14 +2260,14 @@ rules:
         // Create change without any config file
         await createTestChange('no-config-change', ['proposal']);
 
-        // Status command should work
-        const statusResult = await runCLI(
-          ['status', '--change', 'no-config-change'],
+        // change show --artifacts should work without config file
+        const showResult = await runCLI(
+          ['change', 'show', 'no-config-change', '--artifacts'],
           { cwd: tempDir, timeoutMs: 30000 }
         );
-        expect(statusResult.exitCode).toBe(0);
-        expect(statusResult.stdout).toContain('no-config-change');
-        expect(statusResult.stdout).toContain('spec-driven'); // Default schema
+        expect(showResult.exitCode).toBe(0);
+        expect(showResult.stdout).toContain('ARTIFACT');
+        expect(showResult.stdout).toContain('proposal');
 
         // Instructions command should work
         const instrResult = await runCLI(
@@ -2663,16 +2284,24 @@ rules:
         const changeDir = await createTestChange('metadata-only-change');
         await fs.writeFile(
           path.join(changeDir, '.tspec.yaml'),
-          'schema: spec-driven\ncreated: "2025-01-05"\n'
+          [
+            'schema: spec-driven',
+            'id: 01950000-0000-7000-8000-000000000303',
+            'slug: metadata-only-change',
+            'state: active',
+            'created: "2025-01-05"',
+            '',
+          ].join('\n')
         );
 
-        // Status should use schema from metadata
+        // change show --artifacts should use schema from metadata
         const result = await runCLI(
-          ['status', '--change', 'metadata-only-change'],
+          ['change', 'show', 'metadata-only-change', '--artifacts'],
           { cwd: tempDir, timeoutMs: 30000 }
         );
         expect(result.exitCode).toBe(0);
-        expect(result.stdout).toContain('spec-driven');
+        expect(result.stdout).toContain('ARTIFACT');
+        expect(result.stdout).toContain('proposal');
       }, 60000);
     });
 

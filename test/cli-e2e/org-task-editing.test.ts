@@ -324,8 +324,8 @@ it('creates a brand-new spec-driven-org change with Day-0 check-id/create using 
     expect(activeList.changes).toEqual([
       expect.objectContaining({ name: 'fresh-org', completedTasks: 0, totalTasks: 0, status: 'no-tasks' }),
     ]);
-    const initialStatus = await runJson(['status', '--change', 'fresh-org']);
-    expect(initialStatus.schemaName).toBe('spec-driven-org');
+    const initialShow = await runJson(['change', 'show', 'fresh-org', '--artifacts']);
+    expect(initialShow.changes[0].artifacts.map((entry: { id: string }) => entry.id)).toContain('tasks');
 
     const initialCheck = await runJson(['task', 'check-id', '1', '--change', 'fresh-org']);
     expect(initialCheck).toMatchObject({ valid: true, position: '1' });
@@ -406,7 +406,7 @@ it('creates a brand-new spec-driven-org change with Day-0 check-id/create using 
     expect((await runJson(['change', 'list'])).changes).toEqual([
       expect.objectContaining({ name: 'fresh-org', completedTasks: 0, totalTasks: 1, status: 'in-progress' }),
     ]);
-    expect((await runJson(['status', '--change', 'fresh-org'])).schemaName).toBe('spec-driven-org');
+    expect((await runJson(['change', 'show', 'fresh-org', '--artifacts'])).changes[0].artifacts.map((entry: { id: string }) => entry.id)).toContain('tasks');
     expect((await runJson(['task', 'next', '--runnable', '--change', 'fresh-org'])).runnable.startable[0]).toMatchObject({
       state: 'TODO',
       id: expect.any(String),

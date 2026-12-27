@@ -51,7 +51,7 @@ ${PROJECT_ROOT_GUARD}
 
 3. **Get the artifact build order**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to get:
    - \`applyRequires\`: array of artifact IDs needed before implementation (e.g., \`["tasks"]\`)
@@ -75,7 +75,7 @@ ${PROJECT_ROOT_GUARD}
         - \`template\`: The structure to use for your output file
         - \`instruction\`: Schema-specific guidance for this artifact type
         - \`syntaxHint\`: mandatory Org syntax rules for \`.org\` artifacts; follow them exactly
-        - \`skipped\`/\`warning\`: read from \`tspec status --change "<name>" --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - stop and pick another artifact
+        - \`skipped\`/\`warning\`: read from \`tspec change show "<name>" --artifacts --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - stop and pick another artifact
         - \`resolvedOutputPath\`: Resolved path or pattern to write the artifact
         - \`dependencies\`: Completed artifacts to read for context
       - Read each field with its own command: \`--detail template\`, \`--detail syntaxHint\`, \`--detail context\`, \`--detail rules\`, \`--detail resolvedOutputPath\`, and \`--detail dependencies\`.
@@ -91,7 +91,7 @@ ${PROJECT_ROOT_GUARD}
       - Show brief progress: "✓ Created <artifact-id>"
 
    b. **Continue until every artifact in the required set exists (not just \`apply.requires\`)**
-      - After creating each artifact, re-run \`tspec status --change "<name>" --json\`
+      - After creating each artifact, re-run \`tspec change show "<name>" --artifacts --json\`
       - The required set is \`applyRequires\` plus every artifact reachable from those by following the \`requires\` edges in \`status --json\` - walk them transitively (spec-driven closes over proposal, specs, design, tasks). Leave artifacts outside that set alone
       - \`status\` is file-existence only, so an \`applyRequires\` artifact reading \`done\` does NOT mean its dependencies exist - writing \`tasks.md\` early marks \`tasks\` done while \`specs\` was never written. Use each artifact's \`requires\` edges, not its \`status\`, to build the required set: a \`done\` artifact still lists what it depends on
       - An artifact already reading \`status: "skipped"\` is satisfied: the change declares \`skip_specs\` in \`.tspec.yaml\`, so its files must NOT exist. Never try to create one
@@ -106,7 +106,7 @@ ${PROJECT_ROOT_GUARD}
 
 5. **Show final status**
    \`\`\`bash
-   tspec status --change "<name>"
+   tspec change show "<name>" --artifacts
    \`\`\`
 
 **Output**
@@ -179,7 +179,7 @@ ${PROJECT_ROOT_GUARD}
 
 3. **Get the artifact build order**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to get:
    - \`applyRequires\`: array of artifact IDs needed before implementation (e.g., \`["tasks"]\`)
@@ -203,7 +203,7 @@ ${PROJECT_ROOT_GUARD}
         - \`template\`: The structure to use for your output file
         - \`instruction\`: Schema-specific guidance for this artifact type
         - \`syntaxHint\`: mandatory Org syntax rules for \`.org\` artifacts; follow them exactly
-        - \`skipped\`/\`warning\`: read from \`tspec status --change "<name>" --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - stop and pick another artifact
+        - \`skipped\`/\`warning\`: read from \`tspec change show "<name>" --artifacts --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - stop and pick another artifact
         - \`resolvedOutputPath\`: Resolved path or pattern to write the artifact
         - \`dependencies\`: Completed artifacts to read for context
       - Read each field with its own command: \`--detail template\`, \`--detail syntaxHint\`, \`--detail context\`, \`--detail rules\`, \`--detail resolvedOutputPath\`, and \`--detail dependencies\`.
@@ -219,7 +219,7 @@ ${PROJECT_ROOT_GUARD}
       - Show brief progress: "✓ Created <artifact-id>"
 
    b. **Continue until every artifact in the required set exists (not just \`apply.requires\`)**
-      - After creating each artifact, re-run \`tspec status --change "<name>" --json\`
+      - After creating each artifact, re-run \`tspec change show "<name>" --artifacts --json\`
       - The required set is \`applyRequires\` plus every artifact reachable from those by following the \`requires\` edges in \`status --json\` - walk them transitively (spec-driven closes over proposal, specs, design, tasks). Leave artifacts outside that set alone
       - \`status\` is file-existence only, so an \`applyRequires\` artifact reading \`done\` does NOT mean its dependencies exist - writing \`tasks.md\` early marks \`tasks\` done while \`specs\` was never written. Use each artifact's \`requires\` edges, not its \`status\`, to build the required set: a \`done\` artifact still lists what it depends on
       - An artifact already reading \`status: "skipped"\` is satisfied: the change declares \`skip_specs\` in \`.tspec.yaml\`, so its files must NOT exist. Never try to create one
@@ -234,7 +234,7 @@ ${PROJECT_ROOT_GUARD}
 
 5. **Show final status**
    \`\`\`bash
-   tspec status --change "<name>"
+   tspec change show "<name>" --artifacts
    \`\`\`
 
 **Output**

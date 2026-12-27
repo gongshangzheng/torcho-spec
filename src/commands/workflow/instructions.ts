@@ -610,7 +610,7 @@ function describeArtifactRemedy(
   const verb = options.many ? 'Create each with' : 'Create it with';
   return (
     `${verb} \`tspec instructions ${target} --change ${changeName}\`` +
-    ` (\`tspec status --change ${changeName}\` shows what is left).`
+    ` (\`tspec change show ${changeName} --artifacts\` shows what is left).`
   );
 }
 
@@ -633,7 +633,7 @@ function findArtifactIdFor(
  * takes that literally writes the tracking file straight from the proposal and
  * skips the artifacts in between - the failure reported in #834 and #869.
  * Walking `requires` names the whole chain, the same set and order
- * `tspec status` already prints, without changing what apply blocks on.
+ * `tspec change show --artifacts` already prints, without changing what apply blocks on.
  */
 function collectMissingPrerequisites(input: {
   requiredArtifactIds: string[];

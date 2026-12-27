@@ -32,7 +32,7 @@ describe('workflow list --json field usage', () => {
       expect(picker).not.toContain('tspec status');
 
       const status = body.slice(body.indexOf('2. **'), body.indexOf('3. **'));
-      expect(status).toContain('tspec status --change "<name>" --json');
+      expect(status).toContain('tspec change show "<name>" --artifacts --json');
       expect(status).toContain('`schemaName`');
     }
   });
@@ -50,7 +50,7 @@ describe('workflow list --json field usage', () => {
       expect(picker).not.toContain('tspec status');
 
       const status = body.slice(body.indexOf('3. **'), body.indexOf('4. **'));
-      expect(status).toContain('tspec status --change "<name>" --json');
+      expect(status).toContain('tspec change show "<name>" --artifacts --json');
       expect(status).toContain('`schemaName`');
     }
   });

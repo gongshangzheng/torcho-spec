@@ -95,7 +95,7 @@ ${PROJECT_ROOT_GUARD}
 
    For each selected change, collect:
 
-   a. **Artifact status** - Run \`tspec status --change "<name>" --json\`
+   a. **Artifact status** - Run \`tspec change show "<name>" --artifacts --json\`
       - Parse \`schemaName\`, \`artifacts\`, \`planningHome\`, \`changeRoot\`, \`artifactPaths\`, and \`actionContext\`
       - Note which artifacts are \`done\` vs other states
 
@@ -469,7 +469,7 @@ ${PROJECT_ROOT_GUARD}
 
    For each selected change, collect:
 
-   a. **Artifact status** - Run \`tspec status --change "<name>" --json\`
+   a. **Artifact status** - Run \`tspec change show "<name>" --artifacts --json\`
       - Parse \`schemaName\`, \`artifacts\`, \`planningHome\`, \`changeRoot\`, \`artifactPaths\`, and \`actionContext\`
       - Note which artifacts are \`done\` vs other states
 

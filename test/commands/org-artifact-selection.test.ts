@@ -91,9 +91,8 @@ it('uses the change schema for proposal and delta even when the project defaults
   expect(noDeltas.exitCode).toBe(1);
   expect(noDeltas.stderr + noDeltas.stdout).toMatch(/at least one delta/i);
   await fs.rm(orgProposal);
-  const proposalStatus = await json(['status', '--change', 'org-change']);
-  expect(proposalStatus.artifacts.find((artifact: { id: string }) => artifact.id === 'proposal')).toMatchObject({
-    outputPath: 'proposal.org',
+  const proposalStatus = await json(['change', 'show', 'org-change', '--artifacts']);
+  expect(proposalStatus.changes[0].artifacts.find((artifact: { id: string }) => artifact.id === 'proposal')).toMatchObject({
     status: 'ready',
   });
 });

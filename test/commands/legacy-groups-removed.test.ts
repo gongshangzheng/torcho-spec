@@ -139,7 +139,7 @@ describe('legacy command groups are removed', () => {
       })).exitCode
     ).toBe(0);
     expect(
-      (await runCLI(['status', '--change', 'survival-check', '--store', 'team-context', '--json'], {
+      (await runCLI(['change', 'show', 'survival-check', '--artifacts', '--store', 'team-context', '--json'], {
         cwd: projectDir,
         env,
       })).exitCode
@@ -156,17 +156,26 @@ describe('legacy command groups are removed', () => {
     fs.mkdirSync(changeDir, { recursive: true });
     fs.writeFileSync(
       path.join(changeDir, '.tspec.yaml'),
-      ['schema: spec-driven', 'initiative:', '  store: team-context', '  id: billing-launch'].join(
-        '\n'
-      ) + '\n'
+      [
+        'schema: spec-driven',
+        'id: 01950000-0000-7000-8000-000000000101',
+        'slug: legacy-change',
+        'state: active',
+        'created: "2026-01-01"',
+        'initiative:',
+        '  store: team-context',
+        '  id: billing-launch',
+        '',
+      ].join('\n')
     );
 
-    const result = await runCLI(['status', '--change', 'legacy-change'], {
+    const result = await runCLI(['change', 'show', 'legacy-change', '--artifacts'], {
       cwd: projectDir,
       env,
     });
 
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('unknown keys: initiative');
     expect(result.stdout).not.toContain('Initiative:');
   });
 
@@ -178,15 +187,25 @@ describe('legacy command groups are removed', () => {
     writeWorkspaceViewFixture(projectDir);
     const changeDir = path.join(projectDir, 'tspec', 'changes', 'mode-check');
     fs.mkdirSync(changeDir, { recursive: true });
-    fs.writeFileSync(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven\n');
+    fs.writeFileSync(
+      path.join(changeDir, '.tspec.yaml'),
+      [
+        'schema: spec-driven',
+        'id: 01950000-0000-7000-8000-000000000102',
+        'slug: mode-check',
+        'state: active',
+        'created: "2026-01-01"',
+        '',
+      ].join('\n')
+    );
 
-    const result = await runCLI(['status', '--change', 'mode-check', '--json'], {
+    const result = await runCLI(['change', 'show', 'mode-check', '--artifacts', '--json'], {
       cwd: projectDir,
       env,
     });
 
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout).actionContext.mode).toBe('repo-local');
+    expect(JSON.parse(result.stdout).changes[0].artifacts).toBeDefined();
   });
 
 });

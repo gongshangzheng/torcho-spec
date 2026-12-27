@@ -95,7 +95,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
     markdownPreservedPatterns: [
       /proposal\.md/,
       /specs\/<capability-path>\/spec\.md/,
-      /tspec status --change "<name>" --json/,
+      /tspec change show "<name>" --artifacts --json/,
     ],
   },
   update: {
@@ -112,7 +112,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
       /Markdown task projections/,
     ],
     markdownPreservedPatterns: [
-      /tspec status --change "<name>" --json/,
+      /tspec change show "<name>" --artifacts --json/,
       /existingOutputPaths/,
     ],
   },
@@ -157,7 +157,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
     ],
     markdownPreservedPatterns: [
       /tspec change list --json/,
-      /tspec status --change "<name>" --json/,
+      /tspec change show "<name>" --artifacts --json/,
       /Artifact rules constrain only/,
     ],
   },
@@ -177,7 +177,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
       /tasks\.md/,
     ],
     markdownPreservedPatterns: [
-      /tspec status --change "<name>" --json/,
+      /tspec change show "<name>" --artifacts --json/,
       /Create ONE artifact per invocation/,
     ],
   },
@@ -200,7 +200,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
     ],
     markdownPreservedPatterns: [
       /tspec change new "<name>"/,
-      /tspec status --change "<name>" --json/,
+      /tspec change show "<name>" --artifacts --json/,
     ],
   },
   'bulk-archive': {

@@ -88,8 +88,6 @@ describe('tspec decide and unified single-line next hints', () => {
     expect(fs.existsSync(path.join(changeDir, 'decisions.yaml'))).toBe(true);
 
     const [
-      statusJson,
-      statusText,
       showJson,
       showText,
       listJson,
@@ -99,8 +97,6 @@ describe('tspec decide and unified single-line next hints', () => {
       archiveInstrJson,
       inspectJson,
     ] = await Promise.all([
-      runTspec(['status', '--change', 'demo-change', '--json'], tempDir),
-      runTspec(['status', '--change', 'demo-change'], tempDir),
       runTspec(['change', 'show', 'demo-change', '--json'], tempDir),
       runTspec(['change', 'show', 'demo-change'], tempDir),
       runTspec(['change', 'list', '--json'], tempDir),
@@ -110,13 +106,6 @@ describe('tspec decide and unified single-line next hints', () => {
       runTspec(['instructions', 'archive', '--change', 'demo-change', '--json'], tempDir),
       runTspec(['decide', '--change', 'demo-change', '--json'], tempDir),
     ]);
-
-    expect(statusJson.status, statusJson.stderr).toBe(0);
-    expect(JSON.parse(statusJson.stdout).next).toBe(suspended.next);
-    expect(JSON.parse(statusJson.stdout).nextSteps).toEqual([suspended.next]);
-
-    expect(statusText.status, statusText.stderr).toBe(0);
-    expect(statusText.stdout.trim().split('\n').at(-1)).toBe(`Next: ${suspended.next}`);
 
     expect(showJson.status, showJson.stderr).toBe(0);
     expect(JSON.parse(showJson.stdout).changes[0].change).toBe('demo-change');
@@ -203,9 +192,9 @@ describe('tspec decide and unified single-line next hints', () => {
     expect(resolved.next).not.toContain('\n');
 
     const afterStatus = JSON.parse(
-      (await runTspec(['status', '--change', 'demo-change', '--json'], tempDir)).stdout
+      (await runTspec(['decide', '--change', 'demo-change', '--json'], tempDir)).stdout
     );
-    expect(afterStatus.pendingDecision).toBeUndefined();
+    expect(afterStatus.pending).toBeNull();
     expect(afterStatus.next).toBe(resolved.next);
   }, 60_000);
 

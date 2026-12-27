@@ -145,7 +145,7 @@ Everything you or your agent run inside your project now uses the store, with no
 
 ```bash
 # inside web-app, connected
-tspec status
+tspec change list
 ```
 
 ```yaml
@@ -196,7 +196,7 @@ To take a repo from repo-local to store-only:
 2. Delete the now-empty folders, so the repo's `tspec/` folder holds only `config.yaml`.
 3. Add the `store:` line to that `config.yaml`.
 
-`tspec status` inside the repo now starts with `Using OpenSpec root: team-plans`.
+`tspec change list` inside the repo now starts with `Using OpenSpec root: team-plans`.
 
 ## Work in the store
 
@@ -213,7 +213,7 @@ tspec change new add-login
 Using OpenSpec root: team-plans (/Users/you/openspec/team-plans)
 Created change 'add-login' at /Users/you/openspec/team-plans/tspec/changes/add-login/
 Schema: spec-driven
-Next: tspec status --change add-login --store team-plans
+Next: tspec change show add-login --artifacts --store team-plans
 ```
 
 - **Where it went**: into the store repo, not next to your code.
