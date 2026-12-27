@@ -41,7 +41,7 @@ Verified at 72efecbe: src/core/research/org-entity-model.ts and src/core/parsers
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* VERIFY 实体字段、状态与引用校验
+* DONE 实体字段、状态与引用校验
 :PROPERTIES:
 :ID: 3dbcbb63-49c9-4b56-a8fe-f7cb5497414e
 :HANDLE: entity-field-state-reference-validation
@@ -61,3 +61,22 @@ Accepted by research-batch-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:04:09.222Z
 :END:
 Added duplicate_author_id emission in parseReasoningDocument and aligned RESEARCH_TYPE_FIELDS in src/core/research/org-entity-model.ts with ENTITY_FIELD_SPECS (HYP ASSUMES/BY/REFUTES, QUESTION PARENTS/CHILDREN, CONC VERSION/SUPERSEDES/JUDGMENT). Added optional research.sources.{repos,artifacts} to ProjectConfigSchema in src/core/project-config.ts and implemented src/core/research/source-resolution.ts (resolveResearchSources) validating real git repo checkouts and artifact store directories with containment and flag-injection guards (source_empty/invalid_source/source_unreachable). Added unmocked tests using real temp git repo and artifact directories in test/core/research/source-resolution.test.ts (2/2). Verified ~pnpm run build && pnpm exec tsc --noEmit~, targeted vitest 20/20 files (307/307 tests), and ~tspec change validate --all --strict --no-cache~ (32/32 passed).
+*** [PASS] 2026-12-27T02:05:58.825Z Independent verifier (research-wave1-verifier) pass on 5c23043b
+:PROPERTIES:
+:ID: 2c5dd1a5-80b5-4e58-8991-0397a155b3dc
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 58e72927d4d467e280e9899f7718261bf6840fa82efe0a7a434e457c020ad14c
+:RECORDED_AT: 2026-12-27T02:05:58.825Z
+:END:
+Independent verification by research-wave1-verifier on origin/main 5c23043b (reviewing aea51d49). Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). Strict validation ~node bin/tspec.js change validate research-org-entity-model --strict --no-cache~ valid (exit 0). Targeted vitest suite passed 21/21 files (272/272 tests, zero mocks), including ~test/core/research/source-resolution.test.ts~ using a real temporary git repo and artifact store. Reviewed ~src/core/research/source-resolution.ts~, ~src/core/project-config.ts~, ~src/core/research/org-entity-model.ts~, and ~src/core/research/reasoning-records.ts~: ~duplicate_author_id~ detection, aligned ~RESEARCH_TYPE_FIELDS~, ~research.sources~ schema, and ~source_empty~/~invalid_source~/~source_unreachable~ checks with path containment and flag-injection guards.
+*** [PASS] 2026-12-27T02:05:59.014Z Accepted by research-wave1-verifier
+:PROPERTIES:
+:ID: 50522c6a-4ce8-4ef2-acc3-d4212eb641d9
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 58e72927d4d467e280e9899f7718261bf6840fa82efe0a7a434e457c020ad14c
+:RECORDED_AT: 2026-12-27T02:05:59.014Z
+:RECORDER: research-wave1-verifier
+:END:
+Accepted by research-wave1-verifier after independent verification.
