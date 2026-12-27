@@ -36,13 +36,13 @@ describe('profile handoff CLI regressions (#1734)', () => {
   }
 
   it.each(['skills', 'commands', 'both'])('keeps fresh and refreshed core %s on the one generated text', async (delivery) => {
-    const configDir = path.join(env.XDG_CONFIG_HOME!, 'openspec');
+    const configDir = path.join(env.XDG_CONFIG_HOME!, 'tspec');
     await fs.mkdir(configDir, { recursive: true });
     const configFile = path.join(configDir, 'config.json');
     await fs.writeFile(configFile, JSON.stringify({ profile: 'core', delivery }));
     await cli(['init', '--tools', 'claude', '--profile', 'core', '--no-animation']);
 
-    // OpenSpec 2.0 installs skills only, whatever the delivery setting says.
+    // tspec installs only the single router skill, whatever the delivery or profile setting says.
     const files = getSkillTemplates(withRouter(CORE_WORKFLOWS)).map(({ dirName }) =>
       path.join(project, '.claude', 'skills', dirName, 'SKILL.md'));
     async function assertCore(): Promise<void> {
@@ -51,19 +51,8 @@ describe('profile handoff CLI regressions (#1734)', () => {
       await expect(fs.access(path.join(project, '.claude', 'commands'))).rejects.toThrow();
       for (const file of files) {
         const content = await fs.readFile(file, 'utf-8');
-        // One text for every profile: a skill outside the core set is named
-        // only "if installed", never as a bare handoff.
         expect(content, file).not.toContain('Stale handoff');
         expect(content, file).not.toMatch(/\/opsx:|\[\[opsx:/);
-        // The router's table names every skill, and the line under it says
-        // what to do when one is not installed.
-        if (path.basename(path.dirname(file)) === 'openspec') {
-          expect(content, file).toContain('If the skill for the row is not installed');
-          continue;
-        }
-        for (const line of content.split('\n')) {
-          if (/openspec-(continue|new)-change/.test(line)) expect(line, file).toContain('installed');
-        }
       }
     }
     await assertCore();
@@ -76,11 +65,10 @@ describe('profile handoff CLI regressions (#1734)', () => {
     await cli(['update']);
     await assertCore();
 
-    // Explicit opt-in still works; switching back removes the optional files.
+    // Switching profile between custom and core still keeps the single tspec skill.
     await fs.writeFile(configFile, JSON.stringify({ profile: 'custom', delivery, workflows: ALL_WORKFLOWS }));
     await cli(['update']);
-    const continueFile = path.join(project, '.claude', 'skills', 'openspec-continue-change', 'SKILL.md');
-    expect(await fs.readFile(continueFile, 'utf-8')).toContain('Continue working on a change');
+    await assertCore();
     await fs.writeFile(configFile, JSON.stringify({ profile: 'core', delivery }));
     await cli(['update']);
     await assertCore();
@@ -94,7 +82,7 @@ describe('profile handoff CLI regressions (#1734)', () => {
       await registerStore({ id: 'planning', localPath: root, globalDataDir: getGlobalDataDir({ env }) });
       createOpenSpecRoot(project); // A local root must not steal the selected store's change.
     }
-    const schemaDir = path.join(root, 'openspec', 'schemas', 'handoff-test');
+    const schemaDir = path.join(root, 'tspec', 'schemas', 'handoff-test');
     await fs.mkdir(path.join(schemaDir, 'templates'), { recursive: true });
     await fs.writeFile(path.join(schemaDir, 'schema.yaml'), `name: handoff-test
 version: 1
@@ -110,35 +98,38 @@ apply:
   instruction: Implement the brief.
 `);
     await fs.writeFile(path.join(schemaDir, 'templates', 'brief.md'), '# Brief\n');
-    await fs.writeFile(path.join(root, 'openspec', 'config.yaml'), 'schema: handoff-test\ncontext: Preserve existing behavior.\nrules:\n  brief:\n    - Include a verification plan.\n');
+    await fs.writeFile(path.join(root, 'tspec', 'config.yaml'), 'schema: handoff-test\ncontext: Preserve existing behavior.\nrules:\n  brief:\n    - Include a verification plan.\n');
     await cli(['change', 'new', 'original', '--clarified', ...flags]);
-    const changeRoot = path.join(root, 'openspec', 'changes', 'original');
+    const changeRoot = path.join(root, 'tspec', 'changes', 'original');
     const before = await fs.readdir(changeRoot);
-    const blocked = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--json', ...flags]));
-    expect(blocked.state).toBe('blocked');
-    expect(blocked.instruction).not.toContain('openspec-continue-change');
-    expect(blocked.instruction).toContain(`tspec status --change original`);
-    const blockedText = await cli(['instructions', 'apply', '--change', 'original', ...flags]);
+    const blockedState = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--detail', 'state', '--json', ...flags]));
+    expect(blockedState.detail.value).toBe('blocked');
+    const blockedInstruction = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--detail', 'instruction', '--json', ...flags]));
+    expect(blockedInstruction.detail.value).not.toContain('openspec-continue-change');
+    expect(blockedInstruction.detail.value).toContain(`tspec status --change original`);
+    const blockedText = await cli(['instructions', 'apply', '--change', 'original', '--detail', 'instruction', ...flags]);
     expect(blockedText).not.toContain('openspec-continue-change');
     const status = JSON.parse(await cli(['status', '--change', 'original', '--json', ...flags]));
     const next = status.artifacts.find((artifact: { status: string }) => artifact.status === 'ready');
     expect(next.id).toBe('brief');
-    const instructions = JSON.parse(await cli(['instructions', next.id, '--change', 'original', '--json', ...flags]));
-    expect(instructions.template).toBe('# Brief\n');
-    expect(instructions.instruction).toBe('Explain the intended behavior.');
-    expect(instructions.context).toBe('Preserve existing behavior.');
-    expect(instructions.rules).toEqual(['Include a verification plan.']);
-    expect(instructions.resolvedOutputPath).toBe(path.join(await fs.realpath(changeRoot), 'brief.md'));
+    const detail = async (key: string) =>
+      JSON.parse(await cli(['instructions', next.id, '--change', 'original', '--detail', key, '--json', ...flags])).detail.value;
+    expect(await detail('template')).toBe('# Brief\n');
+    expect(await detail('instruction')).toBe('Explain the intended behavior.');
+    expect(await detail('context')).toBe('Preserve existing behavior.');
+    expect(await detail('rules')).toEqual(['Include a verification plan.']);
+    const resolvedOutputPath = await detail('resolvedOutputPath');
+    expect(resolvedOutputPath).toBe(path.join(await fs.realpath(changeRoot), 'brief.md'));
     expect(await fs.readdir(changeRoot)).toEqual(before); // Status/instructions do not create artifacts.
 
     // A fixture write models the separate creation step, not an agent execution.
-    await fs.writeFile(instructions.resolvedOutputPath, '# Brief\n\nConfirmed planning artifact.\n');
-    const ready = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--json', ...flags]));
-    expect(ready.state).toBe('ready');
+    await fs.writeFile(resolvedOutputPath, '# Brief\n\nConfirmed planning artifact.\n');
+    const ready = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--detail', 'state', '--json', ...flags]));
+    expect(ready.detail.value).toBe('ready');
     await cli(['change', 'new', 'different-intent', '--clarified', ...flags]);
-    expect(await fs.readFile(instructions.resolvedOutputPath, 'utf-8')).toBe('# Brief\n\nConfirmed planning artifact.\n');
+    expect(await fs.readFile(resolvedOutputPath, 'utf-8')).toBe('# Brief\n\nConfirmed planning artifact.\n');
     if (scope === 'store') {
-      expect(await fs.readdir(path.join(project, 'openspec', 'changes'))).toEqual(['archive']);
+      expect(await fs.readdir(path.join(project, 'tspec', 'changes'))).toEqual(['archive']);
     }
   }, 30_000);
 
@@ -148,7 +139,7 @@ apply:
     { name: 'text-less checkboxes', content: '- [ ]\n', total: 1 },
   ])('repairs $name tracking without an optional workflow or a ready artifact', async ({ content, total }) => {
     createOpenSpecRoot(project);
-    const schemaDir = path.join(project, 'openspec', 'schemas', 'tracking-test');
+    const schemaDir = path.join(project, 'tspec', 'schemas', 'tracking-test');
     await fs.mkdir(path.join(schemaDir, 'templates'), { recursive: true });
     await fs.writeFile(path.join(schemaDir, 'schema.yaml'), `name: tracking-test
 version: 1
@@ -163,9 +154,9 @@ apply:
   tracks: implementation/checklist.md
 `);
     await fs.writeFile(path.join(schemaDir, 'templates', 'brief.md'), '# Brief\n');
-    await fs.writeFile(path.join(project, 'openspec', 'config.yaml'), 'schema: tracking-test\n');
+    await fs.writeFile(path.join(project, 'tspec', 'config.yaml'), 'schema: tracking-test\n');
     await cli(['change', 'new', 'tracking', '--clarified']);
-    const changeRoot = path.join(project, 'openspec', 'changes', 'tracking');
+    const changeRoot = path.join(project, 'tspec', 'changes', 'tracking');
     const briefPath = path.join(changeRoot, 'brief.md');
     await fs.writeFile(briefPath, '# Brief\n\nKeep this plan unchanged.\n');
     const trackingPath = path.join(changeRoot, 'implementation', 'checklist.md');
@@ -174,15 +165,17 @@ apply:
 
     const status = JSON.parse(await cli(['status', '--change', 'tracking', '--json']));
     expect(status.artifacts.map((artifact: { status: string }) => artifact.status)).toEqual(['done']);
-    const blocked = JSON.parse(await cli(['instructions', 'apply', '--change', 'tracking', '--json']));
-    expect(blocked.state).toBe('blocked');
-    expect(blocked.missingArtifacts).toBeUndefined();
-    expect(blocked.progress).toEqual({ total, complete: 0, remaining: total });
-    expect(blocked.tasks).toEqual([]);
-    expect(blocked.instruction).not.toContain('openspec-continue-change');
-    expect(blocked.instruction).toContain('checklist.md');
-    expect(blocked.instruction).toContain('tspec status --change tracking');
-    expect(await cli(['instructions', 'apply', '--change', 'tracking'])).not.toContain('openspec-continue-change');
+    const applyDetail = async (key: string) =>
+      JSON.parse(await cli(['instructions', 'apply', '--change', 'tracking', '--detail', key, '--json'])).detail.value;
+    expect(await applyDetail('state')).toBe('blocked');
+    await expect(cli(['instructions', 'apply', '--change', 'tracking', '--detail', 'missingArtifacts', '--json'])).rejects.toThrow();
+    expect(await applyDetail('progress')).toEqual({ total, complete: 0, remaining: total });
+    expect(await applyDetail('tasks')).toEqual([]);
+    const blockedInstruction = await applyDetail('instruction');
+    expect(blockedInstruction).not.toContain('openspec-continue-change');
+    expect(blockedInstruction).toContain('checklist.md');
+    expect(blockedInstruction).toContain('tspec status --change tracking');
+    expect(await cli(['instructions', 'apply', '--change', 'tracking', '--detail', 'instruction'])).not.toContain('openspec-continue-change');
     if (content === undefined) {
       await expect(fs.stat(trackingPath)).rejects.toMatchObject({ code: 'ENOENT' });
     } else {
@@ -191,13 +184,11 @@ apply:
 
     // The fixture repairs tracking separately; CLI status/progress semantics stay unchanged.
     await fs.writeFile(trackingPath, '- [ ] Implement the brief\n');
-    const ready = JSON.parse(await cli(['instructions', 'apply', '--change', 'tracking', '--json']));
-    expect(ready.state).toBe('ready');
-    expect(ready.progress).toEqual({ total: 1, complete: 0, remaining: 1 });
+    expect(await applyDetail('state')).toBe('ready');
+    expect(await applyDetail('progress')).toEqual({ total: 1, complete: 0, remaining: 1 });
     await fs.writeFile(trackingPath, '- [x] Implement the brief\n');
-    const done = JSON.parse(await cli(['instructions', 'apply', '--change', 'tracking', '--json']));
-    expect(done.state).toBe('all_done');
-    expect(done.progress).toEqual({ total: 1, complete: 1, remaining: 0 });
+    expect(await applyDetail('state')).toBe('all_done');
+    expect(await applyDetail('progress')).toEqual({ total: 1, complete: 1, remaining: 0 });
     expect(await fs.readFile(briefPath, 'utf-8')).toBe('# Brief\n\nKeep this plan unchanged.\n');
   }, 30_000);
 });

@@ -25,7 +25,10 @@ describe('streamlined CLI domains', () => {
     fs.writeFileSync(path.join(root, 'tspec', 'changes', 'demo', 'proposal.org'), '#+TITLE: Demo\n* Why\nBecause reasons that are long enough for validation.\n* What Changes\n- auth\n');
     fs.writeFileSync(path.join(root, 'tspec', 'changes', 'demo', 'specs', 'auth', 'spec.org'), DELTA);
     fs.writeFileSync(path.join(root, 'tspec', 'specs', 'auth', 'spec.org'), SPEC);
-    fs.writeFileSync(path.join(root, 'tspec', 'fsms', 'order.mmd'), 'stateDiagram-v2\n  [*] --> Draft : create\n');
+    fs.writeFileSync(
+      path.join(root, 'tspec', 'fsms', 'order.mmd'),
+      '%% tspec-fsm: mode=full slug=order lifecycle=terminating\nstateDiagram-v2\n  [*] --> Draft : create\n'
+    );
   });
 
   afterEach(() => {
@@ -79,7 +82,7 @@ describe('streamlined CLI domains', () => {
   it('lists and shows FSMs under the fsm domain', async () => {
     const list = await runCLI(['fsm', 'list', '--json', '-C', root], { cwd: temp });
     expect(list.exitCode, list.stderr).toBe(0);
-    expect(JSON.parse(list.stdout).map((f: { name: string }) => f.name)).toEqual(['order']);
+    expect(JSON.parse(list.stdout).map((f: { slug: string }) => f.slug)).toEqual(['order']);
   });
 
   it('merges working context into doctor without a context command', async () => {
