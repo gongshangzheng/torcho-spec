@@ -41,7 +41,7 @@ Verified at 72efecbe: src/core/research/acceptance-mapping.ts maps canonical Cri
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* VERIFY 实现机器自动结算与独立核验边界
+* DONE 实现机器自动结算与独立核验边界
 :PROPERTIES:
 :ID: a9ba92b8-1b15-40eb-b04f-a2af1ea17709
 :HANDLE: auto-settlement-verification-boundary
@@ -61,3 +61,22 @@ Accepted by research-batch-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:05:51.942Z
 :END:
 At fa6b1ba0, unmocked tests across src/core/org-task-criterion-script.ts, src/core/org-task-criterion-handoff.ts, src/core/research/acceptance-mapping.ts, and src/core/research/hypothesis-fsm.ts passed: acceptance-mapping.test.ts 14/14, auto-settlement-boundary.test.ts 3/3, org-task-criterion-script.test.ts 10/10 (added explicit verdict:error case and 25s timeout for the 12-subprocess test), and org-task-criterion-handoff.test.ts 9/9. Covers pass/fail/review, invalid output/verdict:error execution errors staying in VERIFY without dispatch, direct intelligence, mixed review+intelligence deduplication, minimal initial message, shared/unowned Task Evidence querying, stale snapshot/old-verdict invalidation, and structure-check DONE not substituting for independent HYP JUDGMENT. pnpm run build, pnpm exec tsc --noEmit, and ~tspec change validate research-acceptance-integration --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T02:08:19.952Z Independent verifier (research-wave1-verifier2) pass on debb7e9e
+:PROPERTIES:
+:ID: 5415d83c-bce4-444a-b8cf-892c65f882b1
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: d82ddbf8b1f88a91154cad9ddfecaf1742099a220f50e40bd443f561d7ec2b07
+:RECORDED_AT: 2026-12-27T02:08:19.952Z
+:END:
+Independent verification by research-wave1-verifier2 on origin/main debb7e9e (reviewing fa6b1ba0 and fe8aa7a1). Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). Strict validation ~node bin/tspec.js change validate research-acceptance-integration --strict --no-cache~ valid (exit 0). Targeted vitest suite passed 6/6 files (71/71 tests, zero mocks): ~acceptance-mapping.test.ts~ (14/14), ~auto-settlement-boundary.test.ts~ (3/3), ~org-task-criterion-script.test.ts~ (10/10, including ~verdict:error~ -> ~invalid_verdict~), and ~org-task-criterion-handoff.test.ts~ (9/9). Confirmed three-state script settlement, execution errors staying in VERIFY without dispatch, minimal deduplicated handoff message, shared unowned Task Evidence without ~:CRITERIA_ID:~, stale snapshot/verdict invalidation, and structure-check DONE not substituting for independent HYP JUDGMENT.
+*** [PASS] 2026-12-27T02:08:20.313Z Accepted by research-wave1-verifier2
+:PROPERTIES:
+:ID: dc3e3b56-af3b-4e9c-a331-07343f427606
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: d82ddbf8b1f88a91154cad9ddfecaf1742099a220f50e40bd443f561d7ec2b07
+:RECORDED_AT: 2026-12-27T02:08:20.313Z
+:RECORDER: research-wave1-verifier2
+:END:
+Accepted by research-wave1-verifier2 after independent verification.
