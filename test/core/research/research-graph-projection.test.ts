@@ -580,4 +580,245 @@ describe('spec-viz snapshot projection wiring and ordinary-project isolation', (
       error: { code: 'dangling-reference', path: '$.research.graphs.knowledge.edges[1].to' },
     });
   });
+
+  it('distinguishes audio variable, pending REFUTES candidate, confirmed disproof, reuse-blocked CONC, and replacement chain', () => {
+    const replacementId = 'f4444444-4444-4444-8444-444444444444';
+    const reviewJudgmentId = 'e5555555-5555-4555-8555-555555555555';
+    const buildDoc = (withConfirmedReview: boolean): WorktreeResearchBaseline => {
+      const content = [
+        `#+TYP_TODO: ${RESEARCH_TYP_TODO_VALUE}`,
+        `#+DOMAIN_ID: ${DOMAIN_ID}`,
+        '#+DOMAIN_VERSION: research-v1',
+        '#+DOMAIN_SCOPE: audio-attention',
+        '#+DOMAIN_READERS: owner,research-agent',
+        '',
+        '** QUESTION Does disabling cross-frame attention increase WER?',
+        ':PROPERTIES:',
+        `:ID: ${QUESTION_ID}`,
+        `:DOMAIN_ID: ${DOMAIN_ID}`,
+        ':QUESTION: Does disabling cross-frame attention increase WER?',
+        ':METRIC_REF: wer',
+        ':STOP_CONDITION: sample threshold reached',
+        ':VERSION: 1',
+        ':SCOPE: synthetic-noisy-speech@2026-12',
+        ':READERS: owner,research-agent',
+        ':END:',
+        '',
+        '** HYP HYP-A cross-frame attention helps noisy speech',
+        ':PROPERTIES:',
+        `:ID: ${HYP_A_ID}`,
+        ':STATE: testing',
+        `:QUESTION: ${QUESTION_ID}`,
+        ':AUTHOR_ID: research-agent@1',
+        ':SCOPE: synthetic-noisy-speech@2026-12',
+        ':READERS: owner,research-agent',
+        ':END:',
+        '',
+        '** EXP 音频跨帧注意力停用计划',
+        ':PROPERTIES:',
+        `:ID: ${EXP_ID}`,
+        ':STATE: planned',
+        `:HYP: ${HYP_A_ID}`,
+        ':AUTHOR_ID: research-agent@1',
+        ':VARIABLE: attention.cross_frame.enabled true -> false',
+        ':SCOPE: synthetic-noisy-speech@2026-12',
+        ':READERS: owner,research-agent',
+        ':END:',
+        '',
+        '** OBS Anomaly seed WER spike',
+        ':PROPERTIES:',
+        `:ID: ${OBS_ANOMALY_ID}`,
+        ':ATTR: anomaly',
+        ':AUTHOR_ID: research-agent@1',
+        ':SOURCE: artifact:audio-seed-run@v1',
+        ':OBSERVED_AT: 2026-12-23T00:00:00Z',
+        `:EXP: ${EXP_ID}`,
+        `:REFUTES: ${HYP_A_ID}`,
+        ':SCOPE: synthetic-noisy-speech@2026-12',
+        ':READERS: owner,research-agent',
+        ':END:',
+        '',
+        '** CONC Old audio conclusion',
+        ':PROPERTIES:',
+        `:ID: ${CONC_ID}`,
+        `:HYP: ${HYP_A_ID}`,
+        `:FROM: ${EXP_ID}`,
+        ':AUTHOR_ID: research-agent@1',
+        ':SCOPE: synthetic-noisy-speech@2026-12',
+        ':READERS: owner,research-agent',
+        ':END:',
+        '',
+        '** JUDGMENT Pending acceptance judgment',
+        ':PROPERTIES:',
+        `:ID: ${JUDGMENT_ID}`,
+        ':JUDGE_KIND: human',
+        ':JUDGE_ID: owner@1',
+        `:TARGET: ${CONC_ID}`,
+        `:EVIDENCE: ${EXP_ID}`,
+        ':SCOPE: synthetic-noisy-speech@2026-12',
+        ':READERS: owner,research-agent',
+        ':END:',
+        ...(withConfirmedReview
+          ? [
+              '',
+              '** JUDGMENT Confirmed anomaly review',
+              ':PROPERTIES:',
+              `:ID: ${reviewJudgmentId}`,
+              ':JUDGE_KIND: human',
+              ':JUDGE_ID: independent-reviewer',
+              `:TARGET: ${OBS_ANOMALY_ID}`,
+              `:REVIEW_OF: ${OBS_ANOMALY_ID}`,
+              `:EVIDENCE: ${OBS_ANOMALY_ID}`,
+              ':VERDICT: review_confirmed',
+              ':SCOPE: synthetic-noisy-speech@2026-12',
+              ':READERS: owner,research-agent',
+              ':END:',
+            ]
+          : []),
+      ].join('\n');
+
+      const doc = parseReasoningDocument(content, 'audio-review.org');
+      const graph = validateReasoningGraph([doc]);
+      return {
+        worktreeRoot: '/worktrees/wt-audio',
+        baselineRef: 'gen-2',
+        domains: [doc.domain!],
+        referencedDomainIds: [DOMAIN_ID],
+        graph,
+        bodyLinks: [
+          {
+            sourceId: CONC_ID,
+            targetId: 'criterion:task-reuse#c1',
+            kind: 'conc_criterion',
+            scope: ['synthetic-noisy-speech@2026-12'],
+            authorizationRef: 'conclusion.reuse',
+            authorized: true,
+            summary: 'Reuse criterion',
+          },
+        ],
+      };
+    };
+
+    const reader = { readerId: 'research-agent', permissions: ['research.read'], adjudicator: 'owner' };
+    const openKnowledge = setGraphOpen(createDefaultWorktreeGraphState('/worktrees/wt-audio', 'gen-2'), 'knowledge', true);
+    const enablement = { enabled: true, researchRoot: '/worktrees/wt-audio/tspec/research', rootPresent: true };
+
+    const pendingBaseline = {
+      ...buildDoc(false),
+      conclusionReuse: [
+        {
+          concId: CONC_ID,
+          targetVersion: '2026-12-v2',
+          authorizationRef: 'conclusion.reuse',
+          authorized: false,
+          adjudicator: 'owner',
+          replacementConcId: replacementId,
+        },
+      ],
+    };
+    const pendingGraph = openResearchGraph(pendingBaseline, openKnowledge, reader, 'knowledge');
+    expect(pendingGraph.status).toBe('open');
+    if (pendingGraph.status === 'open' && pendingGraph.graph === 'knowledge') {
+      const exp = pendingGraph.nodes.find((n) => n.id === EXP_ID)!;
+      expect(exp.variable).toBe('attention.cross_frame.enabled true -> false');
+      expect(exp.measurementStatus).toBe('planned');
+      expect(exp.state).toBe('planned');
+
+      const judgment = pendingGraph.nodes.find((n) => n.id === JUDGMENT_ID)!;
+      expect(judgment.measurementStatus).toBe('pending');
+
+      const obs = pendingGraph.nodes.find((n) => n.id === OBS_ANOMALY_ID)!;
+      expect(obs.displayStatus).toBe('review_pending');
+      expect(obs.measurementStatus).toBe('pending');
+
+      const hyp = pendingGraph.nodes.find((n) => n.id === HYP_A_ID)!;
+      expect(hyp.state).toBe('testing');
+      expect(hyp.displayStatus).toBe('valid');
+
+      const refutesEdge = pendingGraph.edges.find((e) => e.kind === 'REFUTES');
+      expect(refutesEdge).toEqual({
+        from: OBS_ANOMALY_ID,
+        to: HYP_A_ID,
+        kind: 'REFUTES',
+        displayStatus: 'review_pending',
+      });
+
+      const conc = pendingGraph.nodes.find((n) => n.id === CONC_ID)!;
+      expect(conc.reuseStatus).toBe('stopped/reuse-blocked');
+      expect(conc.reuseMissingPermission).toBe('conclusion.reuse');
+      expect(conc.reuseAdjudicator).toBe('owner');
+      expect(conc.replacementConcId).toBeUndefined();
+      expect(JSON.stringify(pendingGraph)).not.toContain(replacementId);
+    }
+
+    expect(navigateCrossGraph(pendingBaseline, reader, CONC_ID, 'conc_criterion')).toEqual({
+      status: 'folded',
+      sourceId: CONC_ID,
+      kind: 'conc_criterion',
+      code: 'authorization_missing',
+      adjudicator: 'owner',
+      missingPermission: 'conclusion.reuse',
+      reuseStatus: 'stopped/reuse-blocked',
+    });
+
+    const blockedPayload = projectResearchGraphsPayload({
+      enablement,
+      baseline: pendingBaseline,
+      viewState: openKnowledge,
+      reader,
+    })!;
+    expect(validateResearchGraphsPayload(blockedPayload).ok).toBe(true);
+    expect(navigateResearchCrossGraph(blockedPayload, createDefaultResearchViewState(), CONC_ID, 'conc_criterion')).toEqual({
+      status: 'folded',
+      sourceId: CONC_ID,
+      kind: 'conc_criterion',
+      code: 'authorization_missing',
+      adjudicator: 'owner',
+      missingPermission: 'conclusion.reuse',
+      reuseStatus: 'stopped/reuse-blocked',
+    });
+
+    const leakedReplacement = structuredClone(blockedPayload);
+    if (leakedReplacement.graphs.knowledge.status === 'open' && leakedReplacement.graphs.knowledge.graph === 'knowledge') {
+      (leakedReplacement.graphs.knowledge.nodes.find((n) => n.id === CONC_ID) as unknown as Record<string, unknown>).replacementConcId = replacementId;
+    }
+    expect(validateResearchGraphsPayload(leakedReplacement)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-type', path: expect.stringContaining('replacementConcId') },
+    });
+
+    const confirmedBaseline = {
+      ...buildDoc(true),
+      conclusionReuse: [
+        {
+          concId: CONC_ID,
+          targetVersion: '2026-12-v2',
+          authorizationRef: 'auth-reuse-1',
+          authorized: true,
+          adjudicator: 'owner',
+          replacementConcId: replacementId,
+        },
+      ],
+    };
+    const confirmedGraph = openResearchGraph(confirmedBaseline, openKnowledge, reader, 'knowledge');
+    expect(confirmedGraph.status).toBe('open');
+    if (confirmedGraph.status === 'open' && confirmedGraph.graph === 'knowledge') {
+      const refutesEdge = confirmedGraph.edges.find((e) => e.kind === 'REFUTES');
+      expect(refutesEdge).toMatchObject({
+        from: OBS_ANOMALY_ID,
+        to: HYP_A_ID,
+        kind: 'REFUTES',
+        displayStatus: 'review_confirmed',
+      });
+      expect(confirmedGraph.nodes.find((n) => n.id === HYP_A_ID)?.displayStatus).toBe('needs_reverification');
+      expect(confirmedGraph.nodes.find((n) => n.id === CONC_ID)).toMatchObject({
+        reuseStatus: 'authorized',
+        replacementConcId: replacementId,
+      });
+    }
+    expect(navigateCrossGraph(confirmedBaseline, reader, CONC_ID, 'conc_criterion')).toMatchObject({
+      status: 'navigated',
+      targetGraph: 'criterion_evidence',
+    });
+  });
 });

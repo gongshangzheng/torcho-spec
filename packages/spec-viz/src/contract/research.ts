@@ -53,6 +53,15 @@ export type ResearchKnowledgeDisplayStatus =
   | 'review_rejected'
   | 'needs_reverification';
 
+export type ResearchEdgeDisplayStatus =
+  | 'valid'
+  | 'review_pending'
+  | 'review_confirmed'
+  | 'review_rejected';
+
+export type ResearchMeasurementStatus = 'planned' | 'pending';
+export type ResearchConclusionReuseStatus = 'stopped/reuse-blocked' | 'authorized';
+
 export interface ResearchQuestionNode {
   readonly id: string;
   readonly kind: 'DOMAIN' | 'QUESTION';
@@ -72,6 +81,12 @@ export interface ResearchKnowledgeNode {
   readonly title: string;
   readonly scope: readonly string[];
   readonly state?: string;
+  readonly variable?: string;
+  readonly measurementStatus?: ResearchMeasurementStatus;
+  readonly reuseStatus?: ResearchConclusionReuseStatus;
+  readonly reuseMissingPermission?: 'conclusion.reuse';
+  readonly reuseAdjudicator?: string;
+  readonly replacementConcId?: string;
   readonly displayStatus: ResearchKnowledgeDisplayStatus;
 }
 
@@ -79,6 +94,7 @@ export interface ResearchKnowledgeEdge {
   readonly from: string;
   readonly to: string;
   readonly kind: 'FROM' | 'ASSUMES' | 'BY' | 'REFUTES';
+  readonly displayStatus?: ResearchEdgeDisplayStatus;
 }
 
 export interface ResearchRuntimeNode {
@@ -204,6 +220,8 @@ export type ResearchCrossGraphNavigationResult =
       readonly kind: CrossGraphRelationKind;
       readonly code: 'authorization_missing';
       readonly adjudicator?: string;
+      readonly missingPermission?: string;
+      readonly reuseStatus?: 'stopped/reuse-blocked';
     }
   | {
       readonly status: 'blocked';
@@ -268,6 +286,16 @@ const knowledgeDisplayStatuses = new Set<string>([
   'review_rejected',
   'needs_reverification',
 ]);
+
+const knowledgeEdgeDisplayStatuses = new Set<string>([
+  'valid',
+  'review_pending',
+  'review_confirmed',
+  'review_rejected',
+]);
+
+const measurementStatuses = new Set<string>(['planned', 'pending']);
+const reuseStatuses = new Set<string>(['stopped/reuse-blocked', 'authorized']);
 
 const crossGraphKindSet = new Set<string>(CROSS_GRAPH_RELATION_KINDS);
 const errorCodeSet = new Set<string>(RESEARCH_PROJECTION_ERROR_CODES);
@@ -556,6 +584,47 @@ function validateResearchGraphEntry(
       if (scopeError) return scopeError;
       const stateError = checkOptionalString(node, 'state', nodePath);
       if (stateError) return stateError;
+      for (const key of ['variable', 'reuseAdjudicator', 'replacementConcId'] as const) {
+        const error = checkOptionalString(node, key, nodePath);
+        if (error) return error;
+      }
+      if (
+        node.measurementStatus !== undefined &&
+        (typeof node.measurementStatus !== 'string' || !measurementStatuses.has(node.measurementStatus))
+      ) {
+        return {
+          code: 'invalid-type',
+          path: `${nodePath}.measurementStatus`,
+          message: `invalid measurementStatus: ${String(node.measurementStatus)}`,
+        };
+      }
+      if (
+        node.reuseStatus !== undefined &&
+        (typeof node.reuseStatus !== 'string' || !reuseStatuses.has(node.reuseStatus))
+      ) {
+        return {
+          code: 'invalid-type',
+          path: `${nodePath}.reuseStatus`,
+          message: `invalid reuseStatus: ${String(node.reuseStatus)}`,
+        };
+      }
+      if (
+        node.reuseMissingPermission !== undefined &&
+        node.reuseMissingPermission !== 'conclusion.reuse'
+      ) {
+        return {
+          code: 'invalid-type',
+          path: `${nodePath}.reuseMissingPermission`,
+          message: `invalid reuseMissingPermission: ${String(node.reuseMissingPermission)}`,
+        };
+      }
+      if (node.reuseStatus === 'stopped/reuse-blocked' && node.replacementConcId !== undefined) {
+        return {
+          code: 'invalid-type',
+          path: `${nodePath}.replacementConcId`,
+          message: 'stopped/reuse-blocked conclusion must not expose replacementConcId before authorization',
+        };
+      }
       if (typeof node.displayStatus !== 'string' || !knowledgeDisplayStatuses.has(node.displayStatus)) {
         return { code: 'invalid-type', path: `${nodePath}.displayStatus`, message: `invalid displayStatus: ${String(node.displayStatus)}` };
       }
@@ -610,6 +679,17 @@ function validateResearchGraphEntry(
         code: 'invalid-type',
         path: `${edgePath}.kind`,
         message: `knowledge structural edge kind must be FROM, ASSUMES, BY, or REFUTES (got ${String(edge.kind)})`,
+      };
+    }
+    if (
+      expectedGraph === 'knowledge' &&
+      edge.displayStatus !== undefined &&
+      (typeof edge.displayStatus !== 'string' || !knowledgeEdgeDisplayStatuses.has(edge.displayStatus))
+    ) {
+      return {
+        code: 'invalid-type',
+        path: `${edgePath}.displayStatus`,
+        message: `invalid knowledge edge displayStatus: ${String(edge.displayStatus)}`,
       };
     }
   }
@@ -763,6 +843,23 @@ export function navigateResearchCrossGraph(
     payload.graphs.knowledge,
     payload.graphs.execution,
   ];
+  if (kind === 'conc_criterion' && payload.graphs.knowledge.status === 'open') {
+    const sourceNode = payload.graphs.knowledge.nodes.find(
+      (node) => normalizeId(node.id) === normalizedSource
+    );
+    if (sourceNode?.reuseStatus === 'stopped/reuse-blocked') {
+      return {
+        status: 'folded',
+        sourceId: normalizedSource,
+        kind,
+        code: 'authorization_missing',
+        adjudicator: sourceNode.reuseAdjudicator,
+        missingPermission: sourceNode.reuseMissingPermission ?? 'conclusion.reuse',
+        reuseStatus: 'stopped/reuse-blocked',
+      };
+    }
+  }
+
   const matchedLinks: ResearchCrossGraphLink[] = [];
   let foldedMatch: ResearchFoldedUnauthorizedEdge | undefined;
 

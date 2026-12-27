@@ -264,38 +264,87 @@ function OpenGraphBody({
           onToggleEdgeKind={onToggleEdgeKind}
           onToggleSubgraph={onToggleSubgraph}
         />
-        <ul className="ltg-research__list">
-          {folded.nodes.map((node) => (
-            <li
-              key={node.id}
-              className="ltg-research__item"
-              data-testid={`research-node-${node.id}`}
-              data-collapsed={node.collapsed}
-              data-focused={focused.has(node.id.toLowerCase())}
-              data-display-status={node.displayStatus}
+      <ul className="ltg-research__list">
+        {folded.nodes.map((node) => (
+          <li
+            key={node.id}
+            className="ltg-research__item"
+            data-testid={`research-node-${node.id}`}
+            data-collapsed={node.collapsed}
+            data-focused={focused.has(node.id.toLowerCase())}
+            data-display-status={node.displayStatus}
+            {...(node.variable === undefined ? {} : { 'data-variable': node.variable })}
+            {...(node.measurementStatus === undefined
+              ? {}
+              : { 'data-measurement-status': node.measurementStatus })}
+            {...(node.reuseStatus === undefined ? {} : { 'data-reuse-status': node.reuseStatus })}
+          >
+            <button
+              type="button"
+              className="ltg-research__chip"
+              aria-pressed={node.collapsed}
+              onClick={() => onToggleNode(node.id)}
             >
-              <button
-                type="button"
-                className="ltg-research__chip"
-                aria-pressed={node.collapsed}
-                onClick={() => onToggleNode(node.id)}
-              >
-                {node.collapsed ? 'Expand' : 'Fold'}
-              </button>
-              <span className="ltg-research__node-kind">{node.type}</span>
-              <span>{node.title}</span>
-              {node.state && <span className="ltg-research__badge">{node.state}</span>}
-              <span className="ltg-research__badge">{node.displayStatus}</span>
-            </li>
-          ))}
-        </ul>
-        <ul className="ltg-research__list" data-testid="research-edges-knowledge">
-          {folded.edges.map((edge) => (
-            <li key={`${edge.from}:${edge.kind}:${edge.to}`} className="ltg-research__meta">
-              {edge.from} --{edge.kind}--&gt; {edge.to}
-            </li>
-          ))}
-        </ul>
+              {node.collapsed ? 'Expand' : 'Fold'}
+            </button>
+            <span className="ltg-research__node-kind">{node.type}</span>
+            <span>{node.title}</span>
+            {node.state && <span className="ltg-research__badge">{node.state}</span>}
+            {node.variable && (
+              <span className="ltg-research__badge ltg-research__badge--variable">
+                experiment variable: {node.variable}
+              </span>
+            )}
+            {node.measurementStatus && (
+              <span className="ltg-research__badge ltg-research__badge--planned">
+                {node.measurementStatus}
+              </span>
+            )}
+            <span className={`ltg-research__badge ltg-research__badge--${node.displayStatus.replaceAll('_', '-')}`}>
+              {node.displayStatus}
+            </span>
+            {node.reuseStatus === 'stopped/reuse-blocked' && (
+              <>
+                <span className="ltg-research__badge ltg-research__badge--reuse-blocked">
+                  stopped/reuse-blocked
+                </span>
+                <span className="ltg-research__meta">
+                  Missing permission: {node.reuseMissingPermission ?? 'conclusion.reuse'}
+                </span>
+                {node.reuseAdjudicator && (
+                  <span className="ltg-research__meta">Adjudicator: {node.reuseAdjudicator}</span>
+                )}
+              </>
+            )}
+            {node.reuseStatus === 'authorized' && (
+              <>
+                <span className="ltg-research__badge ltg-research__badge--review-confirmed">
+                  reuse authorized
+                </span>
+                {node.replacementConcId && (
+                  <span className="ltg-research__meta">Replacement: {node.replacementConcId}</span>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ul className="ltg-research__list" data-testid="research-edges-knowledge">
+        {folded.edges.map((edge) => (
+          <li
+            key={`${edge.from}:${edge.kind}:${edge.to}`}
+            className="ltg-research__meta"
+            {...(edge.displayStatus === undefined ? {} : { 'data-display-status': edge.displayStatus })}
+          >
+            {edge.from} --{edge.kind}--&gt; {edge.to}
+            {edge.displayStatus && (
+              <span className={`ltg-research__badge ltg-research__badge--${edge.displayStatus.replaceAll('_', '-')}`}>
+                {edge.displayStatus}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
         <CrossGraphSection
           graph="knowledge"
           links={entry.crossGraphLinks}
@@ -421,7 +470,9 @@ export function ResearchGraphsView({
           )}
           {lastNavigation.status === 'folded' && (
             <span>
-              {lastNavigation.kind}: {lastNavigation.code}
+              {lastNavigation.kind}: {lastNavigation.reuseStatus ? `${lastNavigation.reuseStatus} ` : ''}
+              {lastNavigation.code}
+              {lastNavigation.missingPermission ? ` (${lastNavigation.missingPermission})` : ''}
               {lastNavigation.adjudicator ? ` (adjudicator: ${lastNavigation.adjudicator})` : ''}
             </span>
           )}

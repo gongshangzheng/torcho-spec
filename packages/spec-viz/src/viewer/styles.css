@@ -141,9 +141,30 @@ body,
 }
 
 .ltg-research__badge--warning,
+.ltg-research__badge--review-pending,
+.ltg-research__badge--needs-reverification,
+.ltg-research__badge--reuse-blocked,
 .ltg-research__blocked {
   border-color: var(--ltg-accent);
   color: var(--ltg-text);
+}
+
+.ltg-research__badge--review-pending,
+.ltg-research__badge--planned {
+  border-style: dashed;
+}
+
+.ltg-research__badge--reuse-blocked,
+.ltg-research__badge--review-rejected {
+  font-weight: 600;
+}
+
+.ltg-research__badge--variable {
+  font-style: italic;
+}
+
+.ltg-research__badge--review-confirmed {
+  border-style: solid;
 }
 
 .ltg-research__meta {
