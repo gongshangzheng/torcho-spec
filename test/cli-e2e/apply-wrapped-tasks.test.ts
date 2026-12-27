@@ -46,16 +46,21 @@ describe('wrapped task text (#2227)', () => {
       OPENSPEC_NO_ANIMATION: '1',
     };
 
-    const result = await runCLI(
-      ['instructions', 'apply', '--change', 'repro-multiline-tasks', '--json'],
+    const progressResult = await runCLI(
+      ['instructions', 'apply', '--change', 'repro-multiline-tasks', '--detail', 'progress', '--json'],
       { cwd: project, env, timeoutMs: 60_000 }
     );
+    expect(progressResult.exitCode).toBe(0);
+    expect(JSON.parse(progressResult.stdout).detail.value).toEqual({ total: 2, complete: 0, remaining: 2 });
 
-    expect(result.exitCode).toBe(0);
-    const instructions = JSON.parse(result.stdout);
-    expect(instructions.progress).toEqual({ total: 2, complete: 0, remaining: 2 });
+    const tasksResult = await runCLI(
+      ['instructions', 'apply', '--change', 'repro-multiline-tasks', '--detail', 'tasks', '--json'],
+      { cwd: project, env, timeoutMs: 60_000 }
+    );
+    expect(tasksResult.exitCode).toBe(0);
+    const tasks = JSON.parse(tasksResult.stdout).detail.value as Array<{ description: string; line: number }>;
     expect(
-      instructions.tasks.map((task: { description: string; line: number }) => ({
+      tasks.map((task) => ({
         description: task.description,
         line: task.line,
       }))
