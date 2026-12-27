@@ -3156,7 +3156,10 @@ export async function taskCommand(
       const next = selectNextOrgTask(evaluateOrgTaskExecution(doc));
       if (next.state === 'ready' && next.orgId) {
         const target = doc.tasks.find((entry) => entry.task.id === next.orgId)?.task;
-        if (target?.kind === 'decision' || (target?.kind === 'join' && target.joinMode === 'best_of_n')) {
+        if (
+          target?.state === 'TODO' &&
+          (target.kind === 'decision' || (target.kind === 'join' && target.joinMode === 'best_of_n'))
+        ) {
           await taskStartCommand(`id:${target.id}`, scopedOptions);
           return;
         }

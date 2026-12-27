@@ -94,8 +94,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
 
     const suspended = await expectJson([
       'task',
-      'start',
-      'id:dec-rollout',
+      'next',
+      '--start',
       '--change',
       'decision-demo',
       '--json',
@@ -139,7 +139,18 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       resumeState: 'Executing',
     });
 
-    await expectJson(['task', 'next', '--start', '--runnable', '--change', 'decision-demo', '--json']);
+    const firstNextStart = await expectJson(['task', 'next', '--start', '--change', 'decision-demo', '--json']);
+    expect(firstNextStart).toMatchObject({
+      operation: 'start-next',
+      changed: false,
+      details: { taskId: 'dec-rollout', state: 'DOING' },
+    });
+    const secondNextStart = await expectJson(['task', 'next', '--start', '--change', 'decision-demo', '--json']);
+    expect(secondNextStart).toMatchObject({
+      operation: 'start-next',
+      changed: false,
+      details: { taskId: 'dec-rollout', state: 'DOING' },
+    });
     const resumed = await expectJson(['task', 'next', '--runnable', '--identity-ids', '--change', 'decision-demo', '--json']);
     expect(resumed.runnable.resumable.find((item: { id: string }) => item.id === 'dec-rollout')).toMatchObject({
       id: 'dec-rollout',
@@ -147,9 +158,10 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
     });
     const written = fs.readFileSync(tasksPath, 'utf-8');
     expect(written).toContain('* DOING Choose rollout strategy');
-    expect(written).toContain('* DOING Dual format leaf');
+    expect(written).toContain('* TODO Dual format leaf');
     expect(written).toContain('* CANCELLED Single format leaf');
     expect(written).toContain('decision: keep-dual-format');
+    expect(fs.readFileSync(path.join(changeDir, 'decisions.yaml'), 'utf-8')).not.toContain('pending:');
   });
 
   it('rejects bare letter and UUID decision option slugs before writing decisions.yaml', async () => {
