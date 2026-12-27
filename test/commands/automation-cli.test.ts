@@ -36,6 +36,9 @@ const NIGHTLY_AUTO = [
   '',
 ].join('\n');
 
+const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
+const stripAnsi = (value: string): string => value.replace(ANSI_PATTERN, '');
+
 describe('tspec automation CLI', () => {
   let cwd: string;
   let autoFile: string;
@@ -178,7 +181,7 @@ describe('tspec automation CLI', () => {
     const text = await runCLI(['automation', 'show', 'nightly-check'], { cwd });
     expect(text.exitCode).toBe(1);
     expect(text.stdout).toBe('');
-    expect(text.stderr).toBe(`✖ Error: ${expectedMessage}\n`);
+    expect(stripAnsi(text.stderr)).toBe(`✖ Error: ${expectedMessage}\n`);
 
     const json = await runCLI(['automation', 'show', 'nightly-check', '--json'], { cwd });
     expect(json.exitCode).toBe(1);
@@ -236,7 +239,7 @@ describe('tspec automation CLI', () => {
     const traversal = await runCLI(['automation', 'show', '../outside'], { cwd });
     expect(traversal.exitCode).toBe(1);
     expect(traversal.stdout).toBe('');
-    expect(traversal.stderr).toBe(
+    expect(stripAnsi(traversal.stderr)).toBe(
       '✖ Error: Invalid automation id "../outside": must be lowercase kebab-case without path separators or traversal segments.\n'
     );
 
@@ -265,7 +268,7 @@ describe('tspec automation CLI', () => {
     const onDiskHuman = await runCLI(['automation', 'show', 'Nightly'], { cwd });
     expect(onDiskHuman.exitCode).toBe(1);
     expect(onDiskHuman.stdout).toBe('');
-    expect(onDiskHuman.stderr).toBe(
+    expect(stripAnsi(onDiskHuman.stderr)).toBe(
       '✖ Error: Invalid automation id "Nightly": must be lowercase kebab-case without path separators or traversal segments.\n'
     );
 
@@ -319,7 +322,7 @@ describe('tspec automation CLI', () => {
     const missingHuman = await runCLI(['automation', 'show', 'nightly-check'], { cwd });
     expect(missingHuman.exitCode).toBe(1);
     expect(missingHuman.stdout).toBe('');
-    expect(missingHuman.stderr).toBe(`✖ Error: ${missingMessage}\n`);
+    expect(stripAnsi(missingHuman.stderr)).toBe(`✖ Error: ${missingMessage}\n`);
   });
 
   it('reports a non-directory entry with the same relative path for list and show, including the built loader', async () => {
@@ -330,12 +333,12 @@ describe('tspec automation CLI', () => {
     const listText = await runCLI(['automation', 'list'], { cwd });
     expect(listText.exitCode).toBe(1);
     expect(listText.stdout).toBe('');
-    expect(listText.stderr).toBe(`✖ Error: ${expectedMessage}\n`);
+    expect(stripAnsi(listText.stderr)).toBe(`✖ Error: ${expectedMessage}\n`);
 
     const showText = await runCLI(['automation', 'show', 'notes'], { cwd });
     expect(showText.exitCode).toBe(1);
     expect(showText.stdout).toBe('');
-    expect(showText.stderr).toBe(`✖ Error: ${expectedMessage}\n`);
+    expect(stripAnsi(showText.stderr)).toBe(`✖ Error: ${expectedMessage}\n`);
 
     const listJson = await runCLI(['automation', 'list', '--json'], { cwd });
     expect(listJson.exitCode).toBe(1);
@@ -445,7 +448,7 @@ describe('tspec automation CLI', () => {
     const listText = await runCLI(['automation', 'list'], { cwd });
     expect(listText.exitCode).toBe(1);
     expect(listText.stdout).toBe('');
-    expect(listText.stderr).toBe(`✖ Error: ${expectedMessage}\n`);
+    expect(stripAnsi(listText.stderr)).toBe(`✖ Error: ${expectedMessage}\n`);
     expect(listText.stderr).not.toContain(cwd);
     expect(listText.stderr).not.toContain('Cannot verify dangling symbolic link');
     expect(listText.stderr).not.toContain('ENOENT');
@@ -453,7 +456,7 @@ describe('tspec automation CLI', () => {
     const showText = await runCLI(['automation', 'show', 'broken'], { cwd });
     expect(showText.exitCode).toBe(1);
     expect(showText.stdout).toBe('');
-    expect(showText.stderr).toBe(`✖ Error: ${expectedMessage}\n`);
+    expect(stripAnsi(showText.stderr)).toBe(`✖ Error: ${expectedMessage}\n`);
 
     const listJson = await runCLI(['automation', 'list', '--json'], { cwd });
     expect(listJson.exitCode).toBe(1);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -24,12 +24,15 @@ function writeOrgSpec(rootDir: string, specId: string, body: string): void {
 }
 
 describe('Org references, tspec view, and completion discovery', () => {
-  let tempDir: string;
+  let tempDir: string | undefined;
   let env: NodeJS.ProcessEnv;
   let globalDataDir: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     await ensureCliBuilt();
+  }, 60_000);
+
+  beforeEach(() => {
     tempDir = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-org-refs-view-'))
     );
@@ -45,7 +48,10 @@ describe('Org references, tspec view, and completion discovery', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    if (tempDir) {
+      fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      tempDir = undefined;
+    }
   });
 
   it('extracts the first body line under Org * Purpose and * 目的 while skipping drawers, blocks, and keywords', () => {
