@@ -253,13 +253,13 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
 
     // Archive blocked before evidence & DONE (even with -y)
     const blockedText = await runCLI(
-      ['archive', 'org-life', '-y', '--store', 'org-store'],
+      ['change', 'archive', 'org-life', '-y', '--store', 'org-store'],
       { cwd: nestedCwd, env }
     );
     expect(blockedText.exitCode).toBe(1);
 
     const blockedJsonRes = await runCLI(
-      ['archive', 'org-life', '-y', '--store', 'org-store', '--json'],
+      ['change', 'archive', 'org-life', '-y', '--store', 'org-store', '--json'],
       { cwd: nestedCwd, env }
     );
     expect(blockedJsonRes.exitCode).toBe(1);
@@ -404,7 +404,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
 
     // Then archive: succeeds idempotently without duplicating requirements or creating tasks.md
     const archiveRes = await runCLI(
-      ['archive', 'org-life', '-y', '--store', 'org-store', '--json'],
+      ['change', 'archive', 'org-life', '-y', '--store', 'org-store', '--json'],
       { cwd: nestedCwd, env }
     );
     expect(archiveRes.exitCode, archiveRes.stdout + archiveRes.stderr).toBe(0);
@@ -496,11 +496,11 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     );
 
     // Unverified task is blocked without --no-validate even with -y
-    const blockedLoss = await runCLI(['archive', 'drop-scenario', '-y'], { cwd: projectDir, env });
+    const blockedLoss = await runCLI(['change', 'archive', 'drop-scenario', '-y'], { cwd: projectDir, env });
     expect(blockedLoss.exitCode).toBe(1);
 
     // Even with --no-validate -y, MODIFIED scenario loss must abort archive without touching legacy/spec.org
-    const abortedLoss = await runCLI(['archive', 'drop-scenario', '--no-validate', '-y'], {
+    const abortedLoss = await runCLI(['change', 'archive', 'drop-scenario', '--no-validate', '-y'], {
       cwd: projectDir,
       env,
     });
@@ -521,7 +521,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Still pending\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nDone.\n',
       'utf-8'
     );
-    const bypassRes = await runCLI(['archive', 'bypass-gate', '--no-validate', '-y'], {
+    const bypassRes = await runCLI(['change', 'archive', 'bypass-gate', '--no-validate', '-y'], {
       cwd: projectDir,
       env,
     });
@@ -597,7 +597,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       ).exitCode
     ).toBe(0);
 
-    const retired = await runCLI(['archive', 'retire-legacy', '-y', '--json'], {
+    const retired = await runCLI(['change', 'archive', 'retire-legacy', '-y', '--json'], {
       cwd: projectDir,
       env,
     });
@@ -627,7 +627,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const cancel = (id: string) => run(['task', 'cancel', `id:${id}`, '--change', 'cancel-gate', '--reason', 'No longer needed']);
     expect((await cancel('optional')).exitCode).toBe(0);
     const readyArgs = ['task', 'ready', '--change', 'cancel-gate', '--json'];
-    const archiveArgs = ['archive', 'cancel-gate', '--yes', '--json'];
+    const archiveArgs = ['change', 'archive', 'cancel-gate', '--yes', '--json'];
     const blocked = await run(readyArgs);
     expect(blocked.exitCode).toBe(1);
     const blockedIssues = JSON.parse(blocked.stdout).issues;
@@ -688,7 +688,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     );
     await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [x] 1.1 Implement billing\n', 'utf-8');
 
-    const res = await runCLI(['archive', 'md-regression', '-y', '--json'], { cwd: mdDir, env });
+    const res = await runCLI(['change', 'archive', 'md-regression', '-y', '--json'], { cwd: mdDir, env });
     expect(res.exitCode, res.stdout + res.stderr).toBe(0);
     const json = JSON.parse(res.stdout);
     expect(json.archive.change).toBe('md-regression');
@@ -800,7 +800,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     await fs.rm(blockedGraphPath);
 
     const beforeCheckBytes = await fs.readFile(blockedTasksPath);
-    const blockedArchive = await run(['archive', 'leaf-cancel-gate', '--yes', '--json']);
+    const blockedArchive = await run(['change', 'archive', 'leaf-cancel-gate', '--yes', '--json']);
     expect(blockedArchive.exitCode).toBe(1);
     expect(blockedArchive.stdout + blockedArchive.stderr).toContain('not archive-ready');
     expect(await fs.readFile(blockedTasksPath)).toEqual(beforeCheckBytes);
@@ -865,7 +865,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       issues: [],
     });
 
-    const closedArchive = await run(['archive', 'leaf-cancel-gate', '--yes', '--json']);
+    const closedArchive = await run(['change', 'archive', 'leaf-cancel-gate', '--yes', '--json']);
     expect(closedArchive.exitCode, closedArchive.stdout + closedArchive.stderr).toBe(0);
     const archiveEntries = await fs.readdir(path.join(openSpecDir, 'changes', 'archive'));
     const archivedCancelled = archiveEntries.find((name) => name.endsWith('-leaf-cancel-gate'));
@@ -991,7 +991,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     });
     expect(await fs.readFile(passTasksPath)).toEqual(beforePassReady);
 
-    const passArchive = await run(['archive', 'leaf-parent-pass', '--yes', '--json']);
+    const passArchive = await run(['change', 'archive', 'leaf-parent-pass', '--yes', '--json']);
     expect(passArchive.exitCode, passArchive.stdout + passArchive.stderr).toBe(0);
   }, 45_000);
 
@@ -1223,7 +1223,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(JSON.parse(staleReady.stdout).issues).toContainEqual(
       expect.objectContaining({ code: 'stale_evidence', taskId: 'a1' })
     );
-    const staleArchive = await runExt(['archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
+    const staleArchive = await runExt(['change', 'archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
     expect(staleArchive.exitCode).toBe(1);
     expect(JSON.parse(staleArchive.stdout).status[0].code).toBe('archive_org_tasks_not_ready');
 
@@ -1242,7 +1242,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       });
       expect(g.nodes.find((n) => n.taskId === 'd1')?.entry.ready).toBe(true);
     });
-    const cancelBlockedArchive = await runExt(['archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
+    const cancelBlockedArchive = await runExt(['change', 'archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
     expect(cancelBlockedArchive.exitCode).toBe(1);
 
     expect((await runTask(['cancel', 'id:d1', '--reason', 'Drop waiting leaf'])).exitCode).toBe(0);
@@ -1279,7 +1279,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(Buffer.compare(await fs.readFile(tasksPath), stableSourceBytes)).toBe(0);
 
     // 6. Default archive succeeds in external store and leaves local sentinel untouched.
-    const archived = await runExt(['archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
+    const archived = await runExt(['change', 'archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
     expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
     const archiveEntries = await fs.readdir(path.join(storeRoot, 'tspec', 'changes', 'archive'));
     const archivedName = archiveEntries.find((name) => name.endsWith('-xplat-gate'));
@@ -1380,7 +1380,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         env,
       });
     const runArchive = () =>
-      runCLI(['archive', 'abort-gate', '-y', '--store', 'abort-store', '--json'], {
+      runCLI(['change', 'archive', 'abort-gate', '-y', '--store', 'abort-store', '--json'], {
         cwd: nestedCwd,
         env,
       });
