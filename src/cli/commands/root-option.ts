@@ -17,6 +17,9 @@ export const CWD_OPTION_DESCRIPTION =
 export const ROOT_SCOPED_COMMAND_PATHS = [
   'change list',
   'change show',
+  'change activate',
+  'change abort',
+  'change reopen',
   'change cancel',
   'change validate',
   'spec list',
