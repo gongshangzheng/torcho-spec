@@ -12,6 +12,11 @@ import {
   readReviewSubjects,
   resolveReviewConfirmationState,
 } from '../../../src/core/validation/review-decisions.js';
+import {
+  readChangeDecisions,
+  resolveChangeDecision,
+  suspendChangeDecision,
+} from '../../../src/core/change-decisions.js';
 import { runCLI } from '../../helpers/run-cli.js';
 
 const REQUIREMENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -319,5 +324,63 @@ describe('review confirmation content hashing and decision binding', () => {
         line: 10,
       }),
     ]);
+  });
+
+  it('preserves review confirmation history across atomic suspend/resolve writes and single-pending blocking', async () => {
+    const { changeDir, proposal } = await writeReviewChange(root);
+    const validHash = hash(proposal);
+    await fs.writeFile(
+      path.join(changeDir, 'decisions.yaml'),
+      decisions([confirmation('proposal', validHash)])
+    );
+
+    const before = readChangeDecisions(changeDir);
+    expect(before?.history).toHaveLength(1);
+    expect(before?.history[0]).toMatchObject({
+      subject: 'proposal',
+      subject_hash: validHash,
+      approver: APPROVER,
+    });
+
+    const suspended = suspendChangeDecision(changeDir, {
+      question: 'Keep staging scope?',
+      reason: 'Need explicit choice before proceeding.',
+      resumeState: 'Revising',
+      options: [
+        { slug: 'keep-staging', summary: 'Keep staging scope' },
+        { slug: 'narrow-scope', summary: 'Narrow scope' },
+      ],
+    });
+    expect(suspended.pending?.question).toBe('Keep staging scope?');
+
+    expect(() =>
+      suspendChangeDecision(changeDir, {
+        question: 'Second concurrent pending?',
+        reason: 'Must be rejected.',
+        resumeState: 'Revising',
+        options: [{ slug: 'reject-second', summary: 'Should fail' }],
+      })
+    ).toThrow(/already has a pending decision/i);
+
+    const resolved = resolveChangeDecision(changeDir, {
+      slug: 'keep-staging',
+      reason: 'Staging matches the confirmed proposal.',
+    });
+    expect(resolved.decisions.pending).toBeUndefined();
+    expect(resolved.decisions.history).toHaveLength(2);
+    expect(resolved.decisions.history[0]).toMatchObject({
+      subject: 'proposal',
+      subject_hash: validHash,
+      approver: APPROVER,
+    });
+    expect(readReviewConfirmationRecords(changeDir).records).toEqual([
+      expect.objectContaining({ subject: 'proposal', subjectHash: validHash, approver: APPROVER }),
+    ]);
+
+    await fs.writeFile(
+      path.join(changeDir, 'decisions.yaml'),
+      decisions([{ ...confirmation('proposal', validHash), subject_hash: undefined }])
+    );
+    expect(() => readChangeDecisions(changeDir)).toThrow(/subject_hash is required/);
   });
 });

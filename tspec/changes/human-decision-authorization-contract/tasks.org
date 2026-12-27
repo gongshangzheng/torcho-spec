@@ -50,25 +50,47 @@ Independent re-verification by batch-a-reverifier on main e3f03cf3. Updated ~tes
 :RECORDER: batch-a-reverifier
 :END:
 Accepted by batch-a-reverifier after independent verification.
-* TODO 版本哈希与人工确认记录绑定
+* VERIFY 版本哈希与人工确认记录绑定
 :PROPERTIES:
 :ID: 140f7565-871d-4fa3-816c-66c6df550330
 :HANDLE: version-hash-confirmation-binding
 :DEPENDS_ON: 3bf0225b-61d4-4ef8-ae2a-3b5ead119de3
+:DRIVER: orca
 :END:
 实现内容版本标识计算、decisions.yaml 历史 subject_hash/approver 字段校验与过期检测，保持原子写入与单一 pending 阻塞，并明确记录非授权。
 ** Criteria
 验证 ~Proposal 审阅字段与内容版本确认~、~决策记录字段与版本绑定~ 与 ~授权需求绑定已批准版本~ 场景；覆盖版本变化后确认过期、缺少版本标识或声明者拒绝、历史保留以及决策声明不替代执行授权。
+** Evidences
+*** [PASS] 2026-12-27T02:08:53.272Z Aligned change-decisions schema with review confirmations and verified version-hash binding (review-decisions 8/8, decision-pending-escalation 9/9)
+:PROPERTIES:
+:ID: 7155ce1d-1f59-4d1f-ab17-5f880279a213
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 996823efc8bec6e7dfced890a518c0234cfbfaf10c7afd6dde0ddc8e1abc6e06
+:RECORDED_AT: 2026-12-27T02:08:53.272Z
+:END:
+Audited src/core/validation/review-decisions.ts and src/core/change-decisions.ts on 5c23043b. Content hashing (SHA-256 on proposal and canonicalized specs), history validation for subject/subject_hash/approver with AST line numbers, expired vs confirmed vs unconfirmed state detection, non-authorization notes, atomic temp+rename writes, and single pending blocking (already_pending) are implemented. Fixed DecidedDecisionHistoryEntrySchema in src/core/change-decisions.ts to accept and validate optional subject/subject_hash/approver (requiring subject_hash and approver whenever any review field is present) so readChangeDecisions/suspendChangeDecision/resolveChangeDecision do not reject review confirmation history. Added integration test in test/core/validation/review-decisions.test.ts (8/8 passed; decision-pending-escalation.test.ts 9/9 passed); ~pnpm run build && pnpm exec tsc --noEmit~ passed; ~tspec change validate --all --strict --no-cache~ passed.
 
-* TODO 审阅字段 sync/archive 携带与主规格审计
+* VERIFY 审阅字段 sync/archive 携带与主规格审计
 :PROPERTIES:
 :ID: 8e35b3d8-7f9c-4c7a-b20c-2f7a8fb6c5d1
 :HANDLE: review-fields-sync-archive-audit
 :DEPENDS_ON: 3bf0225b-61d4-4ef8-ae2a-3b5ead119de3
+:DRIVER: orca
 :END:
 在 src/core/specs-apply-org.ts 与主规格校验中合并 ADDED/MODIFIED 的 Constraint: 块和 Requirement 抽屉的 :KNOWN_INFORMATION:/:AUTHORIZATION_NEEDS:/:ACCEPTANCE:，MODIFIED 省略已有审阅属性时保留并返回非空 warning，归档/退休审计跳过 Requirement 与 Scenario 的 PROPERTIES 行；未知一级章节必须报错而非静默丢弃。
 ** Criteria
 验证 ~Spec 正式章节结构~ 与 ~启用审阅契约后 sync 保留四项信息~ 场景；运行 sync 集成测试确认四项信息进入主规格且 warnings 非空或明确报错，含无场景 Constraint 的 Change 严格校验失败，并覆盖退休审计不把抽屉行当作未归属内容。
+** Evidences
+*** [PASS] 2026-12-27T02:08:54.682Z Verified review-field sync/archive carryover and main-spec audit on 5c23043b (specs-apply-org 16/16, review-template-guidance 17/17)
+:PROPERTIES:
+:ID: ea7840a5-8afa-4436-8279-44fe855eff33
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 3a0a5d7667372e8d4623697b1fe514d8ed56ff0d8230afa30f85fee75fc946bf
+:RECORDED_AT: 2026-12-27T02:08:54.682Z
+:END:
+Audited src/core/specs-apply-org.ts against all Criteria on 5c23043b: ADDED/MODIFIED Constraint: blocks and Requirement :KNOWN_INFORMATION:/:AUTHORIZATION_NEEDS:/:ACCEPTANCE: drawer properties merge cleanly into main specs, MODIFIED omitting existing review properties preserves them with a non-empty warning, unterminated drawers on MODIFIED reject, retirement audit treats Requirement and Scenario PROPERTIES drawers as accounted while flagging trailing prose after unclosed drawers, unknown level-one sections (* Constraints, * Extra Policy) and misplaced Constraints reject, and scenario-less Constraints fail strict delta validation. Verified ~test/core/specs-apply-org.test.ts~ (16/16 passed) and ~test/core/templates/review-template-guidance.test.ts~ (17/17 passed); ~pnpm run build && pnpm exec tsc --noEmit~ passed; ~tspec change validate --all --strict --no-cache~ passed.
 * TODO 未定义策略、授权缺口与裁决恢复
 :PROPERTIES:
 :ID: 2423530e-c760-413a-b514-89270de457cf

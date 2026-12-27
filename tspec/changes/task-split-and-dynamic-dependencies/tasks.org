@@ -55,7 +55,7 @@ Independent verification by batch-a-verifier on main 72efecbe. Build and typeche
 :END:
 Accepted by batch-a-verifier after independent verification.
 
-* VERIFY 在统一写入入口检查影响与强制边界
+* DONE 在统一写入入口检查影响与强制边界
 :PROPERTIES:
 :ID: efb18f1b-e391-4796-b350-235dd4a4e121
 :HANDLE: write-entry-boundary-validation
@@ -88,6 +88,25 @@ Accepted by batch-a-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:04:04.246Z
 :END:
 Implemented execution-conflict impact detection, non-overridable structural/authorization/preview boundaries, locked authorize hook, and tags/force support in ~src/core/org-task-editor.ts~ per ~fsms/task-graph-mutation.mmd~. Added unmocked integration suite ~test/core/org-task-write-boundary.test.ts~ covering ~Scenario: 非法引用和过期预览零写入~, ~Scenario: 默认拒绝并列出直接与间接影响~, and ~Scenario: 强制提交保留记录并阻断无效交付~. Verification on base e3f03cf3: ~pnpm run build && pnpm exec tsc --noEmit~ exit 0; ~test/core/org-task-write-boundary.test.ts~ 3/3 passed; existing suites passed 112/112 (~org-task-editor.test.ts~ 77/77, ~org-task-execution.test.ts~ 27/27, ~org-task-dependencies.test.ts~ 6/6, ~org-task-dynamic-dependencies.test.ts~ 1/1, ~org-task-dynamic-archive-readiness.test.ts~ 1/1; total 6 files, 115/115 passed). Submitted to VERIFY for independent acceptance.
+*** [PASS] 2026-12-27T02:05:56.313Z Independent verifier (write-boundary-verifier) PASS on 5c23043b (write-boundary 3/3, 6-file suite 115/115)
+:PROPERTIES:
+:ID: 64856e21-e7bf-442b-8301-97f87375c1cd
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 797c8b1a18bc5ea298494f8780d0f555e87f8cb133ea81b571553deeb67d6525
+:RECORDED_AT: 2026-12-27T02:05:56.313Z
+:END:
+Verified at 5c23043b (includes f0f7ee88): inspected src/core/org-task-editor.ts diff and test/core/org-task-write-boundary.test.ts. Both Criteria (entry-3 and entry-4) pass: illegal references (cross-change target, missing target, self-cycle), unauthorized writes, duplicate IDs, and stale preview hashes reject with zero writes and no .tmp files even under force; execution conflicts default-reject listing direct and indirect impacts with --force hint; conflict-removing edits proceed; forced commits preserve DONE/DOING records and evidence while blocking delivery, runnable progression, and archive readiness, and invoke the authorize hook with snapshotHash and conflicts. Targeted vitest passed 6/6 files (115/115 tests: org-task-write-boundary 3/3, org-task-editor 77/77, org-task-execution 27/27, org-task-dependencies 6/6, org-task-dynamic-dependencies 1/1, org-task-dynamic-archive-readiness 1/1); ~tspec change validate task-split-and-dynamic-dependencies --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T02:05:56.492Z Accepted by write-boundary-verifier
+:PROPERTIES:
+:ID: 2ac35013-fdca-4c44-8372-a0e7314dd660
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 797c8b1a18bc5ea298494f8780d0f555e87f8cb133ea81b571553deeb67d6525
+:RECORDED_AT: 2026-12-27T02:05:56.492Z
+:RECORDER: write-boundary-verifier
+:END:
+Accepted by write-boundary-verifier after independent verification.
 
 * TODO 实现原位子树拆分与验收叶承接
 :PROPERTIES:
