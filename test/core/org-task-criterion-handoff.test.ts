@@ -424,8 +424,8 @@ describe('Criterion minimal handoff and authenticated verdicts', () => {
     expect(alpha.scriptReview).toMatchObject({
       scriptPath: 'review-alpha.py',
       evidence: 'Secret alpha review report body.',
-      stderr: 'diagnostic-alpha-stderr\n',
     });
+    expect(alpha.scriptReview?.stderr.replace(/\r\n/g, '\n')).toBe('diagnostic-alpha-stderr\n');
     expect(alpha.associatedEvidences).toHaveLength(1);
     expect(alpha.associatedEvidences[0].body).toBe('Secret alpha review report body.');
     expect(JSON.stringify(alpha)).not.toContain('RAW-INPUT-SENTINEL-ALPHA');

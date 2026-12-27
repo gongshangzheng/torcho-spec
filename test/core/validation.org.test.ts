@@ -28,7 +28,7 @@ it('validates the selected Org delta and reports the true requirement line', asy
   const report = await validator.validateChangeDeltaSpecs(root, { format: 'org' });
   expect(report.valid).toBe(false);
   expect(report.issues).toEqual([expect.objectContaining({
-    path: path.join('platform', 'session', 'spec.org'), line: 2,
+    path: path.posix.join('platform', 'session', 'spec.org'), line: 2,
     message: 'ADDED "Real" must include at least one scenario',
   })]);
   await fs.appendFile(delta, `\r\n${steps}\r\n`);
