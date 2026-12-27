@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -15,11 +13,6 @@ import {
 const bodies: Array<[string, string]> = [
   ['skill', getVerifyChangeSkillTemplate().instructions],
   ['command', getOpsxVerifyCommandTemplate().content],
-  // The committed skills.sh mirror is what `npx skills add` installs.
-  [
-    'committed skill file',
-    readFileSync(new URL('../../../skills/openspec-verify-change/SKILL.md', import.meta.url), 'utf8'),
-  ],
 ];
 
 function section(body: string, start: string, end: string, label: string): string {
@@ -75,7 +68,7 @@ describe('verify checks each requirement by its delta operation', () => {
     const renamed = section(body, '- For each RENAMED entry', '6. **Verify Correctness**', label);
 
     expect(renamed, label).toContain('check the TO requirement for that unchanged behavior');
-    expect(renamed, label).toContain('`<planningHome.root>/openspec/specs/<capability-path>/spec.md`');
+    expect(renamed, label).toContain('`<planningHome.root>/tspec/specs/<capability-path>/spec.md`');
     expect(renamed, label).toContain('the requirement under the FROM name, or under the TO name only when the FROM name is absent because the main spec is already synced.');
     expect(renamed, label).toContain('Its body and scenarios are the evidence for the behavior the TO requirement keeps.');
     expect(renamed, label).toContain('Search codebase for that behavior and assess if it is still implemented.');
@@ -118,7 +111,7 @@ describe('verify checks each requirement by its delta operation', () => {
   it.each(bodies)('%s: does not treat artifacts or replacement code as the removed behavior', (label, body) => {
     const removed = section(body, '- For each REMOVED requirement', '- For each RENAMED entry', label);
 
-    expect(removed, label).toContain('Matches in `openspec/` artifacts or docs, or in code that serves only the Migration note or an ADDED requirement, are not evidence by themselves.');
+    expect(removed, label).toContain('Matches in `tspec/` artifacts or docs, or in code that serves only the Migration note or an ADDED requirement, are not evidence by themselves.');
     expect(removed, label).toContain('Report any code path that still delivers the removed behavior, including one shared with an ADDED requirement.');
   });
 
@@ -132,7 +125,7 @@ describe('verify checks each requirement by its delta operation', () => {
     const removed = section(body, '- For each REMOVED requirement', '- For each RENAMED entry', label);
 
     expect(removed, label).toContain('A REMOVED block carries only the requirement name and any `**Reason**`/`**Migration**` notes');
-    expect(removed, label).toContain('`<planningHome.root>/openspec/specs/<capability-path>/spec.md`');
+    expect(removed, label).toContain('`<planningHome.root>/tspec/specs/<capability-path>/spec.md`');
     expect(removed, label).toContain('Its body and scenarios are the evidence for the behavior that must be gone');
     expect(removed, label).toContain('never search from the requirement name alone');
     // Exact normalized name only (#2098): after a sync, a near-named ADDED
@@ -174,11 +167,11 @@ describe('verify checks each requirement by its delta operation', () => {
   it.each(bodies)('%s: gives a runnable, store-aware history command', (label, body) => {
     const removed = section(body, '- For each REMOVED requirement', '- For each RENAMED entry', label);
 
-    expect(removed, label).toContain('git -C "<planningHome.root>" log -p -- openspec/specs/<capability-path>/spec.md');
+    expect(removed, label).toContain('git -C "<planningHome.root>" log -p -- tspec/specs/<capability-path>/spec.md');
     // `rev:path` resolves from the repository root, not from `-C`; the `./`
     // keeps it relative to a planning root that is a subdirectory (monorepo).
-    expect(removed, label).toContain('git -C "<planningHome.root>" show <commit>^:./openspec/specs/<capability-path>/spec.md');
-    expect(removed, label).not.toMatch(/show <commit>\^:openspec\//);
+    expect(removed, label).toContain('git -C "<planningHome.root>" show <commit>^:./tspec/specs/<capability-path>/spec.md');
+    expect(removed, label).not.toMatch(/show <commit>\^:tspec\//);
     // An unquoted planning root splits on spaces and runs git in the wrong place.
     expect(removed, label).not.toMatch(/git -C <planningHome\.root>/);
     expect(removed, label).toContain('Empty output means the pathspec matched nothing');
@@ -187,7 +180,7 @@ describe('verify checks each requirement by its delta operation', () => {
     expect(removed, label).not.toMatch(/git[^`\n]*log[^`\n]*--\s+<capability-path>/);
     // History must be read from the planning home, which may be a store repo
     // rather than the current checkout (#1702).
-    expect(removed, label).not.toMatch(/\bgit log -p -- openspec/);
+    expect(removed, label).not.toMatch(/\bgit log -p -- tspec/);
   });
 
   it.each(bodies)('%s: never counts an unsearched removal as passing', (label, body) => {

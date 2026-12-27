@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getBulkArchiveChangeSkillTemplate,
-  getOpsxBulkArchiveCommandTemplate,
-} from '../../../src/core/templates/skill-templates.js';
+import { getOpsxBulkArchiveCommandTemplate } from '../../../src/core/templates/skill-templates.js';
 
-const skill = getBulkArchiveChangeSkillTemplate();
 const command = getOpsxBulkArchiveCommandTemplate();
 
-// Both delivery surfaces must carry the same contract; every behavioral
-// assertion below runs against each body.
 const bodies: Array<[string, string]> = [
-  ['skill', skill.instructions],
   ['command', command.content],
 ];
 

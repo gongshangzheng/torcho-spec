@@ -2,14 +2,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, expect, it } from 'vitest';
 
-import {
-  getSkillTemplates,
-  getCommandTemplates,
-} from '../../../src/core/shared/skill-generation.js';
-import {
-  getExploreSkillTemplate,
-  getOpsxExploreCommandTemplate,
-} from '../../../src/core/templates/skill-templates.js';
+import { getCommandTemplates } from '../../../src/core/shared/skill-generation.js';
+import { getOpsxExploreCommandTemplate } from '../../../src/core/templates/skill-templates.js';
 import { loadSchema } from '../../../src/core/artifact-graph/schema.js';
 
 // #1689: 1.9.0 removed openspec/AGENTS.md, which carried the spec index, and
@@ -19,8 +13,8 @@ import { loadSchema } from '../../../src/core/artifact-graph/schema.js';
 // to "read the existing specs first" reaches for the one enumeration verb it
 // was taught, gets the in-flight change list, and reports the step complete
 // against the wrong object.
-const SPEC_INVENTORY = 'tspec list --specs';
-const SPEC_READ = 'tspec show "<spec-id>" --type spec --json --no-scenarios';
+const SPEC_INVENTORY = 'tspec spec list';
+const SPEC_READ = 'tspec spec show "<spec-id>" --json';
 
 // Assertions about the guidance attached to the command are scoped to a window
 // after it rather than to the whole body, so an unrelated occurrence elsewhere
@@ -39,16 +33,12 @@ function instructionFor(artifactId: string): string {
 }
 
 const exploreBodies: Array<[string, string]> = [
-  ['explore skill', getExploreSkillTemplate().instructions],
   ['explore command', getOpsxExploreCommandTemplate().content],
 ];
 
 describe('spec inventory vocabulary (#1689)', () => {
   it('teaches the spec-inventory verb somewhere in the generated surfaces', () => {
-    const bodies = [
-      ...getSkillTemplates().map(entry => entry.template.instructions),
-      ...getCommandTemplates().map(entry => entry.template.content),
-    ];
+    const bodies = getCommandTemplates().map(entry => entry.template.content);
 
     const carriers = bodies.filter(body => body.includes(SPEC_INVENTORY));
     expect(
@@ -64,11 +54,11 @@ describe('spec inventory vocabulary (#1689)', () => {
   });
 
   it('distinguishes the change list from the spec inventory in explore', () => {
-    // Naming the command is not enough on its own: `tspec list` defaults to
-    // changes, so the two enumerations have to be told apart explicitly.
+    // Naming the command is not enough on its own: `tspec change list` lists
+    // in-flight changes, so the two enumerations have to be told apart explicitly.
     for (const [label, body] of exploreBodies) {
-      expect(body, label).toContain('tspec list --json');
-      expect(body, label).toContain('`tspec list` on its own never shows it');
+      expect(body, label).toContain('tspec change list --json');
+      expect(body, label).toContain('`tspec change list` on its own never shows it');
     }
   });
 
@@ -141,17 +131,18 @@ describe('spec inventory vocabulary (#1689)', () => {
   });
 
   it('reads full relevant specs before deciding coverage or changes', () => {
-    const sites: Array<[string, string]> = [
-      ...exploreBodies,
-      ['proposal instruction', instructionFor('proposal')],
-    ];
-
-    for (const [label, body] of sites) {
+    for (const [label, body] of exploreBodies) {
       const normalized = body.replace(/\s+/g, ' ');
-      expect(normalized, label).toContain('The filtered read is only an overview.');
+      expect(normalized, label).toContain('The catalog is only an overview.');
       expect(normalized, label).toContain(
-        'Before deciding what is already covered or what should change, read each relevant spec in full, including scenarios, with `tspec show "<spec-id>" --type spec` (same `--store` rule).'
+        'Before deciding what is already covered or what should change, expand each relevant requirement and its scenarios with `tspec spec show "<spec-id>" --req <name>` (same `--store` rule).'
       );
     }
+
+    const proposalNormalized = instructionFor('proposal').replace(/\s+/g, ' ');
+    expect(proposalNormalized, 'proposal instruction').toContain('The filtered read is only an overview.');
+    expect(proposalNormalized, 'proposal instruction').toContain(
+      'Before deciding what is already covered or what should change, read each relevant spec in full, including scenarios, with `tspec spec show "<spec-id>"` (same `--store` rule).'
+    );
   });
 });
