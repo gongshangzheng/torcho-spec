@@ -19,7 +19,7 @@ function isolatedEnv(home: string): NodeJS.ProcessEnv {
     XDG_DATA_HOME: path.join(home, 'data'),
     XDG_STATE_HOME: path.join(home, 'state'),
     XDG_CACHE_HOME: path.join(home, 'cache'),
-    OPENSPEC_TELEMETRY: '0',
+    TSPEC_TELEMETRY: '0',
   };
 }
 
