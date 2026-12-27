@@ -194,4 +194,70 @@ describe('archive-time FSM UUID rename publication and deferred rewrites', () =>
     expect(await fs.readFile(path.join(fsmsDir, 'agent.mmd'), 'utf-8')).toBe(oldAgent);
     expect(await fs.readFile(path.join(fsmsDir, 'node.mmd'), 'utf-8')).toBe(globalNode);
   });
+
+  it('fails cleanly when the exclusive FSM promotion lock is already held and removes the lock on success', async () => {
+    const oldAgent = [
+      '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+      `%% id: ${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Running',
+      '  Running --> Ended : HeadEnded',
+      '  Ended --> [*]',
+      '',
+    ].join('\n');
+    const nextAgent = oldAgent.replace(
+      '  Running --> Ended : HeadEnded\n  Ended --> [*]',
+      '  Running --> Done : HeadEnded\n  Done --> [*]'
+    );
+    await fs.writeFile(path.join(fsmsDir, 'agent.mmd'), oldAgent);
+    await fs.writeFile(path.join(changeA, 'fsms', 'agent.mmd'), nextAgent);
+
+    const plans = await planFsmPromotions(changeA, fsmsDir, { openspecDir: path.join(root, 'tspec') });
+    const tx = createFsmPromotionTransaction(plans[0], { openspecDir: path.join(root, 'tspec') });
+    const lockPath = path.join(root, 'tspec', '.fsm-promote.lock');
+    await fs.writeFile(lockPath, '');
+
+    await expect(tx.apply()).rejects.toThrow(/exclusive promotion lock is already held/);
+    expect(await fs.readFile(path.join(fsmsDir, 'agent.mmd'), 'utf-8')).toBe(oldAgent);
+
+    await fs.unlink(lockPath);
+    await tx.apply();
+    expect(await fs.readFile(path.join(fsmsDir, 'agent.mmd'), 'utf-8')).toBe(nextAgent);
+    await expect(fs.access(lockPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('rejects promotion under the lock when a new global caller appears after planning', async () => {
+    const oldAgent = [
+      '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+      `%% id: ${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Running',
+      '  Running --> Ended : HeadEnded',
+      '  Ended --> [*]',
+      '',
+    ].join('\n');
+    const droppedEventAgent = oldAgent.replace('HeadEnded', 'Stopped');
+    await fs.writeFile(path.join(fsmsDir, 'agent.mmd'), oldAgent);
+    await fs.writeFile(path.join(changeA, 'fsms', 'agent.mmd'), droppedEventAgent);
+
+    const plans = await planFsmPromotions(changeA, fsmsDir, { openspecDir: path.join(root, 'tspec') });
+    const tx = createFsmPromotionTransaction(plans[0], { openspecDir: path.join(root, 'tspec') });
+
+    const lateCaller = [
+      '%% tspec-fsm: mode=full slug=late-node lifecycle=terminating',
+      `%% id: ${NODE_UUID}`,
+      `%% ref: agent=${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Active',
+      '  Active --> Done : Finish / agent.HeadEnded',
+      '  Done --> [*]',
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(fsmsDir, 'late-node.mmd'), lateCaller);
+
+    await expect(tx.apply()).rejects.toThrow(/undeclared event "HeadEnded" on FSM "agent"/);
+    expect(await fs.readFile(path.join(fsmsDir, 'agent.mmd'), 'utf-8')).toBe(oldAgent);
+    const lockPath = path.join(root, 'tspec', '.fsm-promote.lock');
+    await expect(fs.access(lockPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 });
