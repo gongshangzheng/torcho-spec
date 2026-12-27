@@ -50,12 +50,23 @@ Verified at 72efecbe: src/cli/commands/research.ts and src/commands/research.ts 
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* TODO 分流模板、Skill 与拒绝指引
+* VERIFY 分流模板、Skill 与拒绝指引
 :PROPERTIES:
 :ID: 2ee7a5e3-6130-40c0-978e-58692cafed31
 :HANDLE: templates-skill-rejection-guidance
 :DEPENDS_ON: f02f47aa-3ae5-4096-abc8-b9741f2be53e
+:DRIVER: orca
 :END:
 实现 Research/普通项目模板与 Skill 分流、音频完整示例、合法引用诊断和状态迁移拒绝提示。
 ** Criteria
 验证 ~模板、Skill 与有效引用指引~ 与 ~权限拒绝与普通软件隔离~ 全部场景；确认普通项目无研究文本、planned/pending 不被伪造、非法关系给出最小修复。
+** Evidences
+*** [PASS] 2026-12-27T02:04:08.288Z Completed templates/Skill/rejection guidance on e3f03cf3 (research-guidance 17/17, isolation 9/9, suite 307/307)
+:PROPERTIES:
+:ID: da48536c-d0b4-4a05-b8dd-8a527b9bbb96
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 772d724d9ecbf71dc0466b55249a174867a8f43da1b89a444a031250435f631e
+:RECORDED_AT: 2026-12-27T02:04:08.288Z
+:END:
+Added {name:query} to research.verbs in src/cli/command-definitions/scopes.ts to align with registry.ts:93, aligned HYP optional fields (ASSUMES/BY/REFUTES) in src/core/research/org-entity-model.ts so parseResearchOrgDocument matches ENTITY_FIELD_SPECS, and added HYP dangling FROM + ASSUMES-to-OBS reference diagnostics test in test/core/research/research-guidance.test.ts (17/17). Verified planned/pending audio examples, ordinary project isolation across status/instructions/schemas/Skill (research-guidance-isolation.test.ts 9/9), ~pnpm run build && pnpm exec tsc --noEmit~, targeted vitest 20/20 files (307/307 tests), and ~tspec change validate --all --strict --no-cache~ (32/32 passed).

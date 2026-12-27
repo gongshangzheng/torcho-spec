@@ -22,14 +22,14 @@ export type ResearchEntityType = (typeof RESEARCH_ENTITY_TYPES)[number];
 export const RESEARCH_ENTITY_TYPE_SET: ReadonlySet<string> = new Set(RESEARCH_ENTITY_TYPES);
 
 const RESEARCH_TYPE_FIELDS: Record<ResearchEntityType, { required: readonly string[]; optional: readonly string[] }> = {
-  QUESTION: { required: ['DOMAIN_ID', 'QUESTION', 'METRIC_REF', 'STOP_CONDITION', 'VERSION'], optional: [] },
+  QUESTION: { required: ['DOMAIN_ID', 'QUESTION', 'METRIC_REF', 'STOP_CONDITION', 'VERSION'], optional: ['PARENTS', 'CHILDREN'] },
   DEF: { required: [], optional: [] },
   AXIOM: { required: [], optional: [] },
-  HYP: { required: ['STATE', 'QUESTION'], optional: ['AUTHOR_ID', 'FROM'] },
+  HYP: { required: ['STATE', 'QUESTION'], optional: ['AUTHOR_ID', 'FROM', 'ASSUMES', 'BY', 'REFUTES'] },
   EXP: { required: ['STATE', 'HYP'], optional: ['AUTHOR_ID', 'VARIABLE'] },
   OBS: { required: ['ATTR', 'OBSERVED_AT'], optional: ['AUTHOR_ID', 'EXP', 'VERSION'] },
   LEMMA: { required: [], optional: ['FROM', 'ASSUMES'] },
-  CONC: { required: [], optional: ['AUTHOR_ID', 'HYP', 'FROM', 'ANSWER_FOR', 'ANSWER_KIND'] },
+  CONC: { required: [], optional: ['AUTHOR_ID', 'HYP', 'FROM', 'ANSWER_FOR', 'ANSWER_KIND', 'VERSION', 'SUPERSEDES', 'JUDGMENT'] },
   JUDGMENT: { required: ['JUDGE_KIND', 'JUDGE_ID', 'TARGET'], optional: ['VERDICT', 'EVIDENCE', 'REVIEW_OF'] },
 };
 

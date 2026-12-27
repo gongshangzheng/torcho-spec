@@ -41,12 +41,23 @@ Verified at 72efecbe: src/core/research/org-entity-model.ts enforces file-level 
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* TODO DAG、竞争引用与答案合并校验
+* VERIFY DAG、竞争引用与答案合并校验
 :PROPERTIES:
 :ID: 8c8a5285-3e9b-4000-ae43-10cf13045fdb
 :HANDLE: dag-competing-answer-validation
 :DEPENDS_ON: 6d361102-a10e-4b01-98d0-6ea70f5d5061
+:DRIVER: orca
 :END:
 实现子问题 DAG、多 HYP 引用、部分答案、验收答案、范围版本派生与跨 Change 合并；拒绝环、悬空引用和未授权展开。
 ** Criteria
 验证 ~子问题 DAG 与多竞争猜想~、~部分答案与当前适用~ 与 ~跨 Change 与 Domain 复用~ 全部场景；确认音频竞争 HYP 可并列、异常种子只形成部分答案、新版本纠正保留历史。
+** Evidences
+*** [PASS] 2026-12-27T02:04:08.745Z Implemented QUESTION DAG, competing HYP, Answer applicability, and cross-Domain reuse (domain-question 5/5, suite 307/307)
+:PROPERTIES:
+:ID: f7a5df0f-da43-46c9-a2c1-ed7136bc5c00
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 9e42892e88d97603889c355d9ca17038732cfc1f9ee4d9d4973bf6b85ed06f95
+:RECORDED_AT: 2026-12-27T02:04:08.745Z
+:END:
+Added PARENTS/CHILDREN on QUESTION and VERSION/SUPERSEDES/JUDGMENT on CONC in src/core/research/org-entity-model.ts and src/core/research/reasoning-records.ts, including DAG target/cycle validation, SUPERSEDES target validation, partial Answer scope narrowing check (invalid_partial_scope when JUDGMENT or VERSION is declared in validateReasoningGraph and unconditionally in deriveCurrentAnswers), and CONC JUDGMENT independence/verdict matching. Added src/core/research/domain-question.ts (projectCompetingHypotheses, deriveCurrentAnswers, reuseDomainRecord) with unmocked tests in test/core/research/domain-question.test.ts (5/5). Verified ~pnpm run build && pnpm exec tsc --noEmit~, targeted vitest 20/20 files (307/307 tests), and ~tspec change validate --all --strict --no-cache~ (32/32 passed).

@@ -41,12 +41,23 @@ Verified at 72efecbe: src/core/research/org-entity-model.ts and src/core/parsers
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* TODO 实体字段、状态与引用校验
+* VERIFY 实体字段、状态与引用校验
 :PROPERTIES:
 :ID: 3dbcbb63-49c9-4b56-a8fe-f7cb5497414e
 :HANDLE: entity-field-state-reference-validation
 :DEPENDS_ON: 180f3521-122c-4058-9756-bdb6beb17a56
+:DRIVER: orca
 :END:
 实现九类节点专有字段、文件级 Domain 元数据、唯一 STATE、不可变内容、JUDGMENT 契约、来源解析、合法引用和层级隔离校验，提供完整音频示例模板。
 ** Criteria
 验证 ~唯一状态与不可变内容~、~专有字段、读者与来源范围~、~JUDGMENT 字段与作者归属~、~JUDGMENT verdict 闭集~、~SOURCE 解析与缺失语义~、~Answer 是 CONC 的结构化投影~ 与 ~合法引用与层级隔离~ 全部场景；确认示例只是计划、无实测数字，重复 TYPE/STATE、悬空 UUID、私有 JUDGMENT AUTHOR_ID、越界 VERDICT、缺失/空/非法来源或共享判断者被拒绝。
+** Evidences
+*** [PASS] 2026-12-27T02:04:09.222Z Implemented SOURCE reachability, duplicate_author_id, and aligned entity fields (source-resolution 2/2, suite 307/307)
+:PROPERTIES:
+:ID: 32ccb2c8-de12-4898-ab65-5cc26d20a157
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 58e72927d4d467e280e9899f7718261bf6840fa82efe0a7a434e457c020ad14c
+:RECORDED_AT: 2026-12-27T02:04:09.222Z
+:END:
+Added duplicate_author_id emission in parseReasoningDocument and aligned RESEARCH_TYPE_FIELDS in src/core/research/org-entity-model.ts with ENTITY_FIELD_SPECS (HYP ASSUMES/BY/REFUTES, QUESTION PARENTS/CHILDREN, CONC VERSION/SUPERSEDES/JUDGMENT). Added optional research.sources.{repos,artifacts} to ProjectConfigSchema in src/core/project-config.ts and implemented src/core/research/source-resolution.ts (resolveResearchSources) validating real git repo checkouts and artifact store directories with containment and flag-injection guards (source_empty/invalid_source/source_unreachable). Added unmocked tests using real temp git repo and artifact directories in test/core/research/source-resolution.test.ts (2/2). Verified ~pnpm run build && pnpm exec tsc --noEmit~, targeted vitest 20/20 files (307/307 tests), and ~tspec change validate --all --strict --no-cache~ (32/32 passed).
