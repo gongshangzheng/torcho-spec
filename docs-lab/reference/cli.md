@@ -1948,7 +1948,7 @@ Afterwards it says which copy `openspec` now runs, since a package-manager copy 
 |---|---|
 | `version` | Release to install, like `1.15.0`. Optional; defaults to the latest. |
 
-`OPENSPEC_INSTALL_DIR` and `OPENSPEC_INSTALL_NAME` choose another folder or file name.
+`TSPEC_INSTALL_DIR` and `TSPEC_INSTALL_NAME` choose another folder or file name.
 
 **Exit codes**
 

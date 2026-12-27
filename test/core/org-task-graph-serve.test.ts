@@ -16,9 +16,9 @@ let previousPath: string | undefined;
 beforeEach(async () => {
   const cacheRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-graph-serve-cache-'));
   tempRoots.push(cacheRoot);
-  previousCacheDir = process.env.OPENSPEC_CACHE_DIR;
+  previousCacheDir = process.env.TSPEC_CACHE_DIR;
   previousPath = process.env.PATH;
-  process.env.OPENSPEC_CACHE_DIR = cacheRoot;
+  process.env.TSPEC_CACHE_DIR = cacheRoot;
 });
 
 async function makeRoot(): Promise<string> {
@@ -164,9 +164,9 @@ async function canBind(port: number): Promise<boolean> {
 
 afterEach(async () => {
   if (previousCacheDir === undefined) {
-    delete process.env.OPENSPEC_CACHE_DIR;
+    delete process.env.TSPEC_CACHE_DIR;
   } else {
-    process.env.OPENSPEC_CACHE_DIR = previousCacheDir;
+    process.env.TSPEC_CACHE_DIR = previousCacheDir;
   }
   if (previousPath === undefined) {
     delete process.env.PATH;
@@ -225,7 +225,7 @@ describe('read-only Org task graph HTTP service', () => {
     const changeDir = path.join(root, 'tspec', 'changes', 'sample-change');
     const blockerFile = path.join(root, 'cache-blocker');
     await fs.writeFile(blockerFile, 'not-a-dir', 'utf-8');
-    process.env.OPENSPEC_CACHE_DIR = blockerFile;
+    process.env.TSPEC_CACHE_DIR = blockerFile;
     const before = (await fs.readdir(changeDir)).sort();
     const service = await start(root);
 

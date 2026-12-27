@@ -392,12 +392,12 @@ describe('tspec change validate Model/Graph dual checkers and incremental cache'
     expect(strictJson.items[0].valid).toBe(false);
   });
 
-  it('degrades gracefully when OPENSPEC_CACHE_DIR is unwritable and handles CRLF + BOM inputs', async () => {
+  it('degrades gracefully when TSPEC_CACHE_DIR is unwritable and handles CRLF + BOM inputs', async () => {
     const crlfModel = '\uFEFF' + VALID_MODEL_MMD.replace(/\n/g, '\r\n');
     const crlfTasks = '\uFEFF' + VALID_TASKS_ORG.replace(/\n/g, '\r\n');
     await seedOrgChange({ model: crlfModel, tasks: crlfTasks });
 
-    // Point OPENSPEC_CACHE_DIR to a regular file so mkdir/write fails
+    // Point TSPEC_CACHE_DIR to a regular file so mkdir/write fails
     const blockerFile = path.join(cacheDir, 'not-a-dir');
     await fs.writeFile(blockerFile, 'blocked', 'utf-8');
 

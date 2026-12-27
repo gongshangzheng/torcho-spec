@@ -1109,7 +1109,7 @@ describe('org-task-reading (workflow-v1 next selection)', () => {
 describe('org-task-reading (OS cache read recovery & zero in-repo graph files)', () => {
   it('rebuilds missing, corrupt, wrong-version, and mismatched-path cache entries across list/show/next/ready without writing into changeDir', async () => {
     const cacheRoot = path.join(cwd, 'cache-root');
-    const env = { OPENSPEC_CACHE_DIR: cacheRoot };
+    const env = { TSPEC_CACHE_DIR: cacheRoot };
     const inRepoGraphPath = path.join(changeDir, ORG_TASK_GRAPH_FILENAME);
     const passSha = computeCriteriaSha256('Pass check');
     const doc = [
@@ -1179,7 +1179,7 @@ describe('org-task-reading (OS cache read recovery & zero in-repo graph files)',
 
   it('never hits cache after a same-position and same-byte-length hand edit in tasks.org', async () => {
     const cacheRoot = path.join(cwd, 'cache-root');
-    const env = { OPENSPEC_CACHE_DIR: cacheRoot };
+    const env = { TSPEC_CACHE_DIR: cacheRoot };
     const doneSha = computeCriteriaSha256('Done');
     const makeDoc = (depId: 't-done' | 't-open') =>
       [
@@ -1252,7 +1252,7 @@ describe('org-task-reading (OS cache read recovery & zero in-repo graph files)',
     'returns current snapshot results cleanly when changeDir and cacheDir are read-only without persistence warnings',
     async () => {
       const cacheRoot = path.join(cwd, 'ro-cache');
-      const env = { OPENSPEC_CACHE_DIR: cacheRoot };
+      const env = { TSPEC_CACHE_DIR: cacheRoot };
       await fs.mkdir(cacheRoot, { recursive: true });
       const v1 = [
         '#+TSPEC_TASK_MODEL: workflow-v1',
