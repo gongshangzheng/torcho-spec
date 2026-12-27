@@ -16,6 +16,7 @@ import {
   checkFsmDeltaContent,
   checkFsmDeltaEntries,
 } from '../../src/core/model/state-machine-checker.js';
+import { FileSystemUtils } from '../../src/utils/file-system.js';
 
 describe('fsms/<slug>.mmd state machine parser and checker', () => {
   let tempDir: string;
@@ -244,7 +245,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(unclosedResult.issues).toContainEqual(
         expect.objectContaining({
           level: 'ERROR',
-          path: path.join(tempDir, 'unclosed-note.mmd'),
+          path: FileSystemUtils.toPosixPath(path.join(tempDir, 'unclosed-note.mmd')),
           line: 5,
         }),
       );
@@ -266,7 +267,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(unknownResult.issues).toContainEqual(
         expect.objectContaining({
           level: 'ERROR',
-          path: path.join(tempDir, 'unknown-note.mmd'),
+          path: FileSystemUtils.toPosixPath(path.join(tempDir, 'unknown-note.mmd')),
           line: 5,
         }),
       );
@@ -295,12 +296,12 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
         .map((issue) => ({ path: issue.path, line: issue.line }));
 
       expect(errorLines).toEqual([
-        { path: modelPath, line: 3 },
-        { path: modelPath, line: 4 },
-        { path: modelPath, line: 5 },
-        { path: modelPath, line: 6 },
-        { path: modelPath, line: 7 },
-        { path: modelPath, line: 8 },
+        { path: FileSystemUtils.toPosixPath(modelPath), line: 3 },
+        { path: FileSystemUtils.toPosixPath(modelPath), line: 4 },
+        { path: FileSystemUtils.toPosixPath(modelPath), line: 5 },
+        { path: FileSystemUtils.toPosixPath(modelPath), line: 6 },
+        { path: FileSystemUtils.toPosixPath(modelPath), line: 7 },
+        { path: FileSystemUtils.toPosixPath(modelPath), line: 8 },
       ]);
     });
 
@@ -313,7 +314,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(result.valid).toBe(false);
       expect(result.issues[0]).toMatchObject({
         level: 'ERROR',
-        path: modelPath,
+        path: FileSystemUtils.toPosixPath(modelPath),
         line: 1,
       });
     });
@@ -354,7 +355,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(result.issues).toContainEqual(
         expect.objectContaining({
           level: 'ERROR',
-          path: modelPath,
+          path: FileSystemUtils.toPosixPath(modelPath),
           message: expect.stringContaining('[*]'),
         }),
       );
@@ -378,17 +379,17 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(errors).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 5,
             message: expect.stringContaining('Orphan'),
           }),
           expect.objectContaining({
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 6,
             message: expect.stringContaining('GhostA'),
           }),
           expect.objectContaining({
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 6,
             message: expect.stringContaining('GhostB'),
           }),
@@ -410,7 +411,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(relaxed.summary.errors).toBe(1);
       expect(relaxed.issues[0]).toMatchObject({
         level: 'ERROR',
-        path: modelPath,
+        path: FileSystemUtils.toPosixPath(modelPath),
         message: expect.stringContaining('Stuck'),
       });
 
@@ -436,12 +437,12 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(errors).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 3,
             message: expect.stringContaining('Non-terminating state "A"'),
           }),
           expect.objectContaining({
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 4,
             message: expect.stringContaining('Non-terminating state "B"'),
           }),
@@ -467,7 +468,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(result.issues).toContainEqual(
         expect.objectContaining({
           level: 'ERROR',
-          path: modelPath,
+          path: FileSystemUtils.toPosixPath(modelPath),
           line: 5,
           message: expect.stringContaining('same state and event "resolve"'),
         })
@@ -491,7 +492,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(result.issues).toContainEqual(
         expect.objectContaining({
           level: 'ERROR',
-          path: modelPath,
+          path: FileSystemUtils.toPosixPath(modelPath),
           line: 5,
           message: expect.stringContaining('Duplicate competing transition'),
         }),
@@ -514,7 +515,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(relaxed.issues).toContainEqual(
         expect.objectContaining({
           level: 'WARNING',
-          path: modelPath,
+          path: FileSystemUtils.toPosixPath(modelPath),
           line: 5,
         }),
       );
@@ -538,7 +539,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(result.issues).toContainEqual(
         expect.objectContaining({
           level: 'ERROR',
-          path: modelPath,
+          path: FileSystemUtils.toPosixPath(modelPath),
           line: 5,
           message: expect.stringContaining('Non-deterministic transition'),
         }),
@@ -564,13 +565,13 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
         expect.arrayContaining([
           expect.objectContaining({
             level: 'WARNING',
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 5,
             message: expect.stringContaining('Parallel transition'),
           }),
           expect.objectContaining({
             level: 'WARNING',
-            path: modelPath,
+            path: FileSystemUtils.toPosixPath(modelPath),
             line: 6,
             message: expect.stringContaining('Parallel transition'),
           }),
@@ -893,7 +894,7 @@ describe('fsms/<slug>.mmd state machine parser and checker', () => {
       expect(symlinkCheck.valid).toBe(false);
       expect(symlinkCheck.issues[0]).toMatchObject({
         level: 'ERROR',
-        path: path.join(tempDir, 'fsms', 'linked-escape.mmd'),
+        path: FileSystemUtils.toPosixPath(path.join(tempDir, 'fsms', 'linked-escape.mmd')),
         line: 1,
       });
     });

@@ -59,7 +59,7 @@ describe('packaged built-in Instruction pages', () => {
 
     const tarListing = await run('tar', ['-tzf', tarballPath], packDirectory);
     expect(tarListing.exitCode).toBe(0);
-    const entries = tarListing.stdout.trim().split('\n').sort();
+    const entries = tarListing.stdout.trim().split(/\r?\n/).sort();
     expect(entries).toContain('package/package.json');
     expect(entries.filter((entry) => entry.startsWith('package/instructions/'))).toEqual([
       'package/instructions/clarify.md',

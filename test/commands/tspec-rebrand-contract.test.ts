@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { parseOrgTasksDocument } from '../../src/core/parsers/org-tasks.js';
 import { resolvePlanningDir, resolvePlanningRootPath } from '../../src/core/project-dir.js';
+import { FileSystemUtils } from '../../src/utils/file-system.js';
 import { runCLI } from '../helpers/run-cli.js';
 
 const tempDirs: string[] = [];
@@ -50,7 +51,7 @@ describe('torcho-spec (tspec) rebrand contract', () => {
     expect(resolvePlanningDir({})).toBe('tspec');
     expect(resolvePlanningRootPath(repo, {})).toBe(path.join(repo, 'tspec'));
     expect(resolvePlanningDir({ overrideDir: '.torcho/tspec' })).toBe(
-      path.join('.torcho', 'tspec')
+      FileSystemUtils.toPosixPath(path.join('.torcho', 'tspec'))
     );
     expect(resolvePlanningRootPath(repo, { overrideDir: '.torcho/tspec' })).toBe(
       path.join(repo, '.torcho', 'tspec')

@@ -37,7 +37,8 @@ const NIGHTLY_AUTO = [
 ].join('\n');
 
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
-const stripAnsi = (value: string): string => value.replace(ANSI_PATTERN, '');
+const stripAnsi = (value: string): string =>
+  value.replace(ANSI_PATTERN, '').replace(/^×/u, '✖');
 
 describe('tspec automation CLI', () => {
   let cwd: string;

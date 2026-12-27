@@ -32,6 +32,7 @@ const VALID_MODEL_MMD = [
 ].join('\n');
 
 const FSM_REL_PATH = path.join('fsms', 'dual-flow.mmd');
+const FSM_REL_PATH_POSIX = FileSystemUtils.toPosixPath(FSM_REL_PATH);
 
 const VALID_TASKS_ORG = [
   '#+TITLE: Tasks',
@@ -295,13 +296,13 @@ describe('tspec change validate Model/Graph dual checkers and incremental cache'
       expect.arrayContaining([
         expect.objectContaining({
           level: 'ERROR',
-          path: FSM_REL_PATH,
+          path: FSM_REL_PATH_POSIX,
           line: 3,
           message: expect.stringMatching(/unclosed guard/i),
         }),
         expect.objectContaining({
           level: 'ERROR',
-          path: FSM_REL_PATH,
+          path: FSM_REL_PATH_POSIX,
           line: 4,
           message: expect.stringMatching(/unreachable isolated state.*Orphan/i),
         }),
@@ -872,7 +873,7 @@ describe('tspec change validate Model/Graph dual checkers and incremental cache'
       expect.arrayContaining([
         expect.objectContaining({
           level: 'ERROR',
-          path: path.join('fsms', 'renamed-flow.mmd'),
+          path: FileSystemUtils.toPosixPath(path.join('fsms', 'renamed-flow.mmd')),
           message: expect.stringMatching(/slug.*does not match filename/i),
         }),
       ])
