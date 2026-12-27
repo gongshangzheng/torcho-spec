@@ -229,4 +229,93 @@ describe('change list 4-column summary table (entry-8)', () => {
     expect(textRes.stdout).toContain('Active: 8 · Planning: 3 · Aborted: 0  (--state <state>)');
     expect(textRes.stdout).toContain('Warning: unmigrated: invalid lifecycle metadata:');
   });
+
+  it('filters changes by --state, keeps three-state counts invariant, surfaces archive paths for terminal states, and rejects invalid --state values', async () => {
+    await writeChange('plan-1', '70000000-0000-4000-8000-000000000001', 'planning');
+    await writeChange('plan-2', '70000000-0000-4000-8000-000000000002', 'planning');
+    await writeChange('abort-1', '70000000-0000-4000-8000-000000000003', 'aborted');
+    await writeChange('live-1', '70000000-0000-4000-8000-000000000004', 'active');
+
+    const completedArchive = path.join(changesDir, 'archive', '2026-12-27-done-1');
+    await fs.mkdir(completedArchive, { recursive: true });
+    await fs.writeFile(
+      path.join(completedArchive, '.tspec.yaml'),
+      [
+        'schema: spec-driven-org',
+        'id: 70000000-0000-4000-8000-000000000005',
+        'slug: done-1',
+        'state: completed',
+        'created: 2026-12-27',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+
+    const cancelledArchive = path.join(changesDir, 'archive', '2026-12-27-cancel-1');
+    await fs.mkdir(cancelledArchive, { recursive: true });
+    await fs.writeFile(
+      path.join(cancelledArchive, '.tspec.yaml'),
+      [
+        'schema: spec-driven-org',
+        'id: 70000000-0000-4000-8000-000000000006',
+        'slug: cancel-1',
+        'state: cancelled',
+        'created: 2026-12-27',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+
+    const expectedCounts = { active: 1, planning: 2, aborted: 1 };
+
+    const planningJsonRes = await runCLI(['change', 'list', '--state', 'planning', '--sort', 'name', '--json'], { cwd: rootDir });
+    expect(planningJsonRes.exitCode, planningJsonRes.stderr).toBe(0);
+    const planningJson = JSON.parse(planningJsonRes.stdout);
+    expect(planningJson.counts).toEqual(expectedCounts);
+    expect(planningJson.changes.map((c: { name: string; state: string }) => ({ name: c.name, state: c.state }))).toEqual([
+      { name: 'plan-1', state: 'planning' },
+      { name: 'plan-2', state: 'planning' },
+    ]);
+
+    const planningTextRes = await runCLI(['change', 'list', '--state', 'planning', '--sort', 'name'], { cwd: rootDir });
+    expect(planningTextRes.exitCode, planningTextRes.stderr).toBe(0);
+    expect(planningTextRes.stdout).toContain('PLANNING CHANGE');
+    expect(planningTextRes.stdout).not.toContain('ACTIVE CHANGE');
+    expect(planningTextRes.stdout).toContain('plan-1');
+    expect(planningTextRes.stdout).toContain('plan-2');
+    expect(planningTextRes.stdout).not.toContain('abort-1');
+    expect(planningTextRes.stdout).toContain('Active: 1 · Planning: 2 · Aborted: 1  (--state <state>)');
+
+    const abortedJsonRes = await runCLI(['change', 'list', '--state', 'aborted', '--json'], { cwd: rootDir });
+    expect(abortedJsonRes.exitCode, abortedJsonRes.stderr).toBe(0);
+    const abortedJson = JSON.parse(abortedJsonRes.stdout);
+    expect(abortedJson.counts).toEqual(expectedCounts);
+    expect(abortedJson.changes.map((c: { name: string }) => c.name)).toEqual(['abort-1']);
+
+    const completedJsonRes = await runCLI(['change', 'list', '--state', 'completed', '--json'], { cwd: rootDir });
+    expect(completedJsonRes.exitCode, completedJsonRes.stderr).toBe(0);
+    const completedJson = JSON.parse(completedJsonRes.stdout);
+    expect(completedJson.counts).toEqual(expectedCounts);
+    expect(completedJson.changes).toEqual([
+      expect.objectContaining({
+        name: 'done-1',
+        state: 'completed',
+        archivePath: 'changes/archive/2026-12-27-done-1',
+      }),
+    ]);
+
+    const cancelledTextRes = await runCLI(['change', 'list', '--state', 'cancelled'], { cwd: rootDir });
+    expect(cancelledTextRes.exitCode, cancelledTextRes.stderr).toBe(0);
+    expect(cancelledTextRes.stdout).toContain('CANCELLED CHANGE');
+    expect(cancelledTextRes.stdout).toContain('cancel-1');
+    expect(cancelledTextRes.stdout).toContain('changes/archive/2026-12-27-cancel-1');
+
+    const invalidStateJson = await runCLI(['change', 'list', '--state', 'bogus', '--json'], { cwd: rootDir });
+    expect(invalidStateJson.exitCode).toBe(1);
+    expect(JSON.parse(invalidStateJson.stdout).status[0].message).toContain("Invalid --state value 'bogus'");
+
+    const conflictFlag = await runCLI(['change', 'list', '--state', 'planning', '--archived', '--json'], { cwd: rootDir });
+    expect(conflictFlag.exitCode).toBe(1);
+    expect(JSON.parse(conflictFlag.stdout).status[0].message).toContain('Cannot combine --state');
+  });
 });
