@@ -99,11 +99,9 @@ import { isKebabId } from '../core/id.js';
 import { taskNextGroupsCommand } from './task-next-groups.js';
 import {
   OrgTaskEditError,
-  applyOrgTaskBatch,
   applyOrgTaskCreateMany,
   applyOrgTaskMutation,
   migrateOrgTaskHandles,
-  planOrgTaskBatch,
   planOrgTaskCreateMany,
   planOrgTaskMutation,
   readOrgTaskProperties,
@@ -111,9 +109,6 @@ import {
   validateOrgTaskPropertyValue,
   type CreateOrgTaskMutation,
   type EditOrgTaskCustomSection,
-  type OrgTaskBatchAction,
-  type OrgTaskBatchPlan,
-  type OrgTaskBatchRequest,
   type OrgTaskMutation,
   type OrgTaskPropertyKey,
   type OrgTaskWorkflowMutation,
@@ -330,15 +325,6 @@ export interface TaskGateReleaseOptions extends TaskDirectMutationOptions {
 export interface TaskReviseOptions extends TaskDirectMutationOptions {
   untilSatisfied?: boolean;
   recordedAt?: string;
-}
-
-export interface TaskBatchOptions extends TaskMutationBaseOptions {
-  /** Batch gate to apply: `start`, `cancel`, or `abort`, matching the single-task commands. */
-  action: OrgTaskBatchAction | string;
-  /** Repeatable stable-identity selectors; positions are rejected before any read. */
-  task?: string[];
-  /** Reason required for batch `cancel` or `abort`. */
-  reason?: string;
 }
 
 export interface TaskSubmitOptions extends TaskDirectMutationOptions {
@@ -2979,163 +2965,6 @@ export async function taskReviseCommand(
       `Aborted target task id:${outcome.targetId} (:ROUND: ${outcome.plan.round}, ${outcome.plan.record}).`
     );
   }
-}
-
-/**
- * Reject anything a batch could never resolve, before any store or task file is
- * read: only `id:<org-id>` selectors are accepted, so positions can never be
- * mistaken for stable identities.
- */
-function assertStableOrgTaskBatchSelectors(
-  action: OrgTaskBatchAction | string,
-  selectors: readonly string[]
-): void {
-  if (action !== 'start' && action !== 'cancel' && action !== 'abort') {
-    throw new OrgTaskEditError(
-      `Invalid batch action '${String(action)}': expected start, cancel, or abort.`,
-      'invalid_batch_request'
-    );
-  }
-  if (selectors.length === 0) {
-    throw new OrgTaskEditError(
-      'A task batch must name at least one stable task ID.',
-      'invalid_batch_request',
-      { fix: 'Pass --task id:<org-id> once per batch member.' }
-    );
-  }
-  const positional = selectors.filter((selector) => !selector.trim().startsWith('id:'));
-  if (positional.length > 0) {
-    throw new OrgTaskEditError(
-      `A task batch only accepts stable identity selectors (id:<org-id>); got position selector${positional.length === 1 ? '' : 's'}: ${positional.join(', ')}.`,
-      'batch_position_selector_rejected',
-      { fix: 'Read the stable IDs from `tspec task tree --identity-ids --json` and re-run with --task id:<org-id>.' }
-    );
-  }
-}
-
-export async function taskBatchCommand(options: TaskBatchOptions): Promise<void> {
-  const request: OrgTaskBatchRequest = {
-    action: options.action as OrgTaskBatchAction,
-    taskIds: options.task ?? [],
-    ...(options.reason !== undefined ? { reason: options.reason } : {}),
-  };
-  assertStableOrgTaskBatchSelectors(request.action, request.taskIds);
-
-  const context = await resolveOrgTaskContext(options);
-  if (!context) return;
-  const { root, change, changeDir, sourcePath } = context;
-  const rootOutput = options.json ? { root: toRootOutput(root) } : {};
-  const readBatchSource = async (): Promise<string> => {
-    try {
-      return await fs.readFile(sourcePath, 'utf-8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        throw new Error(`Missing Org tasks file: ${sourcePath}`, { cause: error });
-      }
-      throw error;
-    }
-  };
-  const reportItems = (plan: OrgTaskBatchPlan) => {
-    for (const item of plan.items) {
-      const label = (item.title ?? '').trim();
-      console.log(`- ${item.status}${label ? ` ${label}` : ''} (id:${item.orgId})${item.reason ? `: ${item.reason}` : ''}`);
-      if (item.fix) console.log(`  Fix: ${item.fix}`);
-    }
-  };
-
-  if (options.preview) {
-    const plan = planOrgTaskBatch(await readBatchSource(), sourcePath, request);
-    if (options.json) {
-      console.log(
-        JSON.stringify(
-          {
-            change,
-            operation: plan.operation,
-            action: plan.action,
-            preview: true,
-            applied: false,
-            snapshotHash: plan.snapshotHash,
-            previewHash: plan.previewHash,
-            summary: plan.summary,
-            diff: plan.preview,
-            items: plan.items,
-            details: plan.details,
-            ...(plan.error ? { error: plan.error } : {}),
-            sourcePath,
-            ...rootOutput,
-          },
-          null,
-          2
-        )
-      );
-      return;
-    }
-    console.log(plan.summary);
-    reportItems(plan);
-    if (plan.error) {
-      console.error(`Error: ${plan.error.message}`);
-      if (plan.error.fix) console.error(`Fix: ${plan.error.fix}`);
-      process.exitCode = 1;
-      return;
-    }
-    console.log(`Preview hash: ${plan.previewHash}`);
-    console.log('');
-    console.log(plan.preview);
-    return;
-  }
-
-  // One lock, one atomic source write, one graph refresh; a rejected item leaves
-  // the source bytes untouched and surfaces `applied: false`.
-  const result = await applyOrgTaskBatch(sourcePath, request, {
-    previewHash: options.previewHash,
-    changeDir,
-    changeSlug: change,
-  });
-  if (options.json) {
-    console.log(
-      JSON.stringify(
-        {
-          change,
-          operation: result.operation,
-          action: result.action,
-          preview: false,
-          applied: result.applied,
-          changed: result.changed,
-          snapshotHash: result.snapshotHash,
-          previewHash: result.previewHash,
-          summary: result.summary,
-          diff: result.preview,
-          items: result.items,
-          details: result.details,
-          ...(result.error ? { error: result.error } : {}),
-          ...(result.graph ? { graph: result.graph } : {}),
-          ...(result.newlyReady !== undefined ? { newlyReady: result.newlyReady } : {}),
-          ...(result.blockedDownstream !== undefined
-            ? { blockedDownstream: result.blockedDownstream }
-            : {}),
-          ...(result.changes ? { changes: result.changes } : {}),
-          sourcePath,
-          ...rootOutput,
-        },
-        null,
-        2
-      )
-    );
-    if (result.error) process.exitCode = 1;
-    return;
-  }
-  console.log(result.summary);
-  reportItems(result);
-  if (result.error) {
-    console.error(`Error: ${result.error.message}`);
-    if (result.error.fix) console.error(`Fix: ${result.error.fix}`);
-    process.exitCode = 1;
-    return;
-  }
-  printNewlyReadyTasks(result.newlyReady);
-  printBlockedDownstreamTasks(result.blockedDownstream);
-  printWriteCountDeltas(result.changes);
-  if (result.graph?.warning) console.warn(`Warning: ${result.graph.warning.message}`);
 }
 
 export async function taskSubmitCommand(

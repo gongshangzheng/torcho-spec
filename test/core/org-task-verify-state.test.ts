@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { applyOrgTaskMutation, planOrgTaskBatch, planOrgTaskMutation } from '../../src/core/org-task-editor.js';
+import { applyOrgTaskMutation, planOrgTaskMutation } from '../../src/core/org-task-editor.js';
 import {
   computeCriteriaSha256,
   evaluateOrgTaskEvidence,
@@ -278,20 +278,13 @@ describe('org-task verify state machine', () => {
     expect(accepted).toContain('* DONE Leaf title');
   });
 
-  it('writes the canonical VERIFY directive on create and drops done from batch actions', () => {
+  it('writes the canonical VERIFY directive on create', () => {
     const created = planOrgTaskMutation('', 'tasks.org', {
       type: 'create',
       id: '1',
       title: 'First leaf',
     });
     expect(created.nextContent).toContain('#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED');
-
-    expect(() =>
-      planOrgTaskBatch(leafSource('DOING'), 'tasks.org', {
-        action: 'done' as never,
-        taskIds: ['id:leaf'],
-      })
-    ).toThrow("Invalid batch action 'done': expected start, cancel, or abort.");
   });
 
   it('reads VERIFY via task tree, excludes it from task next --runnable, and separates split history from new leaf acceptance', async () => {
