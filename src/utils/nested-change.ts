@@ -210,7 +210,7 @@ export function describeNestedChange(finding: NestedChangeFinding): string {
   return (
     `"${finding.name}" ${NESTED_CHANGE_ISSUE_MARKER} ${list}. ` +
     'A change must be a directory directly under tspec/changes/, so those ' +
-    'nested directories are invisible to OpenSpec while the folder around them ' +
+    'nested directories are invisible to torcho-spec while the folder around them ' +
     'is reported as a change. Nested paths are supported under tspec/specs/ ' +
     `only. Rename each nested change to a flat name (for example "${example}").`
   );

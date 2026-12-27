@@ -124,7 +124,7 @@ function editScope(input: ActionContextInput): Pick<ActionContext, 'allowedEditR
   return {
     allowedEditRoots: [input.projectRoot],
     constraints: [
-      `${planning} OpenSpec could not determine which repository implements this change; ask the user which repository to edit, and make implementation edits there.`,
+      `${planning} torcho-spec could not determine which repository implements this change; ask the user which repository to edit, and make implementation edits there.`,
     ],
   };
 }

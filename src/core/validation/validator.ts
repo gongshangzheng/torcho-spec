@@ -1226,7 +1226,7 @@ export class Validator {
         message:
           `Unknown :DRIVER: value '${driver}' on task ${task.id}${position} ` +
           `(${docPath}:${task.line}). Driver names are defined by the orchestrator; ` +
-          'OpenSpec does not maintain a driver registry.',
+          'torcho-spec does not maintain a driver registry.',
       });
     }
     return issues;
