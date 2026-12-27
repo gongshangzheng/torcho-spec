@@ -12,11 +12,12 @@ const SKILLS = fs.readFileSync(
   path.join(REPO_ROOT, 'docs-lab', 'reference', 'skills.md'),
   'utf-8'
 );
+const APPLY_SKILL_SOURCE = fs.readFileSync(
+  path.join(REPO_ROOT, 'src', 'core', 'templates', 'workflows', 'apply-change.ts'),
+  'utf-8'
+);
 const APPLY_INSTRUCTIONS = CLI.split('## tspec instructions')[1].split(
   '## tspec templates'
-)[0];
-const APPLY_SKILL = SKILLS.split('## openspec-apply-change')[1].split(
-  '## openspec-update-change'
 )[0];
 
 describe('apply documentation', () => {
@@ -31,11 +32,13 @@ describe('apply documentation', () => {
     expect(APPLY_INSTRUCTIONS).toContain("checkbox's one-based line number");
   });
 
-  it('documents that the apply skill can update tasks across tracked files', () => {
-    expect(APPLY_SKILL).toContain(
-      'tracked file identified by `sourcePath` and one-based `line`'
-    );
-    expect(APPLY_SKILL).toContain('track tasks across multiple files');
-    expect(APPLY_SKILL).not.toContain('touches only the tasks file');
+  it('aligns skills reference with single-skill tspec and keeps sourcePath/line tracking in apply workflow', () => {
+    expect(SKILLS).toContain('## tspec');
+    expect(SKILLS).toContain('single workflow entry point');
+    expect(SKILLS).not.toContain('## openspec-apply-change');
+    expect(SKILLS).not.toContain('## openspec-update-change');
+    expect(APPLY_SKILL_SOURCE).toContain('returned \\`sourcePath\\` and \\`line\\`');
+    expect(APPLY_SKILL_SOURCE).toContain('Mark the task complete at its returned \\`sourcePath\\` and \\`line\\`');
+    expect(APPLY_SKILL_SOURCE).not.toContain('touches only the tasks file');
   });
 });
