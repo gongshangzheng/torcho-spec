@@ -40,6 +40,17 @@ describe('archive task discovery uses schema-resolved CLI progress', () => {
     await fs.mkdir(path.join(root, 'tspec/specs'), { recursive: true });
     // Include another change so callers must match the selected name, not
     // take the first list entry or aggregate progress across the whole root.
+    await write(
+      'tspec/changes/other/.tspec.yaml',
+      [
+        'schema: custom',
+        'id: 11111111-1111-4111-8111-111111111111',
+        'slug: other',
+        'state: active',
+        'created: 2026-12-27',
+        '',
+      ].join('\n')
+    );
     await write('tspec/changes/other/tasks.md', '- [x] Unrelated completed work\n');
     await registerStore({ id: storeId, localPath: root, globalDataDir: getGlobalDataDir({ env }) });
 
@@ -47,6 +58,17 @@ describe('archive task discovery uses schema-resolved CLI progress', () => {
     // are all done. Omitting --store must therefore produce different progress.
     callerRoot = path.join(root, 'caller');
     await write('caller/tspec/config.yaml', 'schema: spec-driven\n');
+    await write(
+      'caller/tspec/changes/selected/.tspec.yaml',
+      [
+        'schema: spec-driven',
+        'id: 22222222-2222-4222-8222-222222222222',
+        'slug: selected',
+        'state: active',
+        'created: 2026-12-27',
+        '',
+      ].join('\n')
+    );
     await write('caller/tspec/changes/selected/tasks.md', '- [x] Local work is done\n');
   });
 
@@ -72,7 +94,17 @@ describe('archive task discovery uses schema-resolved CLI progress', () => {
         '  requires: [implementation]',
         `  tracks: "${generates}"`,
       ].join('\n'));
-      await write('tspec/changes/selected/.tspec.yaml', 'schema: custom\n');
+      await write(
+        'tspec/changes/selected/.tspec.yaml',
+        [
+          'schema: custom',
+          'id: 33333333-3333-4333-8333-333333333333',
+          'slug: selected',
+          'state: active',
+          'created: 2026-12-27',
+          '',
+        ].join('\n')
+      );
       for (const file of files) {
         await write(`tspec/changes/selected/${file}`, '- [ x ] Finished\n- [~] Pending\n- [ ] Pending\n');
       }
