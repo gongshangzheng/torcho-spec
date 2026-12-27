@@ -26,6 +26,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./org-task-graph": {
+      "types": "./dist/core/org-task-graph.d.ts",
+      "default": "./dist/core/org-task-graph.js"
     }
   },
   "bin": {

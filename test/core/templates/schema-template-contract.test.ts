@@ -131,7 +131,11 @@ describe('built-in schema and template contract', () => {
     expect(parsedTasks.taskModel).toBe('workflow-v1');
     expect(parsedTasks.tasks.length).toBeGreaterThan(0);
     const taskIds = new Set(parsedTasks.tasks.map(entry => entry.task.id));
+    const handles = new Set<string>();
     for (const entry of parsedTasks.tasks) {
+      expect(entry.task.handle?.trim(), `task ${entry.task.id} must declare :HANDLE:`).toBeTruthy();
+      expect(handles.has(entry.task.handle!), `duplicate handle ${entry.task.handle}`).toBe(false);
+      handles.add(entry.task.handle!);
       for (const dependency of entry.task.dependencies) {
         expect(taskIds.has(dependency), `unknown dependency ${dependency}`).toBe(true);
       }

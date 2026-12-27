@@ -15,12 +15,14 @@
 * TODO Deployment
 :PROPERTIES:
 :ID: 5bd76401-7c18-4bca-a555-5cee338ef6ad
+:HANDLE: deployment
 :END:
 Coordinate deployment scope and prerequisites.
 
 ** TODO Verify deployment prerequisites
 :PROPERTIES:
 :ID: e920642f-0723-42e1-84ad-981b73c9d99e
+:HANDLE: verify-deployment-prerequisites
 :END:
 Check target environment readiness and configuration.
 
@@ -36,6 +38,7 @@ State how to prove the prerequisite check passes (commands or checks) and refere
 ** TODO Execute deployment rollout
 :PROPERTIES:
 :ID: 9f4d8d1e-2c7b-4f8a-9c5e-1a7b3d6e2f4c
+:HANDLE: execute-deployment-rollout
 :DEPENDS_ON: e920642f-0723-42e1-84ad-981b73c9d99e
 :END:
 Describe the rollout work here.
