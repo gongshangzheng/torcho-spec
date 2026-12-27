@@ -104,6 +104,25 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
     });
 
   change
+    .command('cancel <slug...>')
+    .description('Cancel planning or aborted changes and move them to archive without publishing specs or FSMs')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slugs: string[], options?: { json?: boolean; store?: string }) => {
+      try {
+        const { changeCancelCommand } = await import('../../commands/change-cancel.js');
+        await changeCancelCommand(slugs, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { results: [], root: null },
+          fallbackCode: 'cancel_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  change
     .command('validate [change-name]')
     .description('Validate change proposals')
     .option('--all', 'Validate all active changes')
