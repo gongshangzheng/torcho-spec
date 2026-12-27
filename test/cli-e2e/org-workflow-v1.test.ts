@@ -10,7 +10,7 @@ function tasksOrg(bodyLines: readonly string[]): string {
   return [
     '#+TITLE: Workflow CLI Fixture',
     '#+TSPEC_TASK_MODEL: workflow-v1',
-    '#+TODO: TODO DOING WAITING | DONE CANCELLED ABORTED',
+    '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
     ...bodyLines,
     '',
   ].join('\n');
@@ -89,8 +89,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '- Single format delivered',
     ]);
 
-    const nextBefore = await expectJson(['task', 'next', '--change', 'decision-demo', '--json']);
-    expect(nextBefore.next).toMatchObject({ state: 'ready', id: 'dec-rollout' });
+    const nextBefore = await expectJson(['task', 'next', '--runnable', '--identity-ids', '--change', 'decision-demo', '--json']);
+    expect(nextBefore.runnable.startable[0]).toMatchObject({ id: 'dec-rollout' });
 
     const suspended = await expectJson([
       'task',
@@ -118,9 +118,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
     expect(fs.existsSync(path.join(changeDir, 'decisions.yaml'))).toBe(true);
     expect(fs.readFileSync(tasksPath, 'utf-8')).toContain('* WAITING Choose rollout strategy');
 
-    const nextPending = await expectJson(['task', 'next', '--change', 'decision-demo', '--json']);
-    expect(nextPending.next).toMatchObject({
-      state: 'blocked',
+    const nextPending = await expectJson(['task', 'next', '--runnable', '--identity-ids', '--change', 'decision-demo', '--json']);
+    expect(nextPending.runnable.blocked.find((item: { id: string }) => item.id === 'dec-rollout')).toMatchObject({
       id: 'dec-rollout',
       reason: 'decision_pending',
     });
@@ -140,8 +139,11 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       resumeState: 'Executing',
     });
 
-    const resumed = await expectJson(['task', 'next', '--change', 'decision-demo', '--json']);
-    expect(resumed.next).toMatchObject({ state: 'ready', id: 'dec-rollout', taskState: 'DOING' });
+    const resumed = await expectJson(['task', 'next', '--runnable', '--identity-ids', '--change', 'decision-demo', '--json']);
+    expect(resumed.runnable.resumable.find((item: { id: string }) => item.id === 'dec-rollout')).toMatchObject({
+      id: 'dec-rollout',
+      state: 'DOING',
+    });
     const written = fs.readFileSync(tasksPath, 'utf-8');
     expect(written).toContain('* DOING Choose rollout strategy');
     expect(written).toContain('* TODO Dual format leaf');
@@ -200,6 +202,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       ':PROPERTIES:',
       ':ID: g-gate',
       ':KIND: gate',
+      ':DRIVER: gate-driver',
       `:CHECK: ${checkCommand}`,
       ':DEPENDS_ON: g-deliver',
       ':END:',
@@ -218,6 +221,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'task',
       'next',
       '--runnable',
+      '--identity-ids',
       '--change',
       'gate-demo',
       '--json',
@@ -242,13 +246,15 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'Report delivered',
       '--json',
     ]);
-    const delivered = await expectJson(['task', 'done', 'id:g-deliver', '--change', 'gate-demo', '--json']);
+    await expectJson(['task', 'submit', 'id:g-deliver', '--change', 'gate-demo', '--json']);
+    const delivered = await expectJson(['task', 'accept', 'id:g-deliver', '--change', 'gate-demo', '--recorder', 'verifier-ext', '--json']);
     expect(delivered.details.state).toBe('DONE');
 
     const afterDelivery = await expectJson([
       'task',
       'next',
       '--runnable',
+      '--identity-ids',
       '--change',
       'gate-demo',
       '--json',
@@ -259,7 +265,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
     ).toContain('gate_pending');
 
     await expectJson(['task', 'start', 'id:g-gate', '--change', 'gate-demo', '--json']);
-    const doneMissingAll = await runCLI(['task', 'done', 'id:g-gate', '--change', 'gate-demo', '--json'], {
+    await expectJson(['task', 'submit', 'id:g-gate', '--change', 'gate-demo', '--json']);
+    const doneMissingAll = await runCLI(['task', 'accept', 'id:g-gate', '--change', 'gate-demo', '--recorder', 'verifier-ext', '--json'], {
       cwd: root,
     });
     expect(doneMissingAll.exitCode).toBe(1);
@@ -322,7 +329,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       recorder: 'reviewer-two',
     });
 
-    const doneMissingManual = await runCLI(['task', 'done', 'id:g-gate', '--change', 'gate-demo', '--json'], {
+    const doneMissingManual = await runCLI(['task', 'accept', 'id:g-gate', '--change', 'gate-demo', '--recorder', 'verifier-ext', '--json'], {
       cwd: root,
     });
     expect(doneMissingManual.exitCode).toBe(1);
@@ -348,12 +355,13 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       reason: 'Human signed off the release',
     });
 
-    const done = await expectJson(['task', 'done', 'id:g-gate', '--change', 'gate-demo', '--json']);
+    const done = await expectJson(['task', 'accept', 'id:g-gate', '--change', 'gate-demo', '--recorder', 'verifier-ext', '--json']);
     expect(done.details.state).toBe('DONE');
     const finalRunnable = await expectJson([
       'task',
       'next',
       '--runnable',
+      '--identity-ids',
       '--change',
       'gate-demo',
       '--json',
@@ -399,7 +407,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'Delivered without driver',
       '--json',
     ]);
-    await expectJson(['task', 'done', 'id:g-nodriver', '--change', 'gate-manual-independent', '--json']);
+    await expectJson(['task', 'submit', 'id:g-nodriver', '--change', 'gate-manual-independent', '--json']);
+    await expectJson(['task', 'accept', 'id:g-nodriver', '--change', 'gate-manual-independent', '--recorder', 'verifier-ext', '--json']);
     await expectJson(['task', 'start', 'id:g-manual', '--change', 'gate-manual-independent', '--json']);
 
     const rejected = await runCLI(
@@ -460,6 +469,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '* TODO Target work',
       ':PROPERTIES:',
       ':ID: rev-target',
+      ':HANDLE: rev-target',
       ':ROUND: 0',
       ':END:',
       '*** Criteria',
@@ -467,6 +477,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '* TODO Review work',
       ':PROPERTIES:',
       ':ID: rev-review',
+      ':HANDLE: rev-review',
       ':REVISITS: rev-target',
       ':MAX_ROUNDS: 1',
       ':END:',
@@ -707,7 +718,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '- Best joined',
     ]);
 
-    const initial = await expectJson(['task', 'next', '--runnable', '--change', 'join-demo', '--json']);
+    const initial = await expectJson(['task', 'next', '--runnable', '--identity-ids', '--change', 'join-demo', '--json']);
     expect(initial.runnable.startable.map((item: { id: string }) => item.id)).toEqual([
       'br-a',
       'br-b',
@@ -733,7 +744,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'A verified',
       '--json',
     ]);
-    await expectJson(['task', 'done', 'id:br-a', '--change', 'join-demo', '--json']);
+    await expectJson(['task', 'submit', 'id:br-a', '--change', 'join-demo', '--json']);
+    await expectJson(['task', 'accept', 'id:br-a', '--change', 'join-demo', '--recorder', 'verifier-ext', '--json']);
     const cancelled = await expectJson([
       'task',
       'cancel',
@@ -750,6 +762,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'task',
       'next',
       '--runnable',
+      '--identity-ids',
       '--change',
       'join-demo',
       '--json',
@@ -771,7 +784,8 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'C verified',
       '--json',
     ]);
-    await expectJson(['task', 'done', 'id:br-c', '--change', 'join-demo', '--json']);
+    await expectJson(['task', 'submit', 'id:br-c', '--change', 'join-demo', '--json']);
+    await expectJson(['task', 'accept', 'id:br-c', '--change', 'join-demo', '--recorder', 'verifier-ext', '--json']);
     await expectJson(['task', 'start', 'id:br-d', '--change', 'join-demo', '--json']);
 
     const joinedBest = await expectJson([
