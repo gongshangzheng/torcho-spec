@@ -25,7 +25,7 @@ export const RESEARCH_EXPAND_DIMENSIONS = [
 
 export type ResearchExpandDimension = (typeof RESEARCH_EXPAND_DIMENSIONS)[number];
 
-export const RESEARCH_QUERY_DIAGNOSTIC_CODES = [
+const RESEARCH_QUERY_DIAGNOSTIC_CODES = [
   'research_disabled',
   'research_root_missing',
   'unknown_entity',

@@ -8,7 +8,7 @@
 import type { SkillTemplate } from '../types.js';
 import { FSM_CREATION_RULE, LIVING_CHANGE_GUIDANCE } from '../../org-authoring-guidance.js';
 
-export const ROUTER_SKILL_NAME = 'openspec';
+const ROUTER_SKILL_NAME = 'openspec';
 
 const WITHOUT_SKILLS = `# Doing a step without its skill
 

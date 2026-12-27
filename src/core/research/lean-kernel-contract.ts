@@ -4,13 +4,13 @@ import { RESEARCH_ENTITY_TYPES, type ResearchEntityType } from './org-entity-mod
 
 export const LEAN_KERNEL_CONTRACT_VERSION = 'lean-kernel-v1' as const;
 
-export const LEAN_KERNEL_ENGINES = ['lean', 'datalog'] as const;
+const LEAN_KERNEL_ENGINES = ['lean', 'datalog'] as const;
 export type LeanKernelEngine = (typeof LEAN_KERNEL_ENGINES)[number];
 
-export const LEAN_KERNEL_JUDGE_KINDS = ['ai', 'human', 'program'] as const;
+const LEAN_KERNEL_JUDGE_KINDS = ['ai', 'human', 'program'] as const;
 export type LeanKernelJudgeKind = (typeof LEAN_KERNEL_JUDGE_KINDS)[number];
 
-export const LEAN_KERNEL_VERDICTS = [
+const LEAN_KERNEL_VERDICTS = [
   'support',
   'refute',
   'inconclusive',
@@ -19,9 +19,9 @@ export const LEAN_KERNEL_VERDICTS = [
 ] as const;
 export type LeanKernelVerdict = (typeof LEAN_KERNEL_VERDICTS)[number];
 
-export const LEAN_KERNEL_METADATA_KEYS = ['title', 'description'] as const;
+const LEAN_KERNEL_METADATA_KEYS = ['title', 'description'] as const;
 
-export const LEAN_KERNEL_RELATION_KINDS = [
+const LEAN_KERNEL_RELATION_KINDS = [
   'FROM',
   'ASSUMES',
   'BY',
@@ -37,7 +37,7 @@ export const LEAN_KERNEL_RELATION_KINDS = [
 ] as const;
 export type LeanKernelRelationKind = (typeof LEAN_KERNEL_RELATION_KINDS)[number];
 
-export const LEAN_KERNEL_DIAGNOSTIC_CODES = [
+const LEAN_KERNEL_DIAGNOSTIC_CODES = [
   'invalid_contract',
   'invalid_contract_version',
   'invalid_engine',
@@ -79,7 +79,7 @@ const NonEmptyStringSchema = z.string().min(1, 'must not be empty');
 const Sha256HexSchema = z.string().regex(SHA256_HEX_REGEX, 'must be a 64-character lowercase SHA-256 hex digest');
 const ScopeListSchema = z.array(NonEmptyStringSchema).min(1, 'scope must list at least one entry');
 
-export const LeanKernelMetadataSchema = z.strictObject({
+const LeanKernelMetadataSchema = z.strictObject({
   title: z.string().optional(),
   description: z.string().optional(),
 });
@@ -89,7 +89,7 @@ const NonJudgmentEntityTypes = RESEARCH_ENTITY_TYPES.filter(
   (type): type is Exclude<ResearchEntityType, 'JUDGMENT'> => type !== 'JUDGMENT'
 ) as [Exclude<ResearchEntityType, 'JUDGMENT'>, ...Exclude<ResearchEntityType, 'JUDGMENT'>[]];
 
-export const LeanKernelNonJudgmentEntitySchema = z.strictObject({
+const LeanKernelNonJudgmentEntitySchema = z.strictObject({
   id: UuidSchema,
   type: z.enum(NonJudgmentEntityTypes),
   scope: ScopeListSchema,
@@ -102,7 +102,7 @@ export const LeanKernelNonJudgmentEntitySchema = z.strictObject({
 export type LeanKernelNonJudgmentEntity = z.infer<typeof LeanKernelNonJudgmentEntitySchema>;
 
 // JUDGMENT carries only the org-entity-model fields; independence is derived from target author_id.
-export const LeanKernelJudgmentSchema = z.strictObject({
+const LeanKernelJudgmentSchema = z.strictObject({
   id: UuidSchema,
   type: z.literal('JUDGMENT'),
   judge_kind: z.enum(LEAN_KERNEL_JUDGE_KINDS),
@@ -116,13 +116,13 @@ export const LeanKernelJudgmentSchema = z.strictObject({
 });
 export type LeanKernelJudgment = z.infer<typeof LeanKernelJudgmentSchema>;
 
-export const LeanKernelEntitySchema = z.discriminatedUnion('type', [
+const LeanKernelEntitySchema = z.discriminatedUnion('type', [
   LeanKernelJudgmentSchema,
   LeanKernelNonJudgmentEntitySchema,
 ]);
 export type LeanKernelEntity = z.infer<typeof LeanKernelEntitySchema>;
 
-export const LeanKernelEventSchema = z.strictObject({
+const LeanKernelEventSchema = z.strictObject({
   id: UuidSchema,
   entity_id: UuidSchema,
   revision: z.number().int().positive(),
@@ -132,7 +132,7 @@ export const LeanKernelEventSchema = z.strictObject({
 });
 export type LeanKernelEvent = z.infer<typeof LeanKernelEventSchema>;
 
-export const LeanKernelRelationSchema = z.strictObject({
+const LeanKernelRelationSchema = z.strictObject({
   id: UuidSchema,
   kind: z.enum(LEAN_KERNEL_RELATION_KINDS),
   from: UuidSchema,
@@ -143,7 +143,7 @@ export const LeanKernelRelationSchema = z.strictObject({
 });
 export type LeanKernelRelation = z.infer<typeof LeanKernelRelationSchema>;
 
-export const LeanKernelVerificationSchema = z.strictObject({
+const LeanKernelVerificationSchema = z.strictObject({
   id: UuidSchema,
   target_id: UuidSchema,
   exp_id: UuidSchema.optional(),
@@ -155,7 +155,7 @@ export const LeanKernelVerificationSchema = z.strictObject({
 });
 export type LeanKernelVerification = z.infer<typeof LeanKernelVerificationSchema>;
 
-export const LeanKernelAxiomSchema = z.strictObject({
+const LeanKernelAxiomSchema = z.strictObject({
   id: NonEmptyStringSchema,
   declared_by: NonEmptyStringSchema,
   source: NonEmptyStringSchema,
@@ -165,7 +165,7 @@ export const LeanKernelAxiomSchema = z.strictObject({
 });
 export type LeanKernelAxiom = z.infer<typeof LeanKernelAxiomSchema>;
 
-export const LeanKernelQuerySchema = z.strictObject({
+const LeanKernelQuerySchema = z.strictObject({
   id: NonEmptyStringSchema,
   rule_id: NonEmptyStringSchema,
   target_id: UuidSchema.optional(),
@@ -176,13 +176,13 @@ export const LeanKernelQuerySchema = z.strictObject({
 });
 export type LeanKernelQuery = z.infer<typeof LeanKernelQuerySchema>;
 
-export const LeanKernelOptionsSchema = z.strictObject({
+const LeanKernelOptionsSchema = z.strictObject({
   timeout_ms: z.number().int().positive(),
   fail_closed: z.literal(true),
 });
 export type LeanKernelOptions = z.infer<typeof LeanKernelOptionsSchema>;
 
-export const LeanKernelDeploymentManifestSchema = z.strictObject({
+const LeanKernelDeploymentManifestSchema = z.strictObject({
   manifest_id: NonEmptyStringSchema,
   engine: z.enum(LEAN_KERNEL_ENGINES),
   engine_version: NonEmptyStringSchema,
@@ -206,16 +206,16 @@ const SnapshotPayloadShape = {
   options: LeanKernelOptionsSchema,
 };
 
-export const LeanKernelSnapshotPayloadSchema = z.strictObject(SnapshotPayloadShape);
+const LeanKernelSnapshotPayloadSchema = z.strictObject(SnapshotPayloadShape);
 export type LeanKernelSnapshotPayload = z.infer<typeof LeanKernelSnapshotPayloadSchema>;
 
-export const LeanKernelRequestSchema = z.strictObject({
+const LeanKernelRequestSchema = z.strictObject({
   ...SnapshotPayloadShape,
   snapshot_hash: Sha256HexSchema,
 });
 export type LeanKernelRequest = z.infer<typeof LeanKernelRequestSchema>;
 
-export const LeanKernelDiagnosticSchema = z.strictObject({
+const LeanKernelDiagnosticSchema = z.strictObject({
   code: z.enum(LEAN_KERNEL_DIAGNOSTIC_CODES),
   message: NonEmptyStringSchema,
   entity_id: NonEmptyStringSchema.optional(),
@@ -224,7 +224,7 @@ export const LeanKernelDiagnosticSchema = z.strictObject({
 });
 export type LeanKernelDiagnostic = z.infer<typeof LeanKernelDiagnosticSchema>;
 
-export const LeanKernelAxiomAuditSchema = z.strictObject({
+const LeanKernelAxiomAuditSchema = z.strictObject({
   axiom_list_hash: Sha256HexSchema,
   declared_axioms: z.array(NonEmptyStringSchema),
   used_axioms: z.array(NonEmptyStringSchema),
@@ -236,7 +236,7 @@ export const LeanKernelAxiomAuditSchema = z.strictObject({
 });
 export type LeanKernelAxiomAudit = z.infer<typeof LeanKernelAxiomAuditSchema>;
 
-export const LeanKernelResponseSchema = z.strictObject({
+const LeanKernelResponseSchema = z.strictObject({
   accepted: z.boolean(),
   diagnostics: z.array(LeanKernelDiagnosticSchema),
   checked_rules: z.array(NonEmptyStringSchema),
@@ -272,7 +272,7 @@ function sortById<T extends { id: string }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-export function canonicalSerializeKernelValue(value: unknown): string {
+function canonicalSerializeKernelValue(value: unknown): string {
   return JSON.stringify(canonicalizeValue(value));
 }
 

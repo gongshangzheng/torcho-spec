@@ -19,7 +19,7 @@ import {
 export const REASONING_RELATION_KINDS = ['FROM', 'ASSUMES', 'BY', 'REFUTES'] as const;
 export type ReasoningRelationKind = (typeof REASONING_RELATION_KINDS)[number];
 
-export const REASONING_IMMUTABLE_TYPES: ReadonlySet<ResearchEntityType> = new Set([
+const REASONING_IMMUTABLE_TYPES: ReadonlySet<ResearchEntityType> = new Set([
   'QUESTION',
   'DEF',
   'AXIOM',
@@ -29,13 +29,13 @@ export const REASONING_IMMUTABLE_TYPES: ReadonlySet<ResearchEntityType> = new Se
   'JUDGMENT',
 ]);
 
-export const REASONING_OBS_ATTRS = ['expected', 'anomaly'] as const;
+const REASONING_OBS_ATTRS = ['expected', 'anomaly'] as const;
 export type ReasoningObsAttr = (typeof REASONING_OBS_ATTRS)[number];
 
-export const REASONING_JUDGE_KINDS = ['ai', 'human', 'program'] as const;
+const REASONING_JUDGE_KINDS = ['ai', 'human', 'program'] as const;
 export type ReasoningJudgeKind = (typeof REASONING_JUDGE_KINDS)[number];
 
-export const REASONING_VERDICTS = [
+const REASONING_VERDICTS = [
   'support',
   'refute',
   'inconclusive',
@@ -44,7 +44,7 @@ export const REASONING_VERDICTS = [
 ] as const;
 export type ReasoningVerdict = (typeof REASONING_VERDICTS)[number];
 
-export const REASONING_ANSWER_KINDS = ['accepted', 'partial', 'inconclusive'] as const;
+const REASONING_ANSWER_KINDS = ['accepted', 'partial', 'inconclusive'] as const;
 export type ReasoningAnswerKind = (typeof REASONING_ANSWER_KINDS)[number];
 
 export type ReasoningDiagnosticCode =
@@ -1241,7 +1241,7 @@ function deriveObsWorldState(
 
 const SUPPORT_RELATION_KINDS: ReadonlySet<ReasoningRelationKind> = new Set(['FROM', 'ASSUMES', 'BY']);
 
-export function buildSupportAdjacency(
+function buildSupportAdjacency(
   entities: ReadonlyMap<string, ResearchRecord>,
   edges: readonly ReasoningRelationEdge[]
 ): Map<string, string[]> {

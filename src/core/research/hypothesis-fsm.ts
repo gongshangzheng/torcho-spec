@@ -19,7 +19,7 @@ export const HYP_STATES = [
 
 export type HypothesisState = (typeof HYP_STATES)[number];
 
-export const HYP_EVENTS = [
+const HYP_EVENTS = [
   'open_hypothesis',
   'reopen_research',
   'start_testing',
@@ -34,7 +34,7 @@ export type HypothesisAuditEventName = HypothesisEventName | 'add_research';
 
 export const HYP_TERMINAL_STATES = ['confirmed', 'refuted', 'inconclusive', 'deferred'] as const;
 
-export const HYP_JUDGMENT_VERDICTS = ['support', 'refute'] as const;
+const HYP_JUDGMENT_VERDICTS = ['support', 'refute'] as const;
 export type HypothesisJudgmentVerdict = (typeof HYP_JUDGMENT_VERDICTS)[number];
 
 export const HYP_TRANSITION_MATRIX = [
