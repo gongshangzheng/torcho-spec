@@ -37,7 +37,7 @@ it('lists, shows and validates only the configured main spec format', async () =
   await write(['specs', 'platform', 'session', 'spec.md'], `## Purpose\n${purpose}\n## Requirements\n${mdRequirement}`);
   await write(['specs', 'only-org', 'spec.org'], `* Purpose\n${purpose}\n* Requirements\n${orgRequirement}`);
   const listed = await json(['spec', 'list']);
-  expect(listed.map(({ id }: { id: string }) => id).sort()).toEqual(['only-org', capability]);
+  expect(listed.map(({ id }: { id: string }) => id).sort()).toEqual([capability]);
   expect((await json(['spec', 'show', capability])).requirements).toEqual(['Markdown session']);
   await json(['spec', 'validate', capability, '--strict']);
 
