@@ -41,12 +41,13 @@ Independent verification by ci-batch-verifier on HEAD/main 72efecbe. Verified .g
 :END:
 Accepted by ci-batch-verifier after independent verification.
 
-* TODO 取得真实冷热缓存证据
+* DOING 取得真实冷热缓存证据
 :PROPERTIES:
 :ID: 7f30dbcd-40ba-4285-a6cd-283920f6a808
 :HANDLE: collect-cold-warm-cache-evidence
 :KIND: task
 :DEPENDS_ON: 0f37a1d2-6f1c-4f97-8250-c6d3388f17fa
+:DRIVER: orca
 :END:
 在 GitHub Actions Windows runner 上分别执行冷缓存和热缓存目标，保存 summary 和 artifact，并按同一提交、同一测试清单比较四阶段耗时；提速结论只从实测数据计算。
 ** Criteria
@@ -57,6 +58,16 @@ Accepted by ci-batch-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 冷缓存和热缓存 artifact 均通过 schema 字段检查；两份证据的提交 SHA、目标标识、测试清单和阶段名称一致，缓存请求模式与命中观察值明确区分；~queue/init~、~install~、~build~ 和 ~test~ 耗时可直接比较。
+** Evidences
+*** [PARTIAL] 2026-12-27T02:14:17.269Z Local macOS cold/warm benchmark passed on 996521cd (install 15271ms vs 6246ms; total 30626ms vs 18268ms); kept DOING pending real GitHub Actions Windows runner artifacts
+:PROPERTIES:
+:ID: d02033b3-04f7-4916-a1c5-4b910c3cf61e
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 03508a2f87b09aa6f8318abe393b3697d1b7461c517d7471933fbedb450322a8
+:RECORDED_AT: 2026-12-27T02:14:17.269Z
+:END:
+Isolated local macOS benchmark on commit 996521cdff6e5e597fd7831be8841211f16adb29 using ~git archive~ and ~scripts/ci/targeted-verification-evidence.mjs~ produced identical schemaVersion 1 artifact and summary JSON for cold and warm runs with the fixed 3-file test list (targetId windows-graph; 3/3 files, 17/17 tests passed in both modes). Cold (requestedMode cold, observedHit false, empty pnpm store): queue/init 1208ms, install 15271ms, build 6641ms, test 7506ms (total 30626ms). Warm (requestedMode warm, observedHit true, populated pnpm store with fresh node_modules and dist): queue/init 780ms, install 6246ms, build 5339ms, test 5903ms (total 18268ms; install 2.44x faster, total 1.68x faster). Also verified ~pnpm exec vitest run test/targeted-ci-verification.test.ts test/targeted-ci-verification-invalid-cache.test.ts~ passed (2/2 files, 6/6 tests). Kept in DOING because real GitHub Actions Windows runner run IDs, job summaries, and 14-day uploaded artifacts are still missing, and remote checks revealed two concrete issues: (1) ~.github/workflows/targeted-windows-verification.yml~ fails immediately on push with 0 jobs and 0s duration (for example runs 52042421066 and 52042382691) because jobs.cold.env and jobs.warm.env reference runner.temp, which is disallowed in job-level env contexts; (2) ~scripts/ci/targeted-verification-evidence.mjs~ checks import.meta.url against path.resolve(process.argv[1]), so invoking via symlinked /tmp on macOS silently exits 0 without writing output (realpath /private/tmp worked).
 
 * TODO 严格校验并审计 CI 隔离边界
 :PROPERTIES:
