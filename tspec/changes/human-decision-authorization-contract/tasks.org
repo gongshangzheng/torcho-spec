@@ -50,7 +50,7 @@ Independent re-verification by batch-a-reverifier on main e3f03cf3. Updated ~tes
 :RECORDER: batch-a-reverifier
 :END:
 Accepted by batch-a-reverifier after independent verification.
-* VERIFY 版本哈希与人工确认记录绑定
+* DONE 版本哈希与人工确认记录绑定
 :PROPERTIES:
 :ID: 140f7565-871d-4fa3-816c-66c6df550330
 :HANDLE: version-hash-confirmation-binding
@@ -70,8 +70,27 @@ Accepted by batch-a-reverifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:08:53.272Z
 :END:
 Audited src/core/validation/review-decisions.ts and src/core/change-decisions.ts on 5c23043b. Content hashing (SHA-256 on proposal and canonicalized specs), history validation for subject/subject_hash/approver with AST line numbers, expired vs confirmed vs unconfirmed state detection, non-authorization notes, atomic temp+rename writes, and single pending blocking (already_pending) are implemented. Fixed DecidedDecisionHistoryEntrySchema in src/core/change-decisions.ts to accept and validate optional subject/subject_hash/approver (requiring subject_hash and approver whenever any review field is present) so readChangeDecisions/suspendChangeDecision/resolveChangeDecision do not reject review confirmation history. Added integration test in test/core/validation/review-decisions.test.ts (8/8 passed; decision-pending-escalation.test.ts 9/9 passed); ~pnpm run build && pnpm exec tsc --noEmit~ passed; ~tspec change validate --all --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T02:10:54.882Z Independent verifier (decision-auth-verifier) pass on 4bc40a8a (53bc3d0c)
+:PROPERTIES:
+:ID: 8f9543aa-9aeb-450e-9252-80fa0ebf33ce
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 996823efc8bec6e7dfced890a518c0234cfbfaf10c7afd6dde0ddc8e1abc6e06
+:RECORDED_AT: 2026-12-27T02:10:54.882Z
+:END:
+Independently reviewed 53bc3d0c (src/core/change-decisions.ts, src/core/validation/review-decisions.ts, test/core/validation/review-decisions.test.ts) on main 4bc40a8a against all Criteria. Confirmed DecidedDecisionHistoryEntrySchema accepts optional subject/subject_hash/approver and requires lowercase 64-hex subject_hash and non-empty approver whenever any review field is present; readReviewConfirmationRecords reports AST line numbers, rejects missing/malformed entries, notes non-authorization, and preserves history; suspendChangeDecision/resolveChangeDecision use atomic temp+rename writes and enforce single-pending blocking (already_pending). Zero mocks across review-decisions (8/8) and decision-pending-escalation (9/9). Build, tsc --noEmit, 4/4 vitest suites (50/50 tests: review-decisions 8/8, decision-pending-escalation 9/9, specs-apply-org 16/16, review-template-guidance 17/17), and strict no-cache validation passed.
+*** [PASS] 2026-12-27T02:10:55.229Z Accepted by decision-auth-verifier
+:PROPERTIES:
+:ID: ad55c0dc-a493-4454-b4ec-3b5d0730fbbe
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 996823efc8bec6e7dfced890a518c0234cfbfaf10c7afd6dde0ddc8e1abc6e06
+:RECORDED_AT: 2026-12-27T02:10:55.229Z
+:RECORDER: decision-auth-verifier
+:END:
+Accepted by decision-auth-verifier after independent verification.
 
-* VERIFY 审阅字段 sync/archive 携带与主规格审计
+* DONE 审阅字段 sync/archive 携带与主规格审计
 :PROPERTIES:
 :ID: 8e35b3d8-7f9c-4c7a-b20c-2f7a8fb6c5d1
 :HANDLE: review-fields-sync-archive-audit
@@ -91,6 +110,25 @@ Audited src/core/validation/review-decisions.ts and src/core/change-decisions.ts
 :RECORDED_AT: 2026-12-27T02:08:54.682Z
 :END:
 Audited src/core/specs-apply-org.ts against all Criteria on 5c23043b: ADDED/MODIFIED Constraint: blocks and Requirement :KNOWN_INFORMATION:/:AUTHORIZATION_NEEDS:/:ACCEPTANCE: drawer properties merge cleanly into main specs, MODIFIED omitting existing review properties preserves them with a non-empty warning, unterminated drawers on MODIFIED reject, retirement audit treats Requirement and Scenario PROPERTIES drawers as accounted while flagging trailing prose after unclosed drawers, unknown level-one sections (* Constraints, * Extra Policy) and misplaced Constraints reject, and scenario-less Constraints fail strict delta validation. Verified ~test/core/specs-apply-org.test.ts~ (16/16 passed) and ~test/core/templates/review-template-guidance.test.ts~ (17/17 passed); ~pnpm run build && pnpm exec tsc --noEmit~ passed; ~tspec change validate --all --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T02:10:55.549Z Independent verifier (decision-auth-verifier) pass on 4bc40a8a (53bc3d0c)
+:PROPERTIES:
+:ID: 153b61ae-0e19-4bdd-9227-cc4b1f5ca62d
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 3a0a5d7667372e8d4623697b1fe514d8ed56ff0d8230afa30f85fee75fc946bf
+:RECORDED_AT: 2026-12-27T02:10:55.549Z
+:END:
+Independently reviewed src/core/specs-apply-org.ts and test/core/specs-apply-org.test.ts on main 4bc40a8a against all Criteria. Confirmed ADDED/MODIFIED Constraint: blocks and Requirement :KNOWN_INFORMATION:/:AUTHORIZATION_NEEDS:/:ACCEPTANCE: drawer properties merge cleanly, carryReviewProperties preserves omitted existing review properties on MODIFIED with a non-empty warning and rejects unterminated drawers, auditOrgRequirementBlock skips Requirement and Scenario PROPERTIES drawers, unknown level-one sections and misplaced Constraints reject, and scenario-less Constraints fail strict validation. Zero mocks across specs-apply-org (16/16) and review-template-guidance (17/17). Build, tsc --noEmit, 4/4 vitest suites (50/50 tests), and strict no-cache validation passed.
+*** [PASS] 2026-12-27T02:10:55.839Z Accepted by decision-auth-verifier
+:PROPERTIES:
+:ID: 6183cda4-ed18-4532-b6b0-d296d8296c26
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 3a0a5d7667372e8d4623697b1fe514d8ed56ff0d8230afa30f85fee75fc946bf
+:RECORDED_AT: 2026-12-27T02:10:55.839Z
+:RECORDER: decision-auth-verifier
+:END:
+Accepted by decision-auth-verifier after independent verification.
 * TODO 未定义策略、授权缺口与裁决恢复
 :PROPERTIES:
 :ID: 2423530e-c760-413a-b514-89270de457cf
