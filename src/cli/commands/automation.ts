@@ -40,7 +40,6 @@ export function registerAutomationCommand(
   automation
     .command('show <auto-id>')
     .description('Display an automation definition')
-    .option('--full', 'Expand root and node properties')
     .option('--json', 'Output as JSON')
     .option('--store <id>', STORE_OPTION_DESCRIPTION)
     .action(async (autoId: string, options: AutomationShowOptions) => {

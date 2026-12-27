@@ -110,7 +110,19 @@ describe('command definitions', () => {
 
     const create = renderedHelp(runtimeCommand(['task', 'create']));
     expect(create).toContain('Org');
-    expect(create).toMatch(/--description <text>.*Org/u);
+    expect(create).toMatch(/--description <org>.*Org/u);
+    expect(create).toMatch(/--criteria <org>/u);
+
+    const edit = renderedHelp(runtimeCommand(['task', 'edit']));
+    expect(edit).toContain('--description <org>');
+    expect(edit).toContain('--criteria <org>');
+
+    for (const definition of COMMAND_REGISTRY.commands) {
+      expect(
+        definition.options.some((opt) => opt.flags === '--full' || opt.flags.startsWith('--full ')),
+        `${definition.path.join(' ')} must not declare --full`
+      ).toBe(false);
+    }
 
     const changeNew = renderedHelp(runtimeCommand(['change', 'new']));
     expect(changeNew).toContain('--description <org>');
@@ -222,5 +234,9 @@ describe('command definitions', () => {
     const doneHelp = await runCLI(['task', 'done', '--help', '--json']);
     expect(doneHelp.exitCode).toBe(1);
     expect(JSON.parse(doneHelp.stdout).status[0]?.code).toBe('unknown_command');
+
+    const autoFull = await runCLI(['automation', 'show', 'nightly-check', '--full', '--json']);
+    expect(autoFull.exitCode).toBe(1);
+    expect(JSON.parse(autoFull.stdout).status[0]?.code).toBe('unknown_option');
   });
 });
