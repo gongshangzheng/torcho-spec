@@ -4,7 +4,7 @@
 
 OpenSpec normally lives inside one repo: an `tspec/` folder next to the code it plans. A store moves that folder into a repository of its own, and several code repos can share it.
 
-After a one-time setup on each machine, commands like `status`, `change new`, and `archive` can work in the store from any directory.
+After a one-time setup on each machine, commands like `status`, `change new`, and `change archive` can work in the store from any directory.
 
 ```
          team-plans  (a store: OpenSpec in its own repo)
