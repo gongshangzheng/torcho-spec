@@ -115,6 +115,7 @@ import {
   type OrgTaskPropertyKey,
   type OrgTaskWorkflowMutation,
   type SplitOrgTaskPart,
+  type WriteCountDeltas,
 } from '../core/org-task-editor.js';
 import { validateChangeExists } from './workflow/shared.js';
 import {
@@ -845,6 +846,7 @@ export async function taskMutateCommand(
   const result = await applyOrgTaskMutation(sourcePath, mutation, {
     previewHash: options.previewHash,
     changeDir,
+    changeSlug: change,
   }).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new Error(`Missing Org tasks file: ${sourcePath}`, { cause: error });
@@ -879,6 +881,7 @@ export async function taskMutateCommand(
           ...(result.blockedDownstream !== undefined
             ? { blockedDownstream: result.blockedDownstream }
             : {}),
+          ...(result.changes ? { changes: result.changes } : {}),
           ...graphWarnings,
           ...rolePayload,
           ...(manualStartHint !== undefined ? { hint: manualStartHint } : {}),
@@ -910,14 +913,31 @@ export async function taskMutateCommand(
   if (mutation.type === 'start-next' && result.details.next) {
     console.log(describeOrgTaskNext(result.details.next as OrgTaskNext));
   }
+  printNewlyReadyTasks(result.newlyReady);
+  printBlockedDownstreamTasks(result.blockedDownstream);
+  printWriteCountDeltas(result.changes);
   if (roleScoped) {
     console.log();
     console.log(renderRoleContractText(role));
   }
-  printNewlyReadyTasks(result.newlyReady);
-  printBlockedDownstreamTasks(result.blockedDownstream);
   if (result.graph?.warning) {
     console.warn(`Warning: ${result.graph.warning.message}`);
+  }
+}
+
+function printWriteCountDeltas(changes: WriteCountDeltas | undefined): void {
+  if (!changes) return;
+  if (changes.active) {
+    console.log(`Active changes: ${changes.active.before} → ${changes.active.after}`);
+  }
+  if (!changes.byChange) return;
+  for (const delta of Object.values(changes.byChange)) {
+    if (delta.leafCount) {
+      console.log(`Leaf tasks: ${delta.leafCount.before} → ${delta.leafCount.after}`);
+    }
+    if (delta.startable) {
+      console.log(`Startable: ${delta.startable.before} → ${delta.startable.after}`);
+    }
   }
 }
 
@@ -2759,6 +2779,7 @@ export async function taskBatchCommand(options: TaskBatchOptions): Promise<void>
   const result = await applyOrgTaskBatch(sourcePath, request, {
     previewHash: options.previewHash,
     changeDir,
+    changeSlug: change,
   });
   if (options.json) {
     console.log(
@@ -2782,6 +2803,7 @@ export async function taskBatchCommand(options: TaskBatchOptions): Promise<void>
           ...(result.blockedDownstream !== undefined
             ? { blockedDownstream: result.blockedDownstream }
             : {}),
+          ...(result.changes ? { changes: result.changes } : {}),
           sourcePath,
           ...rootOutput,
         },
@@ -2802,6 +2824,7 @@ export async function taskBatchCommand(options: TaskBatchOptions): Promise<void>
   }
   printNewlyReadyTasks(result.newlyReady);
   printBlockedDownstreamTasks(result.blockedDownstream);
+  printWriteCountDeltas(result.changes);
   if (result.graph?.warning) console.warn(`Warning: ${result.graph.warning.message}`);
 }
 
