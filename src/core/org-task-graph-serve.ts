@@ -16,6 +16,8 @@ import { resolveArtifactOutputPath, resolveSchema } from './artifact-graph/index
 import { resolveSchemaForChange } from '../utils/change-metadata.js';
 import { resolvePlanningDir } from './project-dir.js';
 import { readWikiCore, type WikiStartupInput } from './org-task-graph-wiki.js';
+import { checkStateMachineModel, type FsmLifecycle, type StateMachineTransition } from './model/index.js';
+import { FileSystemUtils } from '../utils/file-system.js';
 
 const IDENTITY = { product: 'OpenSpec', service: 'task-graph', protocol: 1 } as const;
 const WATCH_DEBOUNCE_MS = 75;
@@ -24,6 +26,118 @@ function assertNodeLimit(actual: number, maximum?: number): void {
   if (maximum !== undefined && actual > maximum) {
     throw new Error(`Cannot serve ${actual} visible nodes; the limit is ${maximum}. Refusing to truncate silently; use --depth to collapse descendants or raise --max-nodes.`);
   }
+}
+
+export interface GlobalFsmGraphNode {
+  readonly id: string;
+  readonly label: string;
+  readonly kind?: string;
+  readonly text?: string;
+}
+
+export interface GlobalFsmGraphEdge {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly kind?: string;
+  readonly label?: string;
+}
+
+export interface GlobalFsmGraph {
+  readonly id: string;
+  readonly kind: 'fsm';
+  readonly title: string;
+  readonly lifecycle: FsmLifecycle;
+  readonly mode: 'full' | 'delta';
+  readonly path: string;
+  readonly nodes: readonly GlobalFsmGraphNode[];
+  readonly edges: readonly GlobalFsmGraphEdge[];
+}
+
+function formatFsmEdgeLabel(transition: StateMachineTransition): string | undefined {
+  const head = [
+    transition.event,
+    transition.guard !== undefined ? `[${transition.guard}]` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const effect = transition.effect !== undefined ? `/ ${transition.effect}` : '';
+  const body = [head, effect].filter(Boolean).join(' ');
+  return body || transition.rawLabel;
+}
+
+/** Loads and validates every single-machine FSM under `<planningDir>/fsms/*.mmd`. */
+export async function loadGlobalFsmGraphs(planningRoot: string): Promise<GlobalFsmGraph[]> {
+  const planningDir = path.join(path.resolve(planningRoot), resolvePlanningDir({ repoRoot: planningRoot }));
+  const fsmsDir = path.join(planningDir, 'fsms');
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(fsmsDir, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+
+  const graphs: GlobalFsmGraph[] = [];
+  const invalid: string[] = [];
+  for (const entry of entries) {
+    if (!entry.name.toLowerCase().endsWith('.mmd')) continue;
+    const fullPath = path.join(fsmsDir, entry.name);
+    if (entry.isSymbolicLink()) {
+      try {
+        if (!(await fs.promises.stat(fullPath)).isFile()) continue;
+        FileSystemUtils.assertPathWithin(fsmsDir, fullPath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+        throw error;
+      }
+    } else if (!entry.isFile()) {
+      continue;
+    }
+
+    const content = await fs.promises.readFile(fullPath, 'utf-8');
+    const relativePath = FileSystemUtils.toPosixPath(path.relative(planningDir, fullPath));
+    const validation = checkStateMachineModel(content, { filePath: fullPath });
+    const errors = validation.issues.filter((issue) => issue.level === 'ERROR');
+    if (errors.length > 0) {
+      invalid.push(...errors.map((issue) => `${relativePath}:${issue.line ?? '?'}: ${issue.message}`));
+      continue;
+    }
+
+    const { model } = validation;
+    const { slug, lifecycle, mode } = model.metadata;
+    graphs.push({
+      id: slug,
+      kind: 'fsm',
+      title: slug,
+      lifecycle,
+      mode,
+      path: relativePath,
+      nodes: model.states.map((state) => ({
+        id: state.id,
+        label: state.label,
+        kind: state.isComposite ? 'composite' : 'state',
+        ...(state.description !== undefined ? { text: state.description } : {}),
+      })),
+      edges: model.transitions.map((transition, index) => {
+        const label = formatFsmEdgeLabel(transition);
+        return {
+          id: `${slug}:${index}`,
+          from: transition.from,
+          to: transition.to,
+          kind: 'transition',
+          ...(label !== undefined ? { label } : {}),
+        };
+      }),
+    });
+  }
+
+  if (invalid.length > 0) {
+    throw new Error(`Invalid global FSM files:\n  - ${invalid.join('\n  - ')}`);
+  }
+
+  graphs.sort((a, b) => a.id.localeCompare(b.id));
+  return graphs;
 }
 
 export interface StartOrgTaskGraphServerOptions {
@@ -332,6 +446,10 @@ export async function startOrgTaskGraphServer(
         json(response, 200, await readWikiCore(wikiStartup));
         return;
       }
+      if (url.pathname === '/api/fsms') {
+        json(response, 200, { fsms: await loadGlobalFsmGraphs(root) });
+        return;
+      }
       if (url.pathname === '/' || url.pathname === '/api/graph' || url.pathname === '/api/events' || url.pathname === '/api/evidence') {
         const change = url.searchParams.get('change');
         if (url.pathname !== '/' && url.pathname !== '/api/events' && !change) {
@@ -371,6 +489,7 @@ export async function startOrgTaskGraphServer(
             change: selected,
             changes,
             graph: pagePayload(snapshot.html),
+            graphs: await loadGlobalFsmGraphs(root),
           });
           return;
         }
@@ -386,7 +505,15 @@ export async function startOrgTaskGraphServer(
             const raw = request.headers['last-event-id'];
             const last = typeof raw === 'string' && /^[1-9][0-9]*$/u.test(raw) ? Number(raw) : undefined;
             const replay = replayGraphEvents(last, snapshot.revision, histories.get(selected!) ?? []);
-            if (replay === null) send(response, 'snapshot', { revision: snapshot.revision, change: selected, changes, graph: pagePayload(snapshot.html) }, snapshot.revision);
+            if (replay === null) {
+              send(response, 'snapshot', {
+                revision: snapshot.revision,
+                change: selected,
+                changes,
+                graph: pagePayload(snapshot.html),
+                graphs: await loadGlobalFsmGraphs(root),
+              }, snapshot.revision);
+            }
             else for (const event of replay) send(response, 'graph-delta', event, event.revision);
             const error = errors.get(selected!);
             if (error) send(response, 'error-event', { change: selected, message: error });
