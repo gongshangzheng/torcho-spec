@@ -97,7 +97,7 @@ async function writeReviewChange(root: string): Promise<{
     'Request deploy on staging from release-owner through torcho-core; policy is pause.',
     '',
     '* Acceptance',
-    'Run tspec change validate review-decision-check --strict.',
+    'Run ~tspec change validate review-decision-check --strict~.',
   ].join('\n');
   const spec = [
     '* ADDED Requirements',

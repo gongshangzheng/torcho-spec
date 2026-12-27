@@ -53,6 +53,7 @@ import {
 import {
   evaluateOrgTaskExecution,
   selectNextOrgTask,
+  type OrgTaskEntryBlockReason,
   type OrgTaskExecutionGraph,
   type OrgTaskExecutionNode,
 } from './org-task-execution.js';
@@ -128,10 +129,12 @@ export interface CreateOrgTaskMutation extends OrgTaskWorkflowMutation {
   description?: string;
   criteria?: string;
   dependsOn?: string[];
+  tags?: string[];
   files?: string;
   resources?: string;
   driver?: string;
   priority?: OrgTaskPriority;
+  force?: boolean;
 }
 
 export interface EditOrgTaskCustomSection {
@@ -147,21 +150,25 @@ export interface EditOrgTaskMutation extends OrgTaskWorkflowMutation {
   description?: string;
   criteria?: string;
   dependsOn?: string[];
+  tags?: string[];
   custom?: EditOrgTaskCustomSection[];
   files?: string;
   resources?: string;
   driver?: string;
   priority?: OrgTaskPriority | '';
+  force?: boolean;
 }
 
 export interface RemoveOrgTaskMutation {
   type: 'remove';
   taskId: string;
+  force?: boolean;
 }
 
 export interface ReorderOrgTasksMutation {
   type: 'reorder';
   taskIds: string[];
+  force?: boolean;
 }
 
 export interface MoveOrgTaskMutation {
@@ -170,6 +177,7 @@ export interface MoveOrgTaskMutation {
   position?: 'start' | 'end';
   before?: string;
   after?: string;
+  force?: boolean;
 }
 
 export interface SplitOrgTaskPart {
@@ -186,6 +194,7 @@ export interface SplitOrgTaskMutation {
   parts: SplitOrgTaskPart[];
   mode: 'children' | 'siblings';
   redirects?: Array<{ taskId: string; partIds: string[] }>;
+  force?: boolean;
 }
 
 export interface RecordOrgTaskEvidenceMutation {
@@ -312,10 +321,33 @@ export interface OrgTaskGraphCommitStatus {
   };
 }
 
+export interface OrgTaskExecutionConflictBlocker {
+  dependencyId: string;
+  sourceTaskId: string;
+  inherited: boolean;
+  reason: OrgTaskEntryBlockReason;
+}
+
+export interface OrgTaskExecutionConflict {
+  taskId: string;
+  handle?: string;
+  position: string;
+  state: OrgTaskState;
+  direct: boolean;
+  newBlockers: OrgTaskExecutionConflictBlocker[];
+}
+
+export type OrgTaskMutationAuthorizationHook = (context: {
+  sourcePath: string;
+  snapshotHash: string;
+  conflicts: OrgTaskExecutionConflict[];
+}) => void | Promise<void>;
+
 export interface ApplyOrgTaskMutationOptions {
   previewHash?: string;
   lockTimeoutMs?: number;
   changeDir?: string;
+  authorize?: OrgTaskMutationAuthorizationHook;
   commitHooks?: OrgTaskGraphCommitHooks;
 }
 
@@ -491,6 +523,31 @@ function normalizeWorkflowMutation(mutation: OrgTaskWorkflowMutation): OrgTaskWo
   );
 }
 
+function normalizeTags(tags: string[]): string[] {
+  const unique = new Set<string>();
+  for (const raw of tags) {
+    const slug = raw.trim();
+    if (!isValidTaskSlug(slug)) {
+      throw new OrgTaskEditError(
+        `Invalid task tag '${raw}': expected letters, digits, '_', or '-'.`,
+        'invalid_task_tag'
+      );
+    }
+    unique.add(slug);
+  }
+  return [...unique];
+}
+
+function formatTaskHeading(
+  level: number,
+  state: OrgTaskState,
+  title: string,
+  tags: readonly string[] | undefined
+): string {
+  const tagSuffix = tags && tags.length > 0 ? ` :${tags.join(':')}:` : '';
+  return `${'*'.repeat(level)} ${state} ${title}${tagSuffix}`;
+}
+
 function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
   switch (mutation.type) {
     case 'start-next':
@@ -506,10 +563,12 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
         ...(mutation.description !== undefined ? { description: mutation.description } : {}),
         ...(mutation.criteria !== undefined ? { criteria: mutation.criteria } : {}),
         ...(mutation.dependsOn !== undefined ? { dependsOn: normalizeIds(mutation.dependsOn) } : {}),
+        ...(mutation.tags !== undefined ? { tags: normalizeTags(mutation.tags) } : {}),
         ...(mutation.files !== undefined ? { files: mutation.files } : {}),
         ...(mutation.resources !== undefined ? { resources: mutation.resources } : {}),
         ...(mutation.driver !== undefined ? { driver: mutation.driver } : {}),
         ...(mutation.priority !== undefined ? { priority: validatePriorityValue(mutation.priority) } : {}),
+        ...(mutation.force ? { force: true } : {}),
         ...normalizeWorkflowMutation(mutation),
       };
     }
@@ -522,6 +581,7 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
         ...(mutation.description !== undefined ? { description: mutation.description } : {}),
         ...(mutation.criteria !== undefined ? { criteria: mutation.criteria } : {}),
         ...(mutation.dependsOn !== undefined ? { dependsOn: normalizeIds(mutation.dependsOn) } : {}),
+        ...(mutation.tags !== undefined ? { tags: normalizeTags(mutation.tags) } : {}),
         ...(mutation.custom !== undefined
           ? {
               custom: mutation.custom.map((item) => ({
@@ -536,17 +596,20 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
         ...(mutation.priority !== undefined
           ? { priority: mutation.priority === '' ? '' : validatePriorityValue(mutation.priority) }
           : {}),
+        ...(mutation.force ? { force: true } : {}),
         ...normalizeWorkflowMutation(mutation),
       };
     case 'remove':
       return {
         type: 'remove',
         taskId: mutation.taskId.trim(),
+        ...(mutation.force ? { force: true } : {}),
       };
     case 'reorder':
       return {
         type: 'reorder',
         taskIds: mutation.taskIds.map((id) => id.trim()),
+        ...(mutation.force ? { force: true } : {}),
       };
     case 'move':
       return {
@@ -555,6 +618,7 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
         ...(mutation.position !== undefined ? { position: mutation.position } : {}),
         ...(mutation.before !== undefined ? { before: mutation.before.trim() } : {}),
         ...(mutation.after !== undefined ? { after: mutation.after.trim() } : {}),
+        ...(mutation.force ? { force: true } : {}),
       };
     case 'split':
       return {
@@ -569,6 +633,7 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
           ...(part.criteria !== undefined ? { criteria: part.criteria } : {}),
           ...(part.dependsOn !== undefined ? { dependsOn: normalizeIds(part.dependsOn) } : {}),
         })),
+        ...(mutation.force ? { force: true } : {}),
       };
     case 'evidence':
       return {
@@ -789,6 +854,7 @@ function buildTaskLines(
     id: string;
     handle: string;
     title: string;
+    tags?: string[];
     description?: string;
     criteria?: string;
     dependsOn?: string[];
@@ -799,10 +865,9 @@ function buildTaskLines(
     workflow?: ReadonlyArray<{ key: string; value: string | undefined }>;
   }
 ): OrgLine[] {
-  const stars = '*'.repeat(level);
   const subStars = '*'.repeat(level + 1);
   const lines: OrgLine[] = [
-    makeLine(`${stars} TODO ${task.title}`, eol),
+    makeLine(formatTaskHeading(level, 'TODO', task.title, task.tags), eol),
     makeLine(':PROPERTIES:', eol),
     makeLine(`:ID: ${task.id}`, eol),
     makeLine(`:HANDLE: ${task.handle}`, eol),
@@ -1048,7 +1113,11 @@ function validateCandidateSnapshot(
   nextContent: string,
   sourcePath: string,
   operation: OrgTaskMutation['type']
-): { nextDoc: OrgTasksDocument; nextGraph?: OrgTaskExecutionGraph } {
+): {
+  nextDoc: OrgTasksDocument;
+  beforeGraph?: OrgTaskExecutionGraph;
+  nextGraph?: OrgTaskExecutionGraph;
+} {
   const nextDoc = parseCandidateTasksDocument(nextContent, sourcePath);
   if (!GRAPH_VALIDATED_OPERATIONS.has(operation)) {
     return { nextDoc };
@@ -1134,7 +1203,66 @@ function validateCandidateSnapshot(
     }
   }
 
-  return { nextDoc, nextGraph };
+  return { nextDoc, beforeGraph, nextGraph };
+}
+
+const EXECUTION_CONFLICT_STATES = new Set<OrgTaskState>(['DOING', 'VERIFY', 'DONE']);
+
+function computeExecutionConflicts(
+  nextDoc: OrgTasksDocument,
+  beforeGraph: OrgTaskExecutionGraph,
+  nextGraph: OrgTaskExecutionGraph
+): OrgTaskExecutionConflict[] {
+  const nextTaskById = new Map(nextDoc.tasks.map(({ task }) => [task.id, task]));
+  const raw: Array<Omit<OrgTaskExecutionConflict, 'direct'>> = [];
+  for (const nextNode of nextGraph.nodes) {
+    const task = nextTaskById.get(nextNode.taskId);
+    if (!task || !EXECUTION_CONFLICT_STATES.has(task.state)) continue;
+    const beforeNode = beforeGraph.byId.get(nextNode.taskId);
+    if (!beforeNode) continue;
+    const beforeBlockerKeys = new Set(
+      beforeNode.entry.blockedBy.map(
+        (blocker) => `${blocker.sourceTaskId}\0${blocker.dependencyId}\0${blocker.inherited ? '1' : '0'}`
+      )
+    );
+    const newBlockers = nextNode.entry.blockedBy
+      .filter(
+        (blocker) =>
+          !beforeBlockerKeys.has(
+            `${blocker.sourceTaskId}\0${blocker.dependencyId}\0${blocker.inherited ? '1' : '0'}`
+          )
+      )
+      .map((blocker) => ({
+        dependencyId: blocker.dependencyId,
+        sourceTaskId: blocker.sourceTaskId,
+        inherited: blocker.inherited,
+        reason: blocker.reason,
+      }));
+    if (newBlockers.length === 0) continue;
+    raw.push({
+      taskId: nextNode.taskId,
+      ...(task.handle ? { handle: task.handle } : {}),
+      position: task.position ?? '',
+      state: task.state,
+      newBlockers,
+    });
+  }
+  const affectedIds = new Set(raw.map((item) => item.taskId));
+  return raw.map((item) => ({
+    ...item,
+    direct: item.newBlockers.some((blocker) => !affectedIds.has(blocker.dependencyId)),
+  }));
+}
+
+function formatExecutionConflictSummary(conflicts: readonly OrgTaskExecutionConflict[]): string {
+  return conflicts
+    .map((conflict) => {
+      const label = conflict.handle ? `${conflict.handle} (id:${conflict.taskId})` : `id:${conflict.taskId}`;
+      const relation = conflict.direct ? 'direct' : 'indirect';
+      const blockers = conflict.newBlockers.map((blocker) => `${blocker.dependencyId} [${blocker.reason}]`).join(', ');
+      return `${label} [${conflict.state}, ${relation}] blocked by ${blockers}`;
+    })
+    .join('; ');
 }
 
 function buildDiffPreview(before: string, after: string): string {
@@ -1215,6 +1343,7 @@ function applyEdit(
     mutation.description !== undefined ||
     mutation.criteria !== undefined ||
     mutation.dependsOn !== undefined ||
+    mutation.tags !== undefined ||
     mutation.files !== undefined ||
     mutation.resources !== undefined ||
     mutation.driver !== undefined ||
@@ -1298,10 +1427,15 @@ function applyEdit(
     };
   };
 
-  if (mutation.title !== undefined) {
+  if (mutation.title !== undefined || mutation.tags !== undefined) {
     const headingLine = slice[0];
     slice[0] = makeLine(
-      `${'*'.repeat(target.level)} ${target.task.state} ${mutation.title}`,
+      formatTaskHeading(
+        target.level,
+        target.task.state,
+        mutation.title ?? target.task.title,
+        mutation.tags ?? target.task.tags
+      ),
       headingLine.eol || doc.eol
     );
   }
@@ -3126,6 +3260,7 @@ function applyCreate(doc: OrgTasksDocument, mutation: CreateOrgTaskMutation, see
     id,
     handle,
     title: mutation.title,
+    tags: mutation.tags,
     description: mutation.description,
     criteria: mutation.criteria,
     dependsOn: mutation.dependsOn,
@@ -3373,6 +3508,7 @@ function planOrgTaskMutationInternal(
   plan: OrgTaskMutationPlan;
   beforeDoc?: OrgTasksDocument;
   affectedTaskIds?: string[];
+  executionConflicts?: OrgTaskExecutionConflict[];
   nextDoc: OrgTasksDocument;
   nextGraph?: OrgTaskExecutionGraph;
 } {
@@ -3524,7 +3660,20 @@ function planOrgTaskMutationInternal(
   );
   const nextContent = repaired.content;
   const changed = nextContent !== content;
-  const { nextDoc, nextGraph } = validateCandidateSnapshot(doc, nextContent, sourcePath, normalized.type);
+  const { nextDoc, beforeGraph, nextGraph } = validateCandidateSnapshot(doc, nextContent, sourcePath, normalized.type);
+  const executionConflicts =
+    beforeGraph && nextGraph ? computeExecutionConflicts(nextDoc, beforeGraph, nextGraph) : [];
+  const force = 'force' in normalized && normalized.force === true;
+  if (executionConflicts.length > 0 && commit && !force) {
+    const detail = formatExecutionConflictSummary(executionConflicts);
+    throw new OrgTaskEditError(
+      `Execution conflict: change would add unsatisfied prerequisites to ${executionConflicts.length} active or completed task(s): ${detail}. Pass --force to accept these impacts without altering task states or evidence.`,
+      'execution_conflict',
+      {
+        fix: 'Inspect the listed direct and indirect impacts, then re-run with --force only if accepting them is intended.',
+      }
+    );
+  }
   // Creating under a finished parent reopens exactly that parent; report it
   // with its position so the caller cannot miss the DONE -> DOING change.
   const reopenedParents =
@@ -3538,11 +3687,15 @@ function planOrgTaskMutationInternal(
               : [{ orgId: repair.orgId, position, from: repair.from, to: repair.to }];
           })
       : [];
-  const summary = reopenedParents.length
+  const baseSummary = reopenedParents.length
     ? `${applied.summary}. Reopened parent task ${reopenedParents
         .map((parent) => `'${parent.position}' (:ID: ${parent.orgId}) from ${parent.from} to ${parent.to}`)
         .join(', ')}.`
     : applied.summary;
+  const summary =
+    executionConflicts.length > 0 && commit && force
+      ? `${baseSummary} (forced; ${executionConflicts.length} execution conflict impact(s): ${formatExecutionConflictSummary(executionConflicts)})`
+      : baseSummary;
   const previousPositions = new Map(doc.tasks.map(({ task }) => [task.id, task.position]));
   const positionChanges =
     normalized.type === 'move' ||
@@ -3571,12 +3724,15 @@ function planOrgTaskMutationInternal(
         ...(reopenedParents.length ? { reopenedParents } : {}),
         ...(repaired.repairs.length ? { materializedAncestors: repaired.repairs } : {}),
         ...(positionChanges === undefined ? {} : { positionChanges }),
+        ...(executionConflicts.length > 0 ? { executionConflicts } : {}),
+        ...(executionConflicts.length > 0 && commit && force ? { forced: true } : {}),
       },
     },
     beforeDoc: doc,
     ...(normalized.type === 'abort' && typeof applied.details.taskId === 'string'
       ? { affectedTaskIds: [applied.details.taskId] }
       : {}),
+    ...(executionConflicts.length > 0 ? { executionConflicts } : {}),
     nextDoc,
     ...(nextGraph ? { nextGraph } : {}),
   };
@@ -4045,6 +4201,7 @@ interface PlannedOrgTaskEdit<Plan extends OrgTaskEditPlanLike> {
   plan: Plan;
   beforeDoc?: OrgTasksDocument;
   affectedTaskIds?: string[];
+  executionConflicts?: OrgTaskExecutionConflict[];
   nextDoc: OrgTasksDocument;
   nextGraph?: OrgTaskExecutionGraph;
 }
@@ -4097,7 +4254,7 @@ async function commitOrgTaskEdit<Plan extends OrgTaskEditPlanLike>(
       }
     }
 
-    const { plan, beforeDoc, affectedTaskIds, nextDoc, nextGraph } = planFor(
+    const { plan, beforeDoc, affectedTaskIds, executionConflicts, nextDoc, nextGraph } = planFor(
       currentContent,
       graphPaths.sourcePath,
       options
@@ -4105,8 +4262,14 @@ async function commitOrgTaskEdit<Plan extends OrgTaskEditPlanLike>(
     if (!plan.changed) {
       return { ...plan, applied: false };
     }
-
     const beforeSourceSha256 = computeOrgTaskSourceSha256(Buffer.from(currentContent, 'utf-8'));
+    if (options.authorize) {
+      await options.authorize({
+        sourcePath: graphPaths.sourcePath,
+        snapshotHash: computeSnapshotHash(currentContent),
+        conflicts: executionConflicts ?? [],
+      });
+    }
     const nextSourceSha256 = computeOrgTaskSourceSha256(Buffer.from(plan.nextContent, 'utf-8'));
     const graphPath = resolveOrgTaskGraphCachePath(graphPaths.cacheDir, nextSourceSha256);
 
