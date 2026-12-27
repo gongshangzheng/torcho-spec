@@ -4,7 +4,7 @@
 
 当前 ~tspec~ 只维护任务进度状态机和任务验收证据，缺少面向科学论证的实体与关系。任务状态固定为 ~TODO~、~DOING~、~VERIFY~、~WAITING~、~DONE~、~CANCELLED~、~ABORTED~（~src/core/parsers/org-tasks.ts:51~）；任务证据由 ~:RESULT:~、~:CRITERIA_SHA256:~、~:RECORDED_AT:~ 与可选 ~:RECORDER:~ 记录，并只在验收标准哈希变化时判为 ~stale_evidence~（~src/core/org-task-evidence.ts:288-400~）。在 ~src~、~schemas~、~tspec~、~docs~、~skills~ 与测试中检索不到 ~DEF~、~AXIOM~、~LEMMA~、~OBS~、~HYP~、~CONC~ 的类型定义或校验，也检索不到 ~:ASSUMES:~、~:REFUTES:~、~:BY:~ 关系字段；~FROM~ 只出现在需求变更的 ~RENAMED~ 语法中（~src/core/parsers/org-structure.ts:164-181~），与推理来源无关。
 
-用实际安装的 ~tspec~ 0.1.0（~main~ 提交 ~217fed0a~）实测，~tasks.org~ 中写入 ~:HYP:~、~:FROM:~、~:ASSUMES:~、~:REFUTES:~、~:BY:~ 等属性后，~tspec task tree --full --json~ 只把它们作为未解释的通用属性原样显示；标题中的 ~:HYP:LEMMA:~ 被当作标题文本，未进入结构字段。这样的记录没有实体类型校验、状态所有权、引用完整性或失效传播，无法支撑 ~experiment~ 技能第 1.2 节要求的 ~OBS~ 不可变、~HYP~ 与 ~EXP~ 独立状态机、~EXP~ 不得越权确认或反驳 ~HYP~、反证后保留旧证据并标记依赖结论待复验，也无法跨 Change 复用已确认事实。
+初始调研使用 ~tspec~ 0.1.0（历史基准提交 ~217fed0a~）实测，当时 ~tasks.org~ 中写入 ~:HYP:~、~:FROM:~、~:ASSUMES:~、~:REFUTES:~、~:BY:~ 等属性后，~tspec task tree --full --json~ 只把它们作为未解释的通用属性原样显示；标题中的 ~:HYP:LEMMA:~ 被当作标题文本，未进入结构字段。这样的记录没有实体类型校验、状态所有权、引用完整性或失效传播，无法支撑 ~experiment~ 技能第 1.2 节要求的 ~OBS~ 不可变、~HYP~ 与 ~EXP~ 独立状态机、~EXP~ 不得越权确认或反驳 ~HYP~、反证后保留旧证据并标记依赖结论待复验，也无法跨 Change 复用已确认事实。
 
 主人已确认推理实体需要跨 Change 复用，并要求把任务进度与证据事实分层。现在任务重开只会报告受影响的下游任务；实测 ~tspec task reopen~ 把依赖任务列为 ~dependentTaskIds~ 后，下游任务仍保持 ~DONE~ 且原有 ~verified_pass~ 证据仍在，~task ready~ 只报告依赖未满足。该行为不足以表达“结论依赖被反证后需要复验”的知识状态。
 
@@ -12,7 +12,7 @@
 
 * What Changes
 
-本次变更把任务进度与证据事实分层，新增可追溯推理实体与关系模型，并给出跨 Change 合并校验、归档重验与失效保留规则；Criterion/Evidence 正文链接只作支持材料，Research 的发布或复用闭包按其自身结构化依赖判定，其他假设可以保持开放并随全局实体并入。当前 Change 内的 ~design.org~、~specs/~ 与 ~tasks.org~ 为供主人审阅的规划草案，用于检验一致性与可验证验收，未决项保留在 Open Questions，不视为冻结契约。
+本次变更把任务进度与证据事实分层，新增可追溯推理实体与关系模型，并给出跨 Change 合并校验、归档重验与失效保留规则；Criterion/Evidence 正文链接只作支持材料，Research 的发布或复用闭包按其自身结构化依赖判定，其他假设可以保持开放并随全局实体并入。当前 ~tasks.org~ 已完成 7/7 叶任务且核心模块已落地 ~src/core/research/~；未决项保留在 Open Questions。
 
 ** 已确认原则与范围
 
@@ -50,7 +50,7 @@ Spec 要求表达行为契约与必须提供的证明；通用契约拥有 Task 
 - 不为已有 ~tasks.org~ 增加旧格式兼容读取或迁移 shim；新记录格式按当前开发约定处理。
 - 不引入可修改历史事实的事实实体；历史 ~OBS~ 实例、证据与结论保持不可变并可供审计。
 - 不实现文献管理器、网页抓取器、引用评分、阅读列表数据库或全文检索；检索词、阅读清单与调研过程只作来源审计元数据，不建立事实实体。
-- 不改正式模板、业务代码或全局 ~tspec/specs/~、~tspec/fsms/~；本 Change 自带的 design、specs 与 tasks.org 属于待主人批准的规划草案，未决项停留在 Open Questions，不实施代码。
+- 不直接手工改写全局 ~tspec/specs/~ 或 ~tspec/fsms/~；所有基线变更仍经 Change 校验与归档流程发布。当前 ~tasks.org~ 的 7/7 叶任务已实现并验收，未决项停留在 Open Questions。
 - 不新增验收副本文件；面向人的验收摘要只做派生只读输出。
 - 不引入可插拔 FSM 插件机制或用户自定义校验器；可配置策略保持有限枚举，未决前只保留草案。
 
