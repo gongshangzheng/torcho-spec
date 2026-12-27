@@ -29,7 +29,7 @@ If `XDG_DATA_HOME` is set, the user directory moves to `$XDG_DATA_HOME/tspec/sch
 
 The directory name is the lookup key used by `--schema`, `config.yaml`, and [`.tspec.yaml`](../configuration/change-metadata.md#schema). If the `name` field differs from the directory name, OpenSpec still uses the directory name for lookup.
 
-[`tspec schema which <name>`](../cli.md#openspec-schema-which) prints the active directory and any lower-priority copies it hides.
+[`tspec schema which <name>`](../cli.md#tspec-schema-which) prints the active directory and any lower-priority copies it hides.
 
 ## Top-level fields
 
@@ -161,7 +161,7 @@ The tracked files drive the apply state:
 - **`ready`**: at least one task is pending, or a matched file could not be read while another provides tasks.
 - **`all_done`**: every tracked task is checked and every matched file was read.
 
-If a matched file cannot be read, apply keeps the tasks and progress from readable files but does not mark the change `all_done`. [Apply JSON output](../cli.md#openspec-instructions) identifies each unavailable file and the reason.
+If a matched file cannot be read, apply keeps the tasks and progress from readable files but does not mark the change `all_done`. [Apply JSON output](../cli.md#tspec-instructions) identifies each unavailable file and the reason.
 
 OpenSpec rejects absolute paths and paths containing a `..` segment.
 
@@ -208,7 +208,7 @@ apply:
 
 ## Validation
 
-[`tspec schema validate <name>`](../cli.md#openspec-schema-validate) checks:
+[`tspec schema validate <name>`](../cli.md#tspec-schema-validate) checks:
 
 - Field types and required fields
 - Relative paths

@@ -21,7 +21,7 @@ Each change keeps its metadata at `tspec/changes/<change-name>/.tspec.yaml`, nex
 
 ### schema
 
-The workflow schema this change follows. It is set when the change is created and wins over the project config, so a change keeps its schema even if `tspec/config.yaml` changes afterwards. Run [`tspec schemas`](../cli.md#openspec-schemas) to list the available schema names.
+The workflow schema this change follows. It is set when the change is created and wins over the project config, so a change keeps its schema even if `tspec/config.yaml` changes afterwards. Run [`tspec schemas`](../cli.md#tspec-schemas) to list the available schema names.
 
 ### initiative
 

@@ -24,7 +24,7 @@ What to write in these fields is covered in [Project configuration](../../custom
 
 ### schema
 
-The workflow schema every change in this project follows. Valid values are `spec-driven` or a schema name the project defines. Run [`tspec schemas`](../cli.md#openspec-schemas) to list the available schema names.
+The workflow schema every change in this project follows. Valid values are `spec-driven` or a schema name the project defines. Run [`tspec schemas`](../cli.md#tspec-schemas) to list the available schema names.
 
 ### context
 
