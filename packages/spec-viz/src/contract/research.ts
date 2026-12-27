@@ -843,8 +843,13 @@ export function navigateResearchCrossGraph(
     payload.graphs.knowledge,
     payload.graphs.execution,
   ];
-  if (kind === 'conc_criterion' && payload.graphs.knowledge.status === 'open') {
-    const sourceNode = payload.graphs.knowledge.nodes.find(
+  const knowledgeGraph = payload.graphs.knowledge;
+  if (
+    kind === 'conc_criterion' &&
+    knowledgeGraph.status === 'open' &&
+    knowledgeGraph.graph === 'knowledge'
+  ) {
+    const sourceNode = knowledgeGraph.nodes.find(
       (node) => normalizeId(node.id) === normalizedSource
     );
     if (sourceNode?.reuseStatus === 'stopped/reuse-blocked') {
