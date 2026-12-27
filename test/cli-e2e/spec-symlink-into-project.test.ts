@@ -100,7 +100,7 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
     it('shows the linked file as the spec', async () => {
       const result = await runCLI(['spec', 'show', 'login', '--req', 'Sign in'], { cwd: projectDir });
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Users sign in with their credentials');
+      expect(result.stdout).toContain('The system SHALL let a user sign in with valid credentials.');
     });
 
     it('validates the capability, by id and as part of --specs', async () => {

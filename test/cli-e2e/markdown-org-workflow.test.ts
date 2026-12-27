@@ -57,8 +57,9 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
     const planned = await status();
     expect(planned.artifactPaths.specs.existingOutputPaths).toEqual([deltaPath]);
     expect(planned.artifactPaths.tasks.outputPath).toBe(`tasks.${extension}`);
-    expect((await json(['spec', 'list'])).specs).toEqual([{ id: capability, requirementCount: 1 }]);
-    expect((await json(['spec', 'show', capability])).requirements[0].text).toBe(body);
+    const listed = (await json(['spec', 'list'])) as Array<{ id: string; title: string }>;
+    expect(listed.map(({ id }) => id)).toEqual([capability]);
+    expect((await json(['spec', 'show', capability, '--req', 'Retain session'])).requirements[0].text).toBe(body);
     expect((await json(['change', 'show', name])).deltas).toMatchObject([{ spec: capability, operation: 'ADDED' }]);
     const raw = await run(['change', 'show', name]);
     expect(raw.exitCode).toBe(0);
