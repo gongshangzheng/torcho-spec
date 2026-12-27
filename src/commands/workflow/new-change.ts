@@ -197,7 +197,7 @@ function printImplicitRootNotice(root: ResolvedOpenSpecRoot): void {
 
   console.log();
   console.log(
-    chalk.dim(`Note: no OpenSpec root was found here, so one was created at ${location}/.`)
+    chalk.dim(`Note: no TSpec root was found here, so one was created at ${location}/.`)
   );
   console.log(
     chalk.dim(
