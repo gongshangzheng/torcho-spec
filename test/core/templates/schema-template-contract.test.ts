@@ -174,8 +174,8 @@ describe('built-in schema and template contract', () => {
     }
 
     expect(applyInstruction).toContain('torcho-core');
-    expect(applyInstruction).toContain('--criterion <slug> --reason');
-    expect(tasksTemplate).toContain('--criterion <slug> --reason');
+    expect(applyInstruction).toContain('task reject <id> --change <name> --reason');
+    expect(tasksTemplate).toContain('task reject <id> --reason');
   });
 
   it('spec-driven: Markdown templates carry every section the instruction names', () => {

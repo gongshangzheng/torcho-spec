@@ -68,6 +68,35 @@ const checkInstructionBudgets = async () => {
   }
 };
 
+const checkCommandReferences = async () => {
+  const checkerModule = resolve('dist/cli/command-references.js');
+  if (!existsSync(checkerModule)) {
+    if (existsSync(resolve('src/cli/command-references.ts'))) {
+      throw new Error(
+        'compiled command reference checker is missing after a successful TypeScript build.'
+      );
+    }
+    console.error(
+      '[command-references] check skipped: command reference checker is absent from this fixture.'
+    );
+    return;
+  }
+  const {
+    collectDefaultCommandReferenceSurfaces,
+    collectCommandReferenceDiagnostics,
+    formatCommandReferenceDiagnostic,
+  } = await import(pathToFileURL(checkerModule).href);
+  const diagnostics = collectCommandReferenceDiagnostics(
+    collectDefaultCommandReferenceSurfaces(process.cwd())
+  );
+  for (const diagnostic of diagnostics) {
+    console.error(`[command-references] ${formatCommandReferenceDiagnostic(diagnostic)}`);
+  }
+  if (diagnostics.length > 0) {
+    throw new Error(`command reference check found ${diagnostics.length} diagnostics.`);
+  }
+};
+
 console.log('🔨 Building torcho-spec...\n');
 
 // Clean dist directory
@@ -91,6 +120,15 @@ try {
 } catch (error) {
   console.error(
     `[instruction-budget] check failed: ${error instanceof Error ? error.message : String(error)}`
+  );
+  process.exit(1);
+}
+
+try {
+  await checkCommandReferences();
+} catch (error) {
+  console.error(
+    `[command-references] check failed: ${error instanceof Error ? error.message : String(error)}`
   );
   process.exit(1);
 }
