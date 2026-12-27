@@ -1069,9 +1069,19 @@ ARGS supports `:position', `:before', and `:after'."
     (openspec--run-structural-mutation "move" change cli-args)))
 
 (defun openspec--encode-split-part (part)
-  "Encode split PART (string, plist, or alist) as a CLI `--into' argument."
+  "Encode split PART (`\"id=title\"' string, JSON string, plist, or alist) as a JSON object."
   (cond
-   ((stringp part) part)
+   ((hash-table-p part) part)
+   ((stringp part)
+    (let ((trimmed (string-trim part)))
+      (if (string-prefix-p "{" trimmed)
+          (json-parse-string trimmed :object-type 'hash-table)
+        (if (string-match "\\`\\([^=]+\\)=\\(.+\\)\\'" trimmed)
+            (let ((ht (make-hash-table :test 'equal)))
+              (puthash "id" (match-string 1 trimmed) ht)
+              (puthash "title" (match-string 2 trimmed) ht)
+              ht)
+          (error "Invalid split part specification: %S" part)))))
    ((and (listp part) (keywordp (car part)))
     (let ((ht (make-hash-table :test 'equal)))
       (when-let* ((id (plist-get part :id))) (puthash "id" id ht))
@@ -1081,18 +1091,16 @@ ARGS supports `:position', `:before', and `:after'."
       (when (plist-member part :depends-on)
         (let ((deps (plist-get part :depends-on)))
           (puthash "dependsOn" (vconcat (if (stringp deps) (split-string deps "," t) deps)) ht)))
-      (json-serialize ht)))
-   ((listp part)
-    (json-serialize part))
+      ht))
+   ((listp part) part)
    (t
     (error "Invalid split part specification: %S" part))))
 
 ;;;###autoload
-(defun openspec-split-task (change task-id parts &optional mode redirects)
-  "Split TODO TASK-ID in CHANGE into PARTS after interactive preview approval.
+(defun openspec-split-task (change task-id parts)
+  "Split TODO leaf TASK-ID in CHANGE into child work item PARTS after preview approval.
 PARTS is a list of at least two replacement specs (`\"id=title\"', JSON strings,
-plists, or alists). MODE selects children or siblings. REDIRECTS is a list
-of selector=part-labels arguments for sibling replacements."
+plists, alists, or hash tables)."
   (interactive
    (let* ((chg (openspec--read-change))
           (tid (openspec--read-task-id chg "Task ID to split: "))
@@ -1104,12 +1112,8 @@ of selector=part-labels arguments for sibling replacements."
                   (setq extra (read-string "Additional replacement (<id>=<title>, empty to finish): "))))
        (push extra more))
      (list chg tid (append (list p1 p2) (nreverse more)))))
-  (let ((cli-args (list task-id)))
-    (when mode (setq cli-args (append cli-args (list "--mode" mode))))
-    (dolist (redirect redirects)
-      (setq cli-args (append cli-args (list "--redirect" redirect))))
-    (dolist (part parts)
-      (setq cli-args (append cli-args (list "--into" (openspec--encode-split-part part)))))
+  (let* ((encoded (vconcat (mapcar #'openspec--encode-split-part parts)))
+         (cli-args (list task-id "--input" (json-serialize encoded))))
     (openspec--run-structural-mutation "split" change cli-args)))
 
 (provide 'openspec)

@@ -499,11 +499,12 @@ function runIsolatedScriptProcess(input: {
     let stderr = '';
     const stdoutDecoder = new StringDecoder('utf8');
     const stderrDecoder = new StringDecoder('utf8');
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (outcome: Omit<ProcessRunOutcome, 'stdout' | 'stderr'>): void => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       resolve({
         ...outcome,
         stdout: stdout + stdoutDecoder.end(),
@@ -530,7 +531,7 @@ function runIsolatedScriptProcess(input: {
       return;
     }
 
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGKILL');
     }, input.timeoutMs);

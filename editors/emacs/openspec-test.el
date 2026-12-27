@@ -305,8 +305,7 @@ Returns plist `(:project-dir DIR :change \"demo\" :tasks-path PATH)'."
         (let* ((split-res (openspec-split-task
                            change third-id
                            '((:id "3a" :title "Split part A" :criteria "Part A ready")
-                             (:id "3b" :title "Split part B" :criteria "Part B ready"))
-                           "children"))
+                             (:id "3b" :title "Split part B" :criteria "Part B ready"))))
                (parts (plist-get (plist-get split-res :details) :newTaskIds))
                (part-b (concat "id:" (nth 1 parts))))
           (should (eq (plist-get split-res :applied) t))
