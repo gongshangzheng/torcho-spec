@@ -316,22 +316,20 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     expect(JSON.parse(rejectManagedHeader.stdout).status[0].code).toBe('invalid_fsm_body');
 
     // Two calls to published agent.PublishedEvent keep one %% ref: binding and preserve node UUID.
+    const twoCallsBody = [
+      'stateDiagram-v2',
+      '    [*] --> Active',
+      '    Active --> Check : Pass / agent.PublishedEvent',
+      '    Check --> [*] : Close / agent.PublishedEvent',
+    ].join('\n');
+    const twoCallsPrompt = await runCLI(
+      ['fsm', 'edit', 'node', '--change', 'change-b', '--body', twoCallsBody, '--json'],
+      { cwd }
+    );
+    expect(twoCallsPrompt.exitCode).toBe(1);
+    expect(JSON.parse(twoCallsPrompt.stdout).status[0].code).toBe('fsm_confirmation_required');
     const twoCalls = await runCLI(
-      [
-        'fsm',
-        'edit',
-        'node',
-        '--change',
-        'change-b',
-        '--body',
-        [
-          'stateDiagram-v2',
-          '    [*] --> Active',
-          '    Active --> Check : Pass / agent.PublishedEvent',
-          '    Check --> [*] : Close / agent.PublishedEvent',
-        ].join('\n'),
-        '--json',
-      ],
+      ['fsm', 'edit', 'node', '--change', 'change-b', '--body', twoCallsBody, '--force', '--json'],
       { cwd }
     );
     expect(twoCalls.exitCode, twoCalls.stdout + twoCalls.stderr).toBe(0);
@@ -362,17 +360,15 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     expect(oneCall.exitCode, oneCall.stdout + oneCall.stderr).toBe(0);
     expect(await fs.readFile(nodePath, 'utf-8')).toContain(`%% ref: agent=${agentUuid}`);
 
+    const zeroCallsBody = 'stateDiagram-v2\n    [*] --> Active\n    Active --> [*] : Close';
+    const zeroCallsPrompt = await runCLI(
+      ['fsm', 'edit', 'node', '--change', 'change-b', '--body', zeroCallsBody, '--json'],
+      { cwd }
+    );
+    expect(zeroCallsPrompt.exitCode).toBe(1);
+    expect(JSON.parse(zeroCallsPrompt.stdout).status[0].code).toBe('fsm_confirmation_required');
     const zeroCalls = await runCLI(
-      [
-        'fsm',
-        'edit',
-        'node',
-        '--change',
-        'change-b',
-        '--body',
-        'stateDiagram-v2\n    [*] --> Active\n    Active --> [*] : Close',
-        '--json',
-      ],
+      ['fsm', 'edit', 'node', '--change', 'change-b', '--body', zeroCallsBody, '--force', '--json'],
       { cwd }
     );
     expect(zeroCalls.exitCode, zeroCalls.stdout + zeroCalls.stderr).toBe(0);
@@ -460,5 +456,143 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     expect(localAfter).toContain(`%% ref: subworker=${workerId}`);
     expect(localAfter).toContain('subworker.stop');
     expect(await fs.readFile(externalCallerPath, 'utf-8')).toBe(externalBefore);
+  });
+
+  it('rejects first --force remove, invalidates stale confirmations when callers change, and allows empty-impact retry', async () => {
+    await runCLI(
+      ['fsm', 'create', 'fresh', '--change', 'change-a', '--lifecycle', 'terminating', '--body', VALID_BODY, '--json'],
+      { cwd }
+    );
+    const freshPath = path.join(changeDir, 'fsms', 'fresh.mmd');
+
+    const firstForceEmpty = await runCLI(
+      ['fsm', 'remove', 'fresh', '--change', 'change-a', '--force', '--json'],
+      { cwd }
+    );
+    expect(firstForceEmpty.exitCode).toBe(1);
+    const firstPayload = JSON.parse(firstForceEmpty.stdout) as {
+      status: Array<{ code: string }>;
+      references: unknown[];
+    };
+    expect(firstPayload.status[0].code).toBe('fsm_confirmation_required');
+    expect(firstPayload.references).toEqual([]);
+    await expect(fs.access(freshPath)).resolves.toBeUndefined();
+
+    const retryEmpty = await runCLI(
+      ['fsm', 'remove', 'fresh', '--change', 'change-a', '--force', '--json'],
+      { cwd }
+    );
+    expect(retryEmpty.exitCode, retryEmpty.stdout + retryEmpty.stderr).toBe(0);
+    await expect(fs.access(freshPath)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    await runCLI(
+      ['fsm', 'create', 'target', '--change', 'change-a', '--lifecycle', 'terminating', '--body', VALID_BODY, '--json'],
+      { cwd }
+    );
+    const targetPath = path.join(changeDir, 'fsms', 'target.mmd');
+    await fs.writeFile(
+      path.join(otherDir, 'fsms', 'caller-1.mmd'),
+      [
+        '%% tspec-fsm: mode=full slug=caller-1 lifecycle=terminating',
+        'stateDiagram-v2',
+        '    [*] --> Ready : init / target.stop',
+        '    Ready --> [*] : done',
+      ].join('\n')
+    );
+
+    const firstForceRef = await runCLI(
+      ['fsm', 'remove', 'target', '--change', 'change-a', '--force', '--json'],
+      { cwd }
+    );
+    expect(firstForceRef.exitCode).toBe(1);
+    expect(JSON.parse(firstForceRef.stdout).references).toHaveLength(1);
+
+    await fs.writeFile(
+      path.join(otherDir, 'fsms', 'caller-2.mmd'),
+      [
+        '%% tspec-fsm: mode=full slug=caller-2 lifecycle=terminating',
+        'stateDiagram-v2',
+        '    [*] --> Ready : init / target.stop',
+        '    Ready --> [*] : done',
+      ].join('\n')
+    );
+    const staleForce = await runCLI(
+      ['fsm', 'remove', 'target', '--change', 'change-a', '--force', '--json'],
+      { cwd }
+    );
+    expect(staleForce.exitCode).toBe(1);
+    expect(JSON.parse(staleForce.stdout).references).toHaveLength(2);
+    await expect(fs.access(targetPath)).resolves.toBeUndefined();
+
+    const nonForceRetry = await runCLI(
+      ['fsm', 'remove', 'target', '--change', 'change-a', '--json'],
+      { cwd }
+    );
+    expect(nonForceRetry.exitCode).toBe(1);
+    await expect(fs.access(targetPath)).resolves.toBeUndefined();
+
+    const finalForce = await runCLI(
+      ['fsm', 'remove', 'target', '--change', 'change-a', '--force', '--json'],
+      { cwd }
+    );
+    expect(finalForce.exitCode, finalForce.stdout + finalForce.stderr).toBe(0);
+    await expect(fs.access(targetPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('skips delete confirmation when removing one branch of a shared event and triggers it on state deletion', async () => {
+    const multiBranch = [
+      'stateDiagram-v2',
+      '    state "Idle" as Idle',
+      '    state "Busy" as Busy',
+      '    state "Done" as Done',
+      '    [*] --> Idle : begin',
+      '    Idle --> Busy : work',
+      '    Busy --> Done : finish',
+      '    Idle --> Done : finish',
+      '    Done --> [*] : close',
+    ].join('\n');
+    await runCLI(
+      ['fsm', 'create', 'multi', '--change', 'change-a', '--lifecycle', 'terminating', '--body', multiBranch, '--json'],
+      { cwd }
+    );
+
+    const dropOneBranch = [
+      'stateDiagram-v2',
+      '    state "Idle" as Idle',
+      '    state "Busy" as Busy',
+      '    state "Done" as Done',
+      '    [*] --> Idle : begin',
+      '    Idle --> Busy : work',
+      '    Busy --> Done : finish',
+      '    Done --> [*] : close',
+    ].join('\n');
+    const branchEdit = await runCLI(
+      ['fsm', 'edit', 'multi', '--change', 'change-a', '--body', dropOneBranch, '--json'],
+      { cwd }
+    );
+    expect(branchEdit.exitCode, branchEdit.stdout + branchEdit.stderr).toBe(0);
+    expect(JSON.parse(branchEdit.stdout).removedEvents).toEqual([]);
+
+    const dropState = [
+      'stateDiagram-v2',
+      '    state "Idle" as Idle',
+      '    state "Done" as Done',
+      '    [*] --> Idle : begin',
+      '    Idle --> Done : finish',
+      '    Done --> [*] : close',
+    ].join('\n');
+    const stateRefused = await runCLI(
+      ['fsm', 'edit', 'multi', '--change', 'change-a', '--body', dropState, '--force', '--json'],
+      { cwd }
+    );
+    expect(stateRefused.exitCode).toBe(1);
+    expect(JSON.parse(stateRefused.stdout).status[0].code).toBe('fsm_confirmation_required');
+
+    const stateConfirmed = await runCLI(
+      ['fsm', 'edit', 'multi', '--change', 'change-a', '--body', dropState, '--force', '--json'],
+      { cwd }
+    );
+    expect(stateConfirmed.exitCode, stateConfirmed.stdout + stateConfirmed.stderr).toBe(0);
+    expect(JSON.parse(stateConfirmed.stdout).removedStates).toEqual(['Busy']);
   });
 });

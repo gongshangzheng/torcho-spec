@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs, type Dirent } from 'fs';
 import path from 'path';
 
@@ -9,12 +9,14 @@ import {
   isValidFsmSlug,
   resolveFsmPath,
   parseStateMachineModel,
+  rewriteFsmRefInContent,
   type FsmLifecycle,
   type FsmRefBinding,
   type ParsedStateMachineModel,
   type StateMachineNode,
   type StateMachineTransition,
 } from '../core/model/index.js';
+import { getGlobalDataDir } from '../core/global-config.js';
 import { resolveRootForCommand, type ResolvedOpenSpecRoot } from '../core/root-selection.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { FileSystemUtils } from '../utils/file-system.js';
@@ -659,6 +661,107 @@ function formatReferencesSummary(references: readonly FsmReference[]): string {
     .join('; ');
 }
 
+interface PendingFsmConfirmation {
+  change: string;
+  operation: 'remove' | 'edit';
+  slug: string;
+  removedStates: string[];
+  removedEvents: string[];
+  sourceSha256: string;
+  referencesSha256: string;
+}
+
+function sha256Text(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function confirmationLedgerPath(planningRoot: string): string {
+  const key = sha256Text(path.resolve(planningRoot));
+  return path.join(getGlobalDataDir(), 'fsm-confirmations', `${key}.json`);
+}
+
+async function readConfirmationLedger(
+  planningRoot: string
+): Promise<Record<string, PendingFsmConfirmation>> {
+  const filePath = confirmationLedgerPath(planningRoot);
+  try {
+    return JSON.parse(await fs.readFile(filePath, 'utf-8')) as Record<string, PendingFsmConfirmation>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
+}
+
+async function writeConfirmationLedger(
+  planningRoot: string,
+  ledger: Record<string, PendingFsmConfirmation>
+): Promise<void> {
+  await writeFileAtomic(confirmationLedgerPath(planningRoot), `${JSON.stringify(ledger, null, 2)}\n`);
+}
+
+async function requireImpactConfirmation(input: {
+  planningRoot: string;
+  change: string;
+  operation: 'remove' | 'edit';
+  slug: string;
+  removedStates: string[];
+  removedEvents: string[];
+  sourceContent: string;
+  references: FsmReference[];
+  force: boolean;
+}): Promise<void> {
+  const sortedRefs = [...input.references].sort((a, b) =>
+    JSON.stringify([a.source, a.change ?? '', a.path, a.line, a.content]).localeCompare(
+      JSON.stringify([b.source, b.change ?? '', b.path, b.line, b.content])
+    )
+  );
+  const snapshot: PendingFsmConfirmation = {
+    change: input.change,
+    operation: input.operation,
+    slug: input.slug,
+    removedStates: input.removedStates,
+    removedEvents: input.removedEvents,
+    sourceSha256: sha256Text(input.sourceContent),
+    referencesSha256: sha256Text(JSON.stringify(sortedRefs)),
+  };
+  const ledgerKey = `${input.change}:${input.operation}:${input.slug}`;
+  const ledger = await readConfirmationLedger(input.planningRoot);
+  const previous = ledger[ledgerKey];
+  const matchesPrevious =
+    previous !== undefined &&
+    previous.sourceSha256 === snapshot.sourceSha256 &&
+    previous.referencesSha256 === snapshot.referencesSha256 &&
+    JSON.stringify(previous.removedStates) === JSON.stringify(snapshot.removedStates) &&
+    JSON.stringify(previous.removedEvents) === JSON.stringify(snapshot.removedEvents);
+
+  if (matchesPrevious && input.force) {
+    delete ledger[ledgerKey];
+    await writeConfirmationLedger(input.planningRoot, ledger);
+    return;
+  }
+
+  ledger[ledgerKey] = snapshot;
+  await writeConfirmationLedger(input.planningRoot, ledger);
+
+  const code = sortedRefs.length > 0 ? 'fsm_references_exist' : 'fsm_confirmation_required';
+  const targetDetail =
+    input.operation === 'remove'
+      ? `Removing FSM '${input.slug}'`
+      : `Edit removes${input.removedStates.length > 0 ? ` state(s) [${input.removedStates.join(', ')}]` : ''}${input.removedStates.length > 0 && input.removedEvents.length > 0 ? ' and' : ''}${input.removedEvents.length > 0 ? ` event(s) [${input.removedEvents.join(', ')}]` : ''} from '${input.slug}'`;
+  const impactDetail =
+    sortedRefs.length > 0
+      ? `referenced by ${sortedRefs.length} location(s): ${formatReferencesSummary(sortedRefs)}.`
+      : 'affects 0 visible external references; explicit confirmation is still required on the first attempt.';
+  throw new FsmCommandError(
+    `${targetDetail} ${impactDetail}`,
+    code,
+    {
+      fix: `Re-run with --force to confirm this exact deletion in change '${input.change}'.`,
+      references: sortedRefs,
+    }
+  );
+}
+
 export async function fsmCreateCommand(slug: string, options: FsmCreateOptions): Promise<void> {
   assertValidFsmSlug(slug);
   const lifecycle = assertValidLifecycle(options.lifecycle);
@@ -751,6 +854,9 @@ export async function fsmEditCommand(slug: string, options: FsmEditOptions): Pro
   const nextContent = buildManagedFsmContent(headerLine, body, preservedId, nextRefs);
   const nextModel = validateCheckedFsmContent(slug, nextContent, targetPath, relativePath);
 
+  const oldStates = new Set(existingModel.states.map((state) => state.id));
+  const newStates = new Set(nextModel.states.map((state) => state.id));
+  const removedStates = [...oldStates].filter((id) => !newStates.has(id)).sort();
   const oldEvents = new Set(
     existingModel.transitions
       .map((transition) => transition.event)
@@ -761,21 +867,29 @@ export async function fsmEditCommand(slug: string, options: FsmEditOptions): Pro
       .map((transition) => transition.event)
       .filter((event): event is string => event !== undefined)
   );
-  const removedEvents = new Set([...oldEvents].filter((event) => !newEvents.has(event)));
+  const removedEvents = [...oldEvents].filter((event) => !newEvents.has(event)).sort();
   const references =
-    removedEvents.size > 0
-      ? await scanFsmReferences(root, options.change, slug, removedEvents)
+    removedEvents.length > 0 || removedStates.length > 0
+      ? await scanFsmReferences(
+          root,
+          options.change,
+          slug,
+          removedStates.length > 0 ? undefined : new Set(removedEvents)
+        )
       : [];
 
-  if (references.length > 0 && !options.force) {
-    throw new FsmCommandError(
-      `Edit removes event(s) [${[...removedEvents].join(', ')}] referenced by ${references.length} location(s): ${formatReferencesSummary(references)}.`,
-      'fsm_references_exist',
-      {
-        fix: `Re-run with --force to confirm removing these events in change '${options.change}'.`,
-        references,
-      }
-    );
+  if (removedEvents.length > 0 || removedStates.length > 0) {
+    await requireImpactConfirmation({
+      planningRoot,
+      change: options.change,
+      operation: 'edit',
+      slug,
+      removedStates,
+      removedEvents,
+      sourceContent: existingContent,
+      references,
+      force: options.force === true,
+    });
   }
 
   await writeFileAtomic(targetPath, nextContent);
@@ -789,7 +903,8 @@ export async function fsmEditCommand(slug: string, options: FsmEditOptions): Pro
     lifecycle: nextModel.metadata.lifecycle,
     stateCount: nextModel.states.length,
     transitionCount: nextModel.transitions.length,
-    removedEvents: [...removedEvents],
+    ...(removedStates.length > 0 ? { removedStates } : {}),
+    removedEvents,
     refs: nextRefs,
     references,
     published: false,
@@ -824,16 +939,17 @@ export async function fsmRemoveCommand(slug: string, options: FsmRemoveOptions):
   }
 
   const references = await scanFsmReferences(root, options.change, slug);
-  if (references.length > 0 && !options.force) {
-    throw new FsmCommandError(
-      `FSM '${slug}' is referenced at ${references.length} location(s): ${formatReferencesSummary(references)}.`,
-      'fsm_references_exist',
-      {
-        fix: `Re-run with --force to confirm removing '${slug}' in change '${options.change}'.`,
-        references,
-      }
-    );
-  }
+  await requireImpactConfirmation({
+    planningRoot,
+    change: options.change,
+    operation: 'remove',
+    slug,
+    removedStates: [],
+    removedEvents: [],
+    sourceContent: await fs.readFile(targetPath, 'utf-8'),
+    references,
+    force: options.force === true,
+  });
 
   await fs.rm(targetPath);
 
@@ -920,36 +1036,16 @@ export async function fsmRenameCommand(
 
   const updatedLocalCallers: string[] = [];
   if (machineId !== undefined) {
-    const refLinePattern = new RegExp(`^%%\\s*ref\\s*:\\s*${oldSlug}\\s*=\\s*${machineId}\\s*$`, 'i');
-    const callPattern = new RegExp(`\\b${oldSlug}\\.(?=[A-Za-z][A-Za-z0-9_]*\\b)`, 'g');
     for (const entry of await fs.readdir(fsmsDir, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd') || entry.name === `${newSlug}.mmd`) continue;
       const callerPath = path.join(fsmsDir, entry.name);
       const callerRaw = await fs.readFile(callerPath, 'utf-8');
-      const callerLines = callerRaw.split(/\r?\n/);
-      let inDiagram = false;
-      let boundToMachine = false;
-      const updatedCallerLines = callerLines.map((line) => {
-        const trimmed = line.trim();
-        if (refLinePattern.test(trimmed)) {
-          boundToMachine = true;
-          return `%% ref: ${newSlug}=${machineId}`;
-        }
-        if (trimmed === 'stateDiagram-v2') {
-          inDiagram = true;
-          return line;
-        }
-        if (inDiagram && boundToMachine) {
-          return line.replace(callPattern, `${newSlug}.`);
-        }
-        return line;
-      });
-      if (boundToMachine) {
-        const updatedCaller = updatedCallerLines.join('\n');
+      const rewritten = rewriteFsmRefInContent(callerRaw, oldSlug, newSlug, machineId);
+      if (rewritten.changed) {
         const callerSlug = path.basename(entry.name, '.mmd');
         const callerRel = FileSystemUtils.toPosixPath(path.relative(planningRoot, callerPath));
-        validateCheckedFsmContent(callerSlug, updatedCaller, callerPath, callerRel);
-        await writeFileAtomic(callerPath, updatedCaller);
+        validateCheckedFsmContent(callerSlug, rewritten.content, callerPath, callerRel);
+        await writeFileAtomic(callerPath, rewritten.content);
         updatedLocalCallers.push(callerRel);
       }
     }

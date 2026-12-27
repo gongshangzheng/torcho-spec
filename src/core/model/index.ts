@@ -34,6 +34,7 @@ export {
   checkStateMachineModel,
   checkStateMachineModelFile,
   extractCrossMachineCalls,
+  rewriteFsmRefInContent,
   type CheckStateMachineOptions,
   type CrossMachineCall,
   type StateMachineCheckResult,

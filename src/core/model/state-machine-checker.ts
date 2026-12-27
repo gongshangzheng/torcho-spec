@@ -816,6 +816,50 @@ export function checkCrossMachineCalls(models: readonly ParsedStateMachineModel[
   return issues;
 }
 
+function escapeRegExpLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Rewrites a UUID-bound `%% ref: <oldSlug>=<id>` header and diagram `<oldSlug>.<event>` calls to `<newSlug>`. */
+export function rewriteFsmRefInContent(
+  content: string,
+  oldSlug: string,
+  newSlug: string,
+  machineId: string
+): { content: string; changed: boolean } {
+  const normalizedId = machineId.toLowerCase();
+  const refLinePattern = new RegExp(
+    `^%%\\s*ref\\s*:\\s*${escapeRegExpLiteral(oldSlug)}\\s*=\\s*${escapeRegExpLiteral(normalizedId)}\\s*$`,
+    'i'
+  );
+  const callPattern = new RegExp(
+    `\\b${escapeRegExpLiteral(oldSlug)}\\.(?=[A-Za-z][A-Za-z0-9_]*\\b)`,
+    'g'
+  );
+  const lines = content.split(/\r?\n/);
+  let inDiagram = false;
+  let boundToMachine = false;
+  const updated = lines.map((line) => {
+    const trimmed = line.trim();
+    if (refLinePattern.test(trimmed)) {
+      boundToMachine = true;
+      return `%% ref: ${newSlug}=${normalizedId}`;
+    }
+    if (trimmed === 'stateDiagram-v2') {
+      inDiagram = true;
+      return line;
+    }
+    if (inDiagram && boundToMachine) {
+      return line.replace(callPattern, `${newSlug}.`);
+    }
+    return line;
+  });
+  return {
+    content: updated.join('\n'),
+    changed: boundToMachine,
+  };
+}
+
 export function checkForbiddenModelViewSidecar(directoryPath: string): ValidationIssue | null {
   const sidecarPath = path.join(directoryPath, MODEL_VIEW_SIDECAR_FILENAME);
   if (!nodeFs.existsSync(sidecarPath)) {
