@@ -20,6 +20,9 @@ import type {
   TaskMoveOptions,
   TaskMutationBaseOptions,
   TaskOptions,
+  TaskPropertyListOptions,
+  TaskPropertySetOptions,
+  TaskPropertyUnsetOptions,
   TaskReadyOptions,
   TaskRejectOptions,
   TaskRemoveOptions,
@@ -652,6 +655,46 @@ export function registerTaskCommand(
     await runTaskAction<TaskTagMutateOptions>(tagSetCmd, async (options) => {
       const { taskTagMutateCommand } = await import('../../commands/task.js');
       await taskTagMutateCommand('set', taskId, tags, options);
+    });
+  });
+
+  const propertyCmd = task.command('property').description('List and edit declared dispatch properties on a task');
+  const propertyListCmd = addSharedOrgTaskFlags(
+    propertyCmd
+      .command('list <task-id> [keys...]')
+      .description('List declared dispatch properties on one task')
+  );
+  propertyListCmd.action(async (taskId: string, keys: string[]) => {
+    await runTaskAction<TaskPropertyListOptions>(propertyListCmd, async (options) => {
+      const { taskPropertyListCommand } = await import('../../commands/task.js');
+      await taskPropertyListCommand(taskId, keys, options);
+    });
+  });
+  const propertySetCmd = addMutationPreviewFlags(
+    addSharedOrgTaskFlags(
+      propertyCmd
+        .command('set <task-id>')
+        .description('Merge dispatch properties from a JSON object onto one task')
+        .requiredOption('--input <json>', 'JSON object of dispatch properties to merge')
+    )
+  );
+  propertySetCmd.action(async (taskId: string) => {
+    await runTaskAction<TaskPropertySetOptions>(propertySetCmd, async (options) => {
+      const { taskPropertySetCommand } = await import('../../commands/task.js');
+      await taskPropertySetCommand(taskId, options);
+    });
+  });
+  const propertyUnsetCmd = addMutationPreviewFlags(
+    addSharedOrgTaskFlags(
+      propertyCmd
+        .command('unset <task-id> <keys...>')
+        .description('Remove declared dispatch properties from one task')
+    )
+  );
+  propertyUnsetCmd.action(async (taskId: string, keys: string[]) => {
+    await runTaskAction<TaskPropertyUnsetOptions>(propertyUnsetCmd, async (options) => {
+      const { taskPropertyUnsetCommand } = await import('../../commands/task.js');
+      await taskPropertyUnsetCommand(taskId, keys, options);
     });
   });
 
