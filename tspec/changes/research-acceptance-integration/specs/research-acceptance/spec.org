@@ -7,7 +7,7 @@
 * ADDED Requirements
 
 ** Requirement: 研究记录映射到通用验收契约
-Research 验收 SHALL 引用另一仓 Change ~task-criterion-evidence-contract~ 的能力 ~task-criterion-evidence~。Criterion/Evidence 正文 MAY 用规范 Org 链接指向 Spec 条款、QUESTION、HYP、EXP、OBS、LEMMA、CONC、JUDGMENT 或报告，形成可追溯支持材料。Research SHALL 逐条解析这些链接并授权展示目标；链接、标题或任务 DONE SHALL NOT 触发认证裁决。Criterion 的 ~:VERIFIER:~、任务级 Evidence、送验快照和结算字段 SHALL 由其所属 Change 定义，本能力 SHALL NOT 复制或重定义其实现。
+Research 验收 SHALL 引用本仓 Change ~task-criterion-evidence-contract~（~tspec/changes/task-criterion-evidence-contract/~）的能力 ~task-criterion-evidence~。Criterion/Evidence 正文 MAY 用规范 Org 链接指向 Spec 条款、QUESTION、HYP、EXP、OBS、LEMMA、CONC、JUDGMENT 或报告，形成可追溯支持材料。Research SHALL 逐条解析这些链接并授权展示目标；链接、标题或任务 DONE SHALL NOT 触发认证裁决。Criterion 的 ~:VERIFIER:~、任务级 Evidence、送验快照和结算字段 SHALL 由其所属 Change 定义，本能力 SHALL NOT 复制或重定义其实现。
 
 *** Scenario: 音频结论验收链闭合
 - *GIVEN* 结论复用 Criterion 正文链接 Spec 条款、CONC、EXP、JUDGMENT、Evidence 与 authorization query

@@ -30,7 +30,7 @@ Research 是 tspec 的可选领域层。它使用现有 Org 解析、UUID 身份
 
 ** 包间规则
 
-子包不得复制根边界，只能引用根的术语。根不得重复子包需求。跨仓引用写仓名加 Change 名；同仓路径仅在目标已存在时写入实际路径。通用验收的权威能力是另一仓 Change ~task-criterion-evidence-contract~ 中的 ~task-criterion-evidence~；本组只做 Research 映射，不重定义其字段或结算算法。
+子包不得复制根边界，只能引用根的术语。根不得重复子包需求。跨仓引用写仓名加 Change 名；同仓路径仅在目标已存在时写入实际路径。通用验收的权威能力是本仓 Change ~task-criterion-evidence-contract~（~tspec/changes/task-criterion-evidence-contract/~）中的 ~task-criterion-evidence~；本组只做 Research 映射，不重定义其字段或结算算法。
 
 ** 音频示例的权威边界
 

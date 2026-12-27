@@ -7,7 +7,7 @@
 * ADDED Requirements
 
 ** Requirement: 通用 Criterion 与 Evidence 契约引用
-Task Criterion、任务级 Evidence、~:VERIFIER:~、送验与归档状态 SHALL 由另一仓 Change ~task-criterion-evidence-contract~ 的能力 ~task-criterion-evidence~ 唯一定义。Research SHALL NOT 声明 ~:SPEC_SCENARIOS:~、~:ACCEPTANCE_DEPENDS_ON:~、~:REASONING_REFS:~ 或任何替代验收依赖字段；这些键 SHALL 视为未知属性并拒绝。Criterion 或 Evidence 正文 MAY 保存 Org 链接作为支持材料，链接 SHALL NOT 构成机器门禁、授予读取权或替代上游结算。
+Task Criterion、任务级 Evidence、~:VERIFIER:~、送验与归档状态 SHALL 由本仓 Change ~task-criterion-evidence-contract~（~tspec/changes/task-criterion-evidence-contract/~）的能力 ~task-criterion-evidence~ 唯一定义。Research SHALL NOT 声明 ~:SPEC_SCENARIOS:~、~:ACCEPTANCE_DEPENDS_ON:~、~:REASONING_REFS:~ 或任何替代验收依赖字段；这些键 SHALL 视为未知属性并拒绝。Criterion 或 Evidence 正文 MAY 保存 Org 链接作为支持材料，链接 SHALL NOT 构成机器门禁、授予读取权或替代上游结算。
 
 *** Scenario: 禁止旧任务桥接字段复活
 - *GIVEN* 任务抽屉、Criterion 标题、Evidence 记录或 Spec Scenario 声明 ~:SPEC_SCENARIOS:~、~:ACCEPTANCE_DEPENDS_ON:~ 或 ~:REASONING_REFS:~

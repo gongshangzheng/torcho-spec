@@ -1,11 +1,11 @@
-#+TITLE: Design 草案：可追溯推理实体与证据记录模型
-#+STATUS: draft-awaiting-owner-review
+#+TITLE: Design：可追溯推理实体与证据记录模型
+#+STATUS: implemented-tasks-done
 
 * Context
 
-本设计承接 ~tspec/changes/reasoning-evidence-records/proposal.org~，状态为待主人审阅的草案，尚未冻结。它记录现状核查结论、已确认原则与建议方案，所有未定项留在 Open Questions，不提前定稿。本 Change 的 ~specs/~ 与 ~tasks.org~ 同为供主人审阅的规划草案，用于检验一致性与验收可验证性；未决项不作为冻结契约，待主人批准后才进入实现。
+本设计承接 ~tspec/changes/reasoning-evidence-records/proposal.org~。它保留初始现状核查记录、已确认原则与落地方案，所有未定项留在 Open Questions。当前 Change 的 ~tasks.org~ 已完成 7/7 叶任务，核心模块已落地 ~src/core/research/~（~publication~ / ~current.yaml~ 清单、日志与发布锁机制已按提交 ~2b1ade04~ 移除）。
 
-现状核查（~tspec~ 0.1.0，~main~ 提交 ~217fed0a~，实际安装入口为 ~/opt/homebrew/bin/tspec~ 指向 ~/Volumes/LEGION_PSSD/code/torcho-spec/bin/tspec.js~）：
+初始现状核查（历史基准 ~tspec~ 0.1.0，~main~ 提交 ~217fed0a~；后续实现已合入当前主线）：
 
 | 关注点 | 当前实现证据 | 结论 |
 |---|---|---|
@@ -189,4 +189,4 @@ Owner 已决定彻底移除 ~publication~ / ~current.yaml~ 统一清单、提交
 - 事实、证据与推理记录不能授权执行；执行授权由 ~torcho-core~ 在真实主体、租约和运行验收上最终检查。未定义情形必须有裁决者并选择拒绝或暂停，不能默认放行。
 - 不内置个人问卷或偏好收集；人类审阅只记录与范围、权限、验收和裁决相关的决定。
 - 归档后结论被后续反证推翻时，历史记录保持只读并保留，复用查询返回失效或待重验；新的 Change 需要创建新的 ~HYP~ 与 ~EXP~ 或新证据，不能改写旧归档。
-- 状态区分：最新修订确认 Criterion/Evidence 正文链接不进入机器门禁、Research 只对声明发布或复用的 CONC/Answer 要求结构化闭包、其他假设可开放并入全局、跨 Change 复用、不可变 ~OBS~ 类与多实例及观测属性、需求澄清先于 Change 且一需求多 Change、Design 通用“方案”、事实不授权与 ~MyConf~ 边界、猜想先调研且调研结果落到已有推理实体、全部 Research 记录位于规划根 ~tspec/research/<domain>/~、~DEF~/~AXIOM~ 可省略来源字段与旧 testing HYP 不补调研；~publication~ / ~current.yaml~ 清单、日志与发布锁机制已移除，改由写域边界与 Git 承担。Domain 内文件粒度与模块/配置边界属于待审阅设计，不冒充冻结契约。日常最小模式是否要求结构化 ~OBS~、实验模式启用点与必需实体、插件化 FSM 等未决项保留在 Open Questions，本设计不擅自强制 ~OBS~ 或插件机制。
+- 状态区分：最新修订确认 Criterion/Evidence 正文链接不进入机器门禁、Research 只对声明发布或复用的 CONC/Answer 要求结构化闭包、其他假设可开放并入全局、跨 Change 复用、不可变 ~OBS~ 类与多实例及观测属性、需求澄清先于 Change 且一需求多 Change、Design 通用“方案”、事实不授权与 ~MyConf~ 边界、猜想先调研且调研结果落到已有推理实体、全部 Research 记录位于规划根 ~tspec/research/<domain>/~、~DEF~/~AXIOM~ 可省略来源字段与旧 testing HYP 不补调研；~publication~ / ~current.yaml~ 清单、日志与发布锁机制已按提交 ~2b1ade04~ 移除，改由写域边界与 Git 承担。本 Change 的 7/7 叶任务已实现并验收；日常最小模式是否要求结构化 ~OBS~、实验模式启用点与必需实体、插件化 FSM 等未决项仍保留在 Open Questions。
