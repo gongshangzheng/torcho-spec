@@ -6,12 +6,12 @@ import { runCLI } from '../helpers/run-cli.js';
 describe('validate command enriched human output', () => {
   const projectRoot = process.cwd();
   const testDir = path.join(projectRoot, 'test-validate-enriched-tmp');
-  const changesDir = path.join(testDir, 'openspec', 'changes');
+  const changesDir = path.join(testDir, 'tspec', 'changes');
 
 
   beforeEach(async () => {
     await fs.mkdir(changesDir, { recursive: true });
-    await fs.writeFile(path.join(testDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await fs.writeFile(path.join(testDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
   });
 
   afterEach(async () => {
@@ -19,7 +19,7 @@ describe('validate command enriched human output', () => {
   });
 
   const writeArchiveBlocker = async () => {
-    const mainDir = path.join(testDir, 'openspec', 'specs', 'widgets');
+    const mainDir = path.join(testDir, 'tspec', 'specs', 'widgets');
     const changeDir = path.join(changesDir, 'c-archive');
     const deltaDir = path.join(changeDir, 'specs', 'widgets');
     await fs.mkdir(mainDir, { recursive: true });
@@ -54,9 +54,8 @@ The system SHALL report the future state.
   };
 
   const entryPoints = [
-    ['validate', 'c-archive'],
-    ['validate', '--changes'],
-    ['validate', '--all'],
+    ['change', 'validate', 'c-archive'],
+    ['change', 'validate', '--all'],
   ];
 
   for (const strict of [false, true]) {
@@ -82,9 +81,7 @@ The system SHALL report the future state.
 
         expect(result.exitCode).toBe(0);
         const output = JSON.parse(result.stdout);
-        const report = args[0] === 'change'
-          ? output
-          : output.items.find((item: { id: string }) => item.id === 'c-archive');
+        const report = output.items.find((item: { id: string }) => item.id === 'c-archive');
         expect(report.valid).toBe(true);
         expect(report.issues).toContainEqual(expect.objectContaining({
           level: 'INFO',
@@ -92,12 +89,12 @@ The system SHALL report the future state.
           message: expect.stringContaining('Archive would refuse this delta:'),
         }));
         expect(result.stderr).not.toContain('Archive would refuse this delta:');
-        if (args[0] !== 'change') expect(output.summary.totals.failed).toBe(0);
+        expect(output.summary.totals.failed).toBe(0);
       });
     }
   }
 
-  for (const args of [['validate', 'c-archive'], ['validate', '--changes']]) {
+  for (const args of [['change', 'validate', 'c-archive'], ['change', 'validate', '--all']]) {
     for (const json of [false, true]) {
       it.skipIf(process.platform === 'win32')(
         `reports an incomplete archive check without failing ${args.join(' ')}${json ? ' --json' : ''}`,
@@ -106,7 +103,7 @@ The system SHALL report the future state.
           const deltaFile = path.join(changesDir, 'c-archive', 'specs', 'widgets', 'spec.md');
           const delta = await fs.readFile(deltaFile, 'utf-8');
           await fs.writeFile(deltaFile, delta.replace('## MODIFIED Requirements', '## ADDED Requirements'));
-          const mainFile = path.join(testDir, 'openspec', 'specs', 'widgets', 'spec.md');
+          const mainFile = path.join(testDir, 'tspec', 'specs', 'widgets', 'spec.md');
           const missingFile = path.join(testDir, 'missing-spec.md');
           await fs.unlink(mainFile);
           await fs.symlink(missingFile, mainFile);

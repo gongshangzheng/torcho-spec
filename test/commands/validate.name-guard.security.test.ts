@@ -17,9 +17,9 @@ describe('validate --type name guard', () => {
 
   beforeEach(async () => {
     testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-validate-name-guard-'));
-    await fs.mkdir(path.join(testDir, 'openspec', 'changes'), { recursive: true });
-    await fs.mkdir(path.join(testDir, 'openspec', 'specs'), { recursive: true });
-    await fs.writeFile(path.join(testDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await fs.mkdir(path.join(testDir, 'tspec', 'changes'), { recursive: true });
+    await fs.mkdir(path.join(testDir, 'tspec', 'specs'), { recursive: true });
+    await fs.writeFile(path.join(testDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
     await fs.mkdir(path.join(testDir, 'secret'), { recursive: true });
     await fs.writeFile(path.join(testDir, 'secret', 'spec.md'), '# secret\n', 'utf-8');
   });
@@ -29,28 +29,28 @@ describe('validate --type name guard', () => {
   });
 
   it('refuses a traversing spec id', async () => {
-    const result = await runCLI(['validate', '../../secret', '--type', 'spec'], { cwd: testDir });
+    const result = await runCLI(['spec', 'validate', '../../secret'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Spec id must not be '..'");
+    expect(result.stderr).toContain("Unknown item '../../secret'");
   });
 
   it('refuses a Windows-separator traversing spec id', async () => {
-    const result = await runCLI(['validate', '..\\..\\secret', '--type', 'spec'], {
+    const result = await runCLI(['spec', 'validate', '..\\..\\secret'], {
       cwd: testDir,
     });
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('must not contain path separators');
+    expect(result.stderr).toContain("Unknown item '..\\..\\secret'");
   });
 
   it('still accepts a nested spec id', async () => {
     // Nested capabilities (specs/<area>/<capability>/spec.md, #1353) are legal,
     // so the guard runs per segment - rejecting every id containing a `/` would
-    // break them, including the hint `validate --specs` prints.
-    await fs.mkdir(path.join(testDir, 'openspec', 'specs', 'platform', 'widgets'), {
+    // break them, including the hint `spec validate --all` prints.
+    await fs.mkdir(path.join(testDir, 'tspec', 'specs', 'platform', 'widgets'), {
       recursive: true,
     });
     await fs.writeFile(
-      path.join(testDir, 'openspec', 'specs', 'platform', 'widgets', 'spec.md'),
+      path.join(testDir, 'tspec', 'specs', 'platform', 'widgets', 'spec.md'),
       [
         '# widgets',
         '',
@@ -68,23 +68,23 @@ describe('validate --type name guard', () => {
       ].join('\n')
     );
 
-    const result = await runCLI(['validate', 'platform/widgets', '--type', 'spec'], {
+    const result = await runCLI(['spec', 'validate', 'platform/widgets'], {
       cwd: testDir,
     });
     expect(result.exitCode).toBe(0);
   });
 
   it('refuses a traversing change name', async () => {
-    const result = await runCLI(['validate', '..', '--type', 'change'], { cwd: testDir });
+    const result = await runCLI(['change', 'validate', '..'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Change name must not be '..'");
+    expect(result.stderr).toContain("Unknown item '..'");
   });
 
   it('reports the refusal as JSON for a JSON run', async () => {
-    const result = await runCLI(['validate', '../../secret', '--type', 'spec', '--json'], {
+    const result = await runCLI(['spec', 'validate', '../../secret', '--json'], {
       cwd: testDir,
     });
     expect(result.exitCode).toBe(1);
-    expect(JSON.parse(result.stdout).status[0].code).toBe('invalid_item');
+    expect(JSON.parse(result.stdout).status[0].code).toBe('unknown_item');
   });
 });

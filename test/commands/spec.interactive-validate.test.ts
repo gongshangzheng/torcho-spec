@@ -7,7 +7,7 @@ describe('spec validate (interactive behavior)', () => {
   const projectRoot = process.cwd();
   const testDir = path.join(projectRoot, 'test-spec-validate-tmp');
   const specsDir = path.join(testDir, 'openspec', 'specs');
-  const bin = path.join(projectRoot, 'bin', 'openspec.js');
+  const bin = path.join(projectRoot, 'bin', 'tspec.js');
 
 
   beforeEach(async () => {
@@ -33,7 +33,9 @@ describe('spec validate (interactive behavior)', () => {
       } catch (e) { err = e; }
       expect(err).toBeDefined();
       expect(err.status).not.toBe(0);
-      expect(err.stderr.toString()).toContain('Missing required argument <spec-id>');
+      expect(err.stderr.toString()).toContain('Nothing to validate.');
+      expect(err.stderr.toString()).toContain('tspec spec validate --all');
+      expect(err.stderr.toString()).toContain('tspec spec validate <spec-id>');
     } finally {
       process.chdir(originalCwd);
       process.env = originalEnv;
