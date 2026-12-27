@@ -4,7 +4,6 @@ import { STORE_OPTION_DESCRIPTION, addCwdOption } from './root-option.js';
 import type {
   TaskAbortOptions,
   TaskAcceptOptions,
-  TaskBatchOptions,
   TaskCancelOptions,
   TaskCreateOptions,
   TaskCriterionAddOptions,
@@ -451,27 +450,6 @@ export function registerTaskCommand(
     await runTaskAction<TaskEvidenceOptions>(evidenceCmd, async (options) => {
       const { taskEvidenceCommand } = await import('../../commands/task.js');
       await taskEvidenceCommand(taskId, options);
-    });
-  });
-
-  const batchCmd = addMutationPreviewFlags(
-    addSharedOrgTaskFlags(
-      task
-        .command('batch')
-        .description('Apply one action to several leaf tasks as a single atomic, locked write')
-        .requiredOption('--action <action>', 'Batch gate to apply: start, cancel, or abort')
-        .option(
-          '--task <selector>',
-          'Stable leaf task selector id:<org-id> (repeatable)',
-          collectOption,
-          [] as string[]
-        )
-    )
-  );
-  batchCmd.action(async () => {
-    await runTaskAction<TaskBatchOptions>(batchCmd, async (options) => {
-      const { taskBatchCommand } = await import('../../commands/task.js');
-      await taskBatchCommand(options);
     });
   });
 

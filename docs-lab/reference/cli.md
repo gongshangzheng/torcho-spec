@@ -41,7 +41,7 @@ Your agent runs most of these during the workflow.
 
 | Command | What it does |
 |---|---|
-| [`tspec task`](#tspec-task) | Read, start, edit, evidence, and batch-close the leaf tasks of an Org change. |
+| [`tspec task`](#tspec-task) | Read, start, edit, and record evidence for the leaf tasks of an Org change. |
 
 **Multi-repo (beta)**
 
@@ -1586,7 +1586,6 @@ tspec task next --change add-rate-limit --runnable --waves
 tspec task next --change add-rate-limit --start --role executor
 tspec task show 1.2 --change add-rate-limit --json
 tspec task evidence 4.1 --result pass --report-file /tmp/report.md
-tspec task batch --action start --task id:0d1f… --task id:5c2a…
 ```
 
 **Subcommands**
@@ -1604,7 +1603,6 @@ tspec task batch --action start --task id:0d1f… --task id:5c2a…
 | `tag` | List, add, remove, or set explicit Org headline tags on one task. |
 | `start <selector>` | Start a task and print its scope before implementation. |
 | `evidence <task-id>` | Append verification evidence without changing state. |
-| `batch` | Apply one gate to several leaves in one atomic write. |
 | `submit <task-id>` | Submit a `DOING` task for independent acceptance (`DOING → VERIFY`). |
 | `accept <task-id>` | Accept a `VERIFY` task with `--recorder` distinct from `:DRIVER:` (`VERIFY → DONE`). |
 | `reject <task-id>` | Reject a `VERIFY` task back to `DOING` with `--reason` and `--recorder` (`VERIFY → DOING`). |
@@ -1690,26 +1688,6 @@ Report: /Users/you/reports/verify-4-2.md (7132 bytes, 148 lines)
 ```
 
 The path is absolute. A missing, unreadable, or empty report fails and writes nothing, so evidence is never half-recorded.
-
-### tspec task batch
-
-Applies one gate to two or more leaves as a single locked write.
-
-| Flag | Effect |
-|---|---|
-| `--action <start\|cancel\|abort>` | Batch gate to apply. Required. |
-| `--task <selector>` | Stable leaf selector `id:<org-id>`. Repeat once per member; at least one is required. |
-
-Positions are rejected: a batch must name identities it can re-resolve after the file changes, and `--task 4.1` fails with `batch_position_selector_rejected`. Members all succeed or none does. A rejected member returns `applied: false`, the per-item reason and fix, and leaves the file byte-identical. Success serializes once and writes once.
-
-```bash
-tspec task batch --change add-rate-limit --action start \
-  --task id:0d1f… --task id:5c2a… --preview
-```
-
-**Output**
-
-`--json` prints one document with `operation`, `action`, `preview`, `applied`, `changed`, `snapshotHash`, `previewHash`, `summary`, `diff`, `items`, and `details`, plus `error` when the batch was rejected and `sourcePath` and `root` for the resolved tree. `--preview` returns `applied: false` with the diff; pass its `previewHash` to `--preview-hash` to write only if the source still matches.
 
 ### tspec task create and tspec task edit
 
