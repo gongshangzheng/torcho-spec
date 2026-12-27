@@ -8,6 +8,7 @@ import {
   startOrgTaskGraphServer,
   type GlobalFsmGraph,
 } from '../../src/core/org-task-graph-serve.js';
+import { runCLI } from '../helpers/run-cli.js';
 
 const tempRoots: string[] = [];
 const runningServers: Array<{ close: () => Promise<void> }> = [];
@@ -142,5 +143,102 @@ describe('global FSM exposure in org-task-graph-serve', () => {
     const graphRes = await getJson(server.port, '/api/graph?change=sample-change');
     expect(graphRes.status).toBe(200);
     expect((graphRes.body as { graphs: GlobalFsmGraph[] }).graphs).toEqual(fsms);
+  });
+
+  it('matches tspec fsm list/show CLI outputs and preserves change/task terminal invariants', async () => {
+    const repoRoot = process.cwd();
+    const listRes = await runCLI(['fsm', 'list', '--json'], { cwd: repoRoot });
+    expect(listRes.exitCode, listRes.stdout + listRes.stderr).toBe(0);
+    const cliSlugs = (JSON.parse(listRes.stdout) as Array<{ slug: string }>).map((item) => item.slug).sort();
+
+    const server = await startOrgTaskGraphServer({
+      planningRoot: repoRoot,
+      changeNames: ['tspec-baseline-specs-and-fsm'],
+      initialChange: 'tspec-baseline-specs-and-fsm',
+      port: 0,
+    });
+    runningServers.push(server);
+
+    const fsmsRes = await getJson(server.port, '/api/fsms');
+    expect(fsmsRes.status).toBe(200);
+    const fsms = (fsmsRes.body as { fsms: GlobalFsmGraph[] }).fsms;
+    expect(fsms.map((graph) => graph.id)).toEqual(cliSlugs);
+    expect(cliSlugs).toEqual(['change', 'criterion-settlement', 'decision', 'task']);
+
+    for (const graph of fsms) {
+      const showRes = await runCLI(['fsm', 'show', graph.id, '--json'], { cwd: repoRoot });
+      expect(showRes.exitCode, showRes.stdout + showRes.stderr).toBe(0);
+      const shown = JSON.parse(showRes.stdout) as {
+        slug: string;
+        path: string;
+        mode: string;
+        lifecycle: string;
+        stateCount: number;
+        transitionCount: number;
+        states: Array<{ id: string }>;
+      };
+      expect(shown.slug).toBe(graph.id);
+      expect(shown.path).toBe(graph.path);
+      expect(shown.mode).toBe(graph.mode);
+      expect(shown.lifecycle).toBe(graph.lifecycle);
+      expect(shown.stateCount).toBe(graph.nodes.length);
+      expect(shown.transitionCount).toBe(graph.edges.length);
+      expect(shown.states.map((state) => state.id)).toEqual(graph.nodes.map((node) => node.id));
+    }
+
+    const changeGraph = fsms.find((graph) => graph.id === 'change')!;
+    const changeTerminalSources = changeGraph.edges
+      .filter((edge) => edge.to === '[*]')
+      .map((edge) => edge.from)
+      .sort();
+    expect(changeTerminalSources).toEqual(['ChangeCancelled', 'ChangeCompleted']);
+    const abortedTargets = changeGraph.edges
+      .filter((edge) => edge.from === 'ChangeAborted')
+      .map((edge) => edge.to)
+      .sort();
+    expect(abortedTargets).toEqual(['ChangeActive', 'ChangeCancelled']);
+
+    const taskGraph = fsms.find((graph) => graph.id === 'task')!;
+    const taskAbortedTargets = taskGraph.edges
+      .filter((edge) => edge.from === 'ABORTED')
+      .map((edge) => edge.to)
+      .sort();
+    expect(taskAbortedTargets).toEqual(['CANCELLED', 'DOING', 'TODO']);
+    const cancelledRecoveryTargets = taskGraph.edges
+      .filter((edge) => edge.from === 'CANCELLED' && edge.to !== '[*]')
+      .map((edge) => edge.to);
+    expect(cancelledRecoveryTargets).toEqual([]);
+  });
+
+  it('rejects broken cross-machine calls in loadGlobalFsmGraphs', async () => {
+    const root = await makeRoot();
+    const fsmsDir = path.join(root, 'tspec', 'fsms');
+    await fs.mkdir(fsmsDir, { recursive: true });
+    await fs.writeFile(
+      path.join(fsmsDir, 'agent.mmd'),
+      [
+        '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+        '%% id: 22222222-2222-4222-8222-222222222222',
+        'stateDiagram-v2',
+        '  [*] --> Running',
+        '  Running --> Done : HeadEnded',
+        '  Done --> [*]',
+      ].join('\n')
+    );
+    await fs.writeFile(
+      path.join(fsmsDir, 'node.mmd'),
+      [
+        '%% tspec-fsm: mode=full slug=node lifecycle=terminating',
+        '%% id: 11111111-1111-4111-8111-111111111111',
+        '%% ref: agent=22222222-2222-4222-8222-222222222222',
+        'stateDiagram-v2',
+        '  [*] --> Active',
+        '  Active --> Done : Finish / agent.MissingEvent',
+        '  Done --> [*]',
+      ].join('\n')
+    );
+    await expect(loadGlobalFsmGraphs(root)).rejects.toThrow(
+      /Invalid global FSM files[\s\S]*undeclared event "MissingEvent" on FSM "agent"/
+    );
   });
 });

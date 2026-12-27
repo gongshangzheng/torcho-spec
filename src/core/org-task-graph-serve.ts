@@ -16,7 +16,7 @@ import { resolveArtifactOutputPath, resolveSchema } from './artifact-graph/index
 import { resolveSchemaForChange } from '../utils/change-metadata.js';
 import { resolvePlanningDir } from './project-dir.js';
 import { readWikiCore, type WikiStartupInput } from './org-task-graph-wiki.js';
-import { checkStateMachineModel, type FsmLifecycle, type StateMachineTransition } from './model/index.js';
+import { checkCrossMachineCalls, checkStateMachineModel, type FsmLifecycle, type ParsedStateMachineModel, type StateMachineTransition } from './model/index.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 
 const IDENTITY = { product: 'OpenSpec', service: 'task-graph', protocol: 1 } as const;
@@ -79,6 +79,7 @@ export async function loadGlobalFsmGraphs(planningRoot: string): Promise<GlobalF
   }
 
   const graphs: GlobalFsmGraph[] = [];
+  const models: ParsedStateMachineModel[] = [];
   const invalid: string[] = [];
   for (const entry of entries) {
     if (!entry.name.toLowerCase().endsWith('.mmd')) continue;
@@ -105,6 +106,7 @@ export async function loadGlobalFsmGraphs(planningRoot: string): Promise<GlobalF
     }
 
     const { model } = validation;
+    models.push(model);
     const { slug, lifecycle, mode } = model.metadata;
     graphs.push({
       id: slug,
@@ -130,6 +132,11 @@ export async function loadGlobalFsmGraphs(planningRoot: string): Promise<GlobalF
         };
       }),
     });
+  }
+
+  for (const issue of checkCrossMachineCalls(models)) {
+    const relativePath = FileSystemUtils.toPosixPath(path.relative(planningDir, issue.path));
+    invalid.push(`${relativePath}:${issue.line ?? '?'}: ${issue.message}`);
   }
 
   if (invalid.length > 0) {
