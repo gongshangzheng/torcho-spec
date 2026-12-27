@@ -7,8 +7,8 @@ import { resolvePlanningRootPath } from './project-dir.js';
 import type { ValidationIssue } from './validation/types.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 
-export const AUTOMATION_FILENAME = 'auto.org';
-export const AUTOMATIONS_DIRNAME = 'automations';
+const AUTOMATION_FILENAME = 'auto.org';
+const AUTOMATIONS_DIRNAME = 'automations';
 
 export type AutomationPathApi = Pick<
   typeof path,
@@ -352,7 +352,7 @@ function toDisplayPath(filePath: string, baseDir?: string): string {
     : FileSystemUtils.toPosixPath(path.relative(baseDir, filePath));
 }
 
-export async function readAutomation(
+async function readAutomation(
   automationsDir: string,
   autoId: string,
   options: AutomationLoadOptions = {}
@@ -433,7 +433,7 @@ export async function readAutomationFile(
   return readAutomation(automationsDir, autoId, { baseDir: path.resolve(checkoutRoot) });
 }
 
-export async function listAutomationsIn(
+async function listAutomationsIn(
   automationsDir: string,
   options: AutomationLoadOptions = {}
 ): Promise<AutomationListResult> {

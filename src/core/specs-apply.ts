@@ -1530,7 +1530,7 @@ function readableOverview(skeleton: string, specName: string): string | null {
  * invents the Purpose for a brand-new main spec either way, and the author's
  * own wording beats a placeholder they then have to hand-edit.
  */
-export function buildSpecSkeleton(specFolderName: string, changeName: string, purpose?: string): string {
+function buildSpecSkeleton(specFolderName: string, changeName: string, purpose?: string): string {
   const titleBase = specFolderName;
   const purposeBody =
     purpose?.trim() ||

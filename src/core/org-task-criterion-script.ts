@@ -11,10 +11,10 @@ import {
 import { appendOrgTaskEvidence } from './parsers/org-task-criterion-writer.js';
 import { parseOrgTasksDocument } from './parsers/org-tasks.js';
 
-export const CRITERION_SCRIPT_VERDICTS = ['pass', 'fail', 'review'] as const;
+const CRITERION_SCRIPT_VERDICTS = ['pass', 'fail', 'review'] as const;
 export type CriterionScriptVerdict = (typeof CRITERION_SCRIPT_VERDICTS)[number];
 
-export const DEFAULT_SCRIPT_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
+const DEFAULT_SCRIPT_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
 const SCRIPT_VERDICT_SET: ReadonlySet<string> = new Set(CRITERION_SCRIPT_VERDICTS);
 const ALLOWED_OUTPUT_KEYS: ReadonlySet<string> = new Set(['verdict', 'evidence']);

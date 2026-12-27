@@ -185,7 +185,7 @@ export interface ResearchInstructions {
  * Carried in the JSON payload too, so agents driving the CLI with --json see
  * the same do-not-create signal as the text output.
  */
-export const SKIP_SPECS_INSTRUCTIONS_WARNING =
+const SKIP_SPECS_INSTRUCTIONS_WARNING =
   'This change declares skip_specs: true in .tspec.yaml (no spec-level behavior changes), so this artifact is skipped.\n' +
   'Do not create spec files - they will conflict with that marker. If requirements now change, remove skip_specs from .tspec.yaml and rerun this command.';
 

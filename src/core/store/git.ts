@@ -108,7 +108,7 @@ export async function gitHasUncommittedChanges(storeRoot: string): Promise<boole
  * Env vars that point git at a repository other than the one `-C` names.
  * Git sets some of them for hooks, so a CLI run from a hook inherits them.
  */
-export const GIT_REPO_LOCATION_ENV_VARS = [
+const GIT_REPO_LOCATION_ENV_VARS = [
   'GIT_DIR',
   'GIT_WORK_TREE',
   'GIT_INDEX_FILE',

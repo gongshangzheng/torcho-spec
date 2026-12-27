@@ -92,7 +92,7 @@ const APP_CORE_FAILURE_REASONS: readonly AppCoreFailureReason[] = [
   'active_core_fixed_failed',
 ];
 
-export function normalizeAppCoreFailureReason(value: string | undefined): AppCoreFailureReason {
+function normalizeAppCoreFailureReason(value: string | undefined): AppCoreFailureReason {
   return APP_CORE_FAILURE_REASONS.includes(value as AppCoreFailureReason)
     ? (value as AppCoreFailureReason)
     : 'active_core_fixed_failed';

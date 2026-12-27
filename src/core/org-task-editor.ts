@@ -932,7 +932,7 @@ type OrgTaskDispatchPropertyKey =
   | 'TO'
   | 'WORKTREE';
 
-export const ORG_TASK_PROPERTY_KEYS = [
+const ORG_TASK_PROPERTY_KEYS = [
   'files',
   'resources',
   'driver',
@@ -951,7 +951,7 @@ interface OrgTaskPropertyDefinition {
   mutexGroup?: 'target';
 }
 
-export const ORG_TASK_PROPERTY_DEFINITIONS: Readonly<
+const ORG_TASK_PROPERTY_DEFINITIONS: Readonly<
   Record<OrgTaskPropertyKey, OrgTaskPropertyDefinition>
 > = {
   files: { orgKey: 'FILES' },

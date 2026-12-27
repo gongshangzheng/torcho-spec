@@ -141,7 +141,7 @@ export function resolveValidationCacheRoot(
   return pathApi.join(resolveOpenSpecCacheRoot(options), 'validate');
 }
 
-export function computeValidationScopeHash(canonicalChangeDir: string): string {
+function computeValidationScopeHash(canonicalChangeDir: string): string {
   return createHash('sha256')
     .update(canonicalChangeDir, 'utf-8')
     .digest('hex')
@@ -180,7 +180,7 @@ export function canReuseValidationDomain(
   return true;
 }
 
-export function parseValidationCacheSnapshot(raw: string): ValidationCacheSnapshot | null {
+function parseValidationCacheSnapshot(raw: string): ValidationCacheSnapshot | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

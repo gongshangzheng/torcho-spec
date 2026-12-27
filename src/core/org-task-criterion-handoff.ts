@@ -53,7 +53,7 @@ export class CriterionHandoffError extends Error {
   }
 }
 
-export const FORBIDDEN_VERDICT_OVERRIDE_KEYS = [
+const FORBIDDEN_VERDICT_OVERRIDE_KEYS = [
   'attempt',
   'recorder',
   'parent',
@@ -353,7 +353,7 @@ export function computeCriterionSpecDigest(
   );
 }
 
-export function computeSubmissionSnapshotDigest(input: {
+function computeSubmissionSnapshotDigest(input: {
   readonly taskId: string;
   readonly criteria: readonly OrgTaskCriterion[];
   readonly scriptResults: readonly CriterionScriptExecutionResult[];
@@ -374,7 +374,7 @@ export function computeSubmissionSnapshotDigest(input: {
   return sha256Hex(JSON.stringify({ taskId: input.taskId, criteria: normalizedCriteria }));
 }
 
-export function assertNoForbiddenVerdictOverrides(raw: object): void {
+function assertNoForbiddenVerdictOverrides(raw: object): void {
   const record = raw as Record<string, unknown>;
   for (const key of FORBIDDEN_VERDICT_OVERRIDE_KEYS) {
     if (Object.hasOwn(record, key) && record[key] !== undefined) {
@@ -776,7 +776,7 @@ export function completeActiveVerifierWork(
   };
 }
 
-export function validateAuthenticatedVerifierSession(
+function validateAuthenticatedVerifierSession(
   session: AuthenticatedVerifierSession,
   input: {
     readonly taskId: string;
