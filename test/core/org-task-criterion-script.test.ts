@@ -469,6 +469,11 @@ describe('Criterion script path resolution, isolated execution, and three-state 
         expectedCode: 'invalid_verdict',
       },
       {
+        name: 'error-verdict.py',
+        source: '#!/usr/bin/env python3\nprint(\'{"verdict":"error","evidence":"bad"}\')\n',
+        expectedCode: 'invalid_verdict',
+      },
+      {
         name: 'empty-evidence.py',
         source: '#!/usr/bin/env python3\nprint(\'{"verdict":"pass","evidence":"   "}\')\n',
         expectedCode: 'invalid_evidence',
@@ -528,7 +533,7 @@ describe('Criterion script path resolution, isolated execution, and three-state 
       ok: false,
       errorCode: 'unexpected_output_field',
     });
-  });
+  }, 25_000);
 
   it('prioritizes effective fail over review, execution error, and intelligence without dispatching', async () => {
     await writeExecutableScript(

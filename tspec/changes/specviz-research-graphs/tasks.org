@@ -50,12 +50,23 @@ Verified at 72efecbe: packages/spec-viz/ now wires Research snapshots via src/co
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* TODO 接入 Core 投影与音频视图验收
+* DOING 接入 Core 投影与音频视图验收
 :PROPERTIES:
 :ID: 23060229-9098-4582-9bae-2fb59d1f55cd
 :HANDLE: core-projection-audio-acceptance
 :DEPENDS_ON: 053130a2-281d-4a2c-83ca-85470f1eaeb7
+:DRIVER: orca
 :END:
 复用 torcho-core runtime-node-graph，接入音频反例、复用阻断、停用变量、权限提示和 planned/pending 渲染。
 ** Criteria
 验证 ~执行图复用 Core runtime-node-graph~ 与 ~音频反例、复用、停用与权限视图~ 全部场景；确认 Specviz 不建运行状态、Core 不可用时失败关闭、验收计划不显示为实测完成。
+** Evidences
+*** [PARTIAL] 2026-12-27T02:05:50.253Z Core projection, contract validation, and spec-viz view updates landed on fa6b1ba0 (9/9 core tests pass); left in DOING pending external deps
+:PROPERTIES:
+:ID: 27864218-5d85-4cb7-a428-cdf6ecb7256b
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: fc1ba4e0af723e47c3ae81eada6e3bc4d45c40efea73664de977ceca524bbb26
+:RECORDED_AT: 2026-12-27T02:05:50.253Z
+:END:
+At fa6b1ba0, src/core/research/research-graph-projection.ts, packages/spec-viz/src/contract/research.ts, packages/spec-viz/src/views/research.tsx, packages/spec-viz/src/viewer/styles.css, and tests implement fail-closed Core runtime-node-graph validation, EXP variable projection (attention.cross_frame.enabled), planned/pending measurement markers, candidate REFUTES edge review_pending->review_confirmed status without marking HYP refuted early, and stopped/reuse-blocked CONC gating without leaking replacementConcId before conclusion.reuse authorization. Unmocked test/core/research/research-graph-projection.test.ts passed 9/9; pnpm run build, pnpm exec tsc --noEmit, and ~tspec change validate specviz-research-graphs --strict --no-cache~ passed. External gaps keeping this leaf in DOING: packages/spec-viz/node_modules is absent in this checkout (excluded from pnpm-workspace.yaml), so packages/spec-viz/test/views/research.test.tsx (react-dom/server) and packages/spec-viz tsc could not execute locally; live torcho-core orchestration/runtime-node-graph RPC node.graph / CLI ~torcho get <node_uuid> --graph~ resides in the external torcho-core repository.

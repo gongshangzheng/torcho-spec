@@ -146,6 +146,7 @@ export interface ExperimentStateEvent {
 
 const EXP_STATE_SET: ReadonlySet<string> = new Set(EXP_STATES);
 const HYP_STATE_SET: ReadonlySet<string> = new Set(HYP_STATES);
+const GATE_NAME_SET: ReadonlySet<string> = new Set(EXPERIMENT_GATE_NAMES);
 const GATE_OUTCOME_SET: ReadonlySet<string> = new Set(EXPERIMENT_GATE_OUTCOMES);
 const EXPERIMENT_RESULT_SET: ReadonlySet<string> = new Set(EXPERIMENT_RESULTS);
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -370,6 +371,10 @@ function requireGates(
   authorizationRef: string
 ): readonly ExperimentGate[] {
   const provided = gates ?? [];
+  const unknownGate = provided.find((gate) => !GATE_NAME_SET.has(gate.name));
+  if (unknownGate !== undefined) {
+    throw new ExperimentFsmError('gate_failed', `EXP does not accept unknown gate '${unknownGate.name}'`);
+  }
   const accepted: ExperimentGate[] = [];
   for (const name of EXPERIMENT_GATE_NAMES) {
     const matching = provided.filter((gate) => gate.name === name);

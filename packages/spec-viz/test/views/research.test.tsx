@@ -254,4 +254,47 @@ describe('ResearchGraphsView and contract validation', () => {
       error: { code: 'dangling-reference', path: '$.research.graphs.knowledge.edges[1].to' },
     });
   });
+
+  it('renders audio variable, review_pending REFUTES candidate, planned/pending badges, and reuse-blocked CONC without leaking replacement', () => {
+    const replacementId = 'f4444444-4444-4444-8444-444444444444';
+    const payload = buildPayload();
+    if (payload.graphs.knowledge.status === 'open') {
+      (payload.graphs.knowledge.nodes as unknown as Record<string, unknown>[])[1] = {
+        id: EXP_ID,
+        type: 'EXP',
+        title: 'EXP-1',
+        scope: ['audio-attention'],
+        state: 'planned',
+        variable: 'attention.cross_frame.enabled true -> false',
+        measurementStatus: 'planned',
+        displayStatus: 'valid',
+      };
+      (payload.graphs.knowledge.nodes as unknown as Record<string, unknown>[])[2] = {
+        id: CONC_ID,
+        type: 'CONC',
+        title: 'CONC-1',
+        scope: ['audio-attention'],
+        reuseStatus: 'stopped/reuse-blocked',
+        reuseMissingPermission: 'conclusion.reuse',
+        reuseAdjudicator: 'owner',
+        displayStatus: 'valid',
+      };
+      (payload.graphs.knowledge.edges as unknown as Record<string, unknown>[]).push({
+        from: EXP_ID,
+        to: HYP_A_ID,
+        kind: 'REFUTES',
+        displayStatus: 'review_pending',
+      });
+    }
+    const viewState = setResearchGraphOpen(createDefaultResearchViewState(), 'knowledge', true);
+    const html = renderToStaticMarkup(<ResearchGraphsView research={payload} viewState={viewState} />);
+
+    expect(html).toContain('experiment variable: attention.cross_frame.enabled true -&gt; false');
+    expect(html).toContain('data-measurement-status="planned"');
+    expect(html).toContain('data-reuse-status="stopped/reuse-blocked"');
+    expect(html).toContain('Missing permission: conclusion.reuse');
+    expect(html).toContain('Adjudicator: owner');
+    expect(html).toContain('data-display-status="review_pending"');
+    expect(html).not.toContain(replacementId);
+  });
 });

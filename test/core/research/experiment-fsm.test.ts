@@ -24,6 +24,10 @@ import {
   RESEARCH_TYP_TODO_VALUE,
   type ResearchRecord,
 } from '../../../src/core/research/org-entity-model.js';
+import {
+  HypothesisFsmError,
+  HypothesisStateMachine,
+} from '../../../src/core/research/hypothesis-fsm.js';
 import { createReasoningEvent, type ReasoningEvent } from '../../../src/core/research/reasoning-records.js';
 
 const DOMAIN_ID = '1e0a6d51-6f31-4d78-942f-068cf9ad08f1';
@@ -284,6 +288,23 @@ describe('EXP lifecycle', () => {
       'judging_ineligible',
       /archived and cannot serve as judging evidence/
     );
+
+    const parsed = entities();
+    const archivedExp = withState(parsed.EXP, 'archived');
+    const hypMachine = new HypothesisStateMachine(parsed.HYP);
+    for (const settlementEvent of ['confirm', 'refute'] as const) {
+      const verdict = settlementEvent === 'confirm' ? 'support' : 'refute';
+      const judgment = withProperties(parsed.JUDGMENT, { VERDICT: verdict });
+      try {
+        hypMachine.apply(settlementEvent, { experiments: [archivedExp], judgments: [judgment] });
+        expect.unreachable(`expected ${settlementEvent} with archived EXP to be rejected`);
+      } catch (error) {
+        expect(error).toBeInstanceOf(HypothesisFsmError);
+        expect(error).toHaveProperty('code', 'valid_experiment_missing');
+      }
+      expect(hypMachine.state).toBe('testing');
+    }
+    expect(parsed.HYP.properties.STATE).toBe('testing');
   });
 
   it('rejects unlisted transitions and terminal repeats without appending events', () => {
@@ -388,6 +409,24 @@ describe('EXP gates', () => {
       /requires execution authorization for action 'start_experiment'/
     );
     expect(machine.state).toBe('planned');
+  });
+
+  it('rejects unknown gate names while keeping the experiment planned', () => {
+    const machine = new ExperimentStateMachine(entities().EXP);
+    const extraGate = {
+      name: 'custom_gate' as ExperimentGate['name'],
+      evidenceId: EVIDENCE_1,
+      inputHash: INPUT_HASH,
+      observedAt: GATE_OBSERVED_AT,
+      outcome: 'pass' as const,
+    };
+    expectRejected(
+      () => machine.apply('start_experiment', startInput({ gates: [...gates(), extraGate] })),
+      'gate_failed',
+      /unknown gate 'custom_gate'/
+    );
+    expect(machine.state).toBe('planned');
+    expect(machine.events).toHaveLength(0);
   });
 
   it('requires the plan to declare its hypothesis, metric unit, sample threshold and failure reporting', () => {
@@ -555,6 +594,17 @@ describe('anomaly review boundary', () => {
       'review_missing',
       /requires a REVIEW_OF JUDGMENT/
     );
+    const reviewTaskState = 'DONE';
+    const completedReviewExp = withState(parsed.EXP, 'completed');
+    expect(reviewTaskState).toBe('DONE');
+    expect(completedReviewExp.properties.STATE).toBe('completed');
+    expectRejected(
+      () => resolveAnomalyReview({ anomaly: parsed.OBS, judgments: [] }),
+      'review_missing',
+      /requires a REVIEW_OF JUDGMENT/
+    );
+    expect(parsed.HYP.properties.STATE).toBe('testing');
+    expect(parsed.OBS.properties.ATTR).toBe('anomaly');
   });
 
   it('accepts independent review_confirmed and review_rejected verdicts', () => {

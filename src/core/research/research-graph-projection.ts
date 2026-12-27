@@ -87,6 +87,25 @@ export interface ExpRuntimeLink {
   readonly authorizationRef: string;
 }
 
+export interface ConclusionReuseProjection {
+  readonly concId: string;
+  readonly targetVersion: string;
+  readonly authorizationRef: string;
+  readonly authorized: boolean;
+  readonly adjudicator?: string;
+  readonly replacementConcId?: string;
+}
+
+export type KnowledgeEdgeDisplayStatus =
+  | 'valid'
+  | 'review_pending'
+  | 'review_confirmed'
+  | 'review_rejected';
+
+export interface ProjectedKnowledgeEdge extends ReasoningRelationEdge {
+  readonly displayStatus?: KnowledgeEdgeDisplayStatus;
+}
+
 export interface RuntimeNodeView {
   readonly id: string;
   readonly state: string;
@@ -120,6 +139,7 @@ export interface WorktreeResearchBaseline {
   readonly questionDagEdges?: readonly QuestionDagEdge[];
   readonly bodyLinks?: readonly BodyLinkProjection[];
   readonly expRuntimeLinks?: readonly ExpRuntimeLink[];
+  readonly conclusionReuse?: readonly ConclusionReuseProjection[];
 }
 
 export interface ProjectedCrossGraphLink {
@@ -156,6 +176,12 @@ export interface ProjectedKnowledgeNode {
   readonly title: string;
   readonly scope: readonly string[];
   readonly state?: string;
+  readonly variable?: string;
+  readonly measurementStatus?: 'planned' | 'pending';
+  readonly reuseStatus?: 'stopped/reuse-blocked' | 'authorized';
+  readonly reuseMissingPermission?: 'conclusion.reuse';
+  readonly reuseAdjudicator?: string;
+  readonly replacementConcId?: string;
   readonly displayStatus: 'valid' | 'review_pending' | 'review_confirmed' | 'review_rejected' | 'needs_reverification';
   readonly collapsed: boolean;
 }
@@ -201,7 +227,7 @@ export interface OpenKnowledgeGraphProjection {
   readonly worktreeRoot: string;
   readonly baselineRef: string;
   readonly nodes: readonly ProjectedKnowledgeNode[];
-  readonly edges: readonly ReasoningRelationEdge[];
+  readonly edges: readonly ProjectedKnowledgeEdge[];
   readonly crossGraphLinks: readonly ProjectedCrossGraphLink[];
   readonly foldedUnauthorized: readonly FoldedUnauthorizedEdge[];
   readonly unauthorizedCounts: Readonly<Partial<Record<CrossGraphRelationKind, number>>>;
@@ -244,6 +270,8 @@ export type CrossGraphNavigationResult =
       readonly kind: CrossGraphRelationKind;
       readonly code: 'authorization_missing';
       readonly adjudicator?: string;
+      readonly missingPermission?: string;
+      readonly reuseStatus?: 'stopped/reuse-blocked';
     }
   | {
       readonly status: 'blocked';
@@ -420,6 +448,79 @@ function deriveKnowledgeDisplayStatus(
   if (review === 'review_confirmed') return 'review_confirmed';
   if (review === 'review_rejected') return 'review_rejected';
   return 'valid';
+}
+
+function deriveMeasurementStatus(
+  record: ResearchRecord,
+  anomalyReviews: ReadonlyMap<string, AnomalyReviewStatus>
+): 'planned' | 'pending' | undefined {
+  if (record.type === 'EXP' && record.properties.STATE === 'planned') return 'planned';
+  if (record.type === 'JUDGMENT') {
+    const verdict = record.properties.VERDICT?.trim();
+    if (!verdict || verdict === 'pending') return 'pending';
+  }
+  if (record.type === 'OBS' && anomalyReviews.get(normalizeId(record.uuid)) === 'pending_review') {
+    return 'pending';
+  }
+  return undefined;
+}
+
+function buildConclusionReuseMap(
+  baseline: WorktreeResearchBaseline
+): Map<string, ConclusionReuseProjection> {
+  const map = new Map<string, ConclusionReuseProjection>();
+  for (const entry of baseline.conclusionReuse ?? []) {
+    map.set(normalizeId(entry.concId), entry);
+  }
+  return map;
+}
+
+function collectKnowledgeEdges(
+  baseline: WorktreeResearchBaseline,
+  visibleIds: ReadonlySet<string>
+): ProjectedKnowledgeEdge[] {
+  const edges: ProjectedKnowledgeEdge[] = [];
+  const seen = new Set<string>();
+  const recordEdge = (edge: ProjectedKnowledgeEdge): void => {
+    const key = `${normalizeId(edge.from)}::${edge.kind}::${normalizeId(edge.to)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    edges.push(edge);
+  };
+
+  for (const edge of baseline.graph.relations) {
+    const from = normalizeId(edge.from);
+    const to = normalizeId(edge.to);
+    if (!visibleIds.has(from) || !visibleIds.has(to)) continue;
+    const review = edge.kind === 'REFUTES' ? baseline.graph.anomalyReviews.get(from) : undefined;
+    recordEdge({
+      ...edge,
+      ...(review === 'review_confirmed'
+        ? { displayStatus: 'review_confirmed' as const }
+        : {}),
+    });
+  }
+
+  for (const [id, record] of baseline.graph.entities) {
+    if (record.type !== 'OBS' || record.properties.ATTR !== 'anomaly') continue;
+    if (!visibleIds.has(id)) continue;
+    const review = baseline.graph.anomalyReviews.get(id);
+    if (review !== 'pending_review' && review !== 'review_rejected') continue;
+    const rawTargets = record.properties.REFUTES;
+    if (!rawTargets) continue;
+    for (const rawTarget of rawTargets.split(',')) {
+      const targetId = normalizeId(rawTarget.trim());
+      if (!targetId || !visibleIds.has(targetId)) continue;
+      recordEdge({
+        from: id,
+        to: targetId,
+        kind: 'REFUTES',
+        displayStatus: review === 'pending_review' ? 'review_pending' : 'review_rejected',
+      });
+    }
+  }
+
+  return edges;
 }
 
 function recordUnauthorizedFold(
@@ -686,16 +787,40 @@ export function openResearchGraph(
   if (graph === 'knowledge') {
     const nodes: ProjectedKnowledgeNode[] = [];
     const visibleIds = new Set<string>();
+    const reuseMap = buildConclusionReuseMap(baseline);
     for (const [id, record] of baseline.graph.entities) {
       if (record.type === 'QUESTION') continue;
       if (!canReadRecord(reader, record, domainMap)) continue;
       visibleIds.add(id);
+      const variable = record.type === 'EXP' ? record.properties.VARIABLE?.trim() || undefined : undefined;
+      const measurementStatus = deriveMeasurementStatus(record, baseline.graph.anomalyReviews);
+      const reuse = record.type === 'CONC' ? reuseMap.get(id) : undefined;
+      const reuseFields: Pick<
+        ProjectedKnowledgeNode,
+        'reuseStatus' | 'reuseMissingPermission' | 'reuseAdjudicator' | 'replacementConcId'
+      > = reuse === undefined
+        ? {}
+        : reuse.authorized
+          ? {
+              reuseStatus: 'authorized',
+              ...(reuse.replacementConcId === undefined
+                ? {}
+                : { replacementConcId: normalizeId(reuse.replacementConcId) }),
+            }
+          : {
+              reuseStatus: 'stopped/reuse-blocked',
+              reuseMissingPermission: 'conclusion.reuse',
+              ...(reuse.adjudicator === undefined ? {} : { reuseAdjudicator: reuse.adjudicator }),
+            };
       nodes.push({
         id,
         type: record.type,
         title: record.title,
         scope: record.scope,
         state: record.type === 'HYP' || record.type === 'EXP' ? record.properties.STATE : undefined,
+        ...(variable === undefined ? {} : { variable }),
+        ...(measurementStatus === undefined ? {} : { measurementStatus }),
+        ...reuseFields,
         displayStatus: deriveKnowledgeDisplayStatus(
           record,
           baseline.graph.anomalyReviews,
@@ -707,9 +832,7 @@ export function openResearchGraph(
           record.scope.some((scope) => collapsedSubgraphs.has(scope)),
       });
     }
-    const allEdges: ReasoningRelationEdge[] = baseline.graph.relations.filter(
-      (edge) => visibleIds.has(normalizeId(edge.from)) && visibleIds.has(normalizeId(edge.to))
-    );
+    const allEdges = collectKnowledgeEdges(baseline, visibleIds);
     const visibleEdges = allEdges.filter(
       (edge) =>
         !collapsedNodes.has(normalizeId(edge.from)) &&
@@ -774,6 +897,12 @@ export interface ResearchKnowledgeSnapshotNode {
   readonly title: string;
   readonly scope: readonly string[];
   readonly state?: string;
+  readonly variable?: string;
+  readonly measurementStatus?: 'planned' | 'pending';
+  readonly reuseStatus?: 'stopped/reuse-blocked' | 'authorized';
+  readonly reuseMissingPermission?: 'conclusion.reuse';
+  readonly reuseAdjudicator?: string;
+  readonly replacementConcId?: string;
   readonly displayStatus: ProjectedKnowledgeNode['displayStatus'];
 }
 
@@ -793,7 +922,7 @@ export type ResearchGraphSnapshotEntry =
       readonly status: 'open';
       readonly graph: 'knowledge';
       readonly nodes: readonly ResearchKnowledgeSnapshotNode[];
-      readonly edges: readonly ReasoningRelationEdge[];
+      readonly edges: readonly ProjectedKnowledgeEdge[];
       readonly crossGraphLinks: readonly ProjectedCrossGraphLink[];
       readonly foldedUnauthorized: readonly FoldedUnauthorizedEdge[];
       readonly unauthorizedCounts: Readonly<Partial<Record<CrossGraphRelationKind, number>>>;
@@ -838,12 +967,31 @@ function toSnapshotEntry(projection: ResearchGraphProjection): ResearchGraphSnap
     return {
       status: 'open',
       graph: 'knowledge',
-      nodes: projection.nodes.map(({ id, type, title, scope, state, displayStatus }) => ({
+      nodes: projection.nodes.map(({
+        id,
+        type,
+        title,
+        scope,
+        state,
+        variable,
+        measurementStatus,
+        reuseStatus,
+        reuseMissingPermission,
+        reuseAdjudicator,
+        replacementConcId,
+        displayStatus,
+      }) => ({
         id,
         type,
         title,
         scope,
         ...(state === undefined ? {} : { state }),
+        ...(variable === undefined ? {} : { variable }),
+        ...(measurementStatus === undefined ? {} : { measurementStatus }),
+        ...(reuseStatus === undefined ? {} : { reuseStatus }),
+        ...(reuseMissingPermission === undefined ? {} : { reuseMissingPermission }),
+        ...(reuseAdjudicator === undefined ? {} : { reuseAdjudicator }),
+        ...(replacementConcId === undefined ? {} : { replacementConcId }),
         displayStatus,
       })),
       edges: projection.edges,
@@ -935,6 +1083,21 @@ export function navigateCrossGraph(
       message: `source '${sourceId}' is missing or unauthorized`,
       adjudicator: reader.adjudicator,
     };
+  }
+
+  if (kind === 'conc_criterion') {
+    const reuse = buildConclusionReuseMap(baseline).get(normalizedSource);
+    if (reuse !== undefined && !reuse.authorized) {
+      return {
+        status: 'folded',
+        sourceId: normalizedSource,
+        kind,
+        code: 'authorization_missing',
+        adjudicator: reuse.adjudicator ?? reader.adjudicator,
+        missingPermission: 'conclusion.reuse',
+        reuseStatus: 'stopped/reuse-blocked',
+      };
+    }
   }
 
   const { links, folded } = collectCrossGraphLinks(baseline, reader, domainMap, runtimeSnapshot);
