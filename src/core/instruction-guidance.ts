@@ -57,7 +57,7 @@ export interface InstructionGuidanceSummary {
 
 export const OUTPUT_BUDGET_LIMIT = 30;
 
-export function instructionKeyFromSource(source: InstructionGuidanceSource): string {
+function instructionKeyFromSource(source: InstructionGuidanceSource): string {
   const relative = FileSystemUtils.toPosixPath(path.relative(source.root, source.file));
   return `${relative}${source.line ? `:${source.line}` : ''}`;
 }

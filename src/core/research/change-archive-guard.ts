@@ -20,7 +20,7 @@ import {
   type ReasoningGraphResult,
 } from './reasoning-records.js';
 
-export const RESEARCH_ARCHIVE_CHECKS = [
+const RESEARCH_ARCHIVE_CHECKS = [
   'plan_mode',
   'graph',
   'research_closure',
@@ -29,7 +29,7 @@ export const RESEARCH_ARCHIVE_CHECKS = [
   'lock',
 ] as const;
 
-export const RESEARCH_ARCHIVE_STEPS = [
+const RESEARCH_ARCHIVE_STEPS = [
   ...RESEARCH_ARCHIVE_CHECKS,
   'publish_generation',
   'move_change',

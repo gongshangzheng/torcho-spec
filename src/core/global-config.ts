@@ -255,7 +255,7 @@ export function saveGlobalConfig(config: GlobalConfig, options: SaveGlobalConfig
 }
 
 /** The bytes `saveGlobalConfig` writes, for a caller that only plans the write. */
-export function serializeGlobalConfig(config: GlobalConfig): string {
+function serializeGlobalConfig(config: GlobalConfig): string {
   return JSON.stringify(config, null, 2) + '\n';
 }
 

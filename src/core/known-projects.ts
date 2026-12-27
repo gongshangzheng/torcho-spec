@@ -22,7 +22,7 @@ import {
 import { resolvePlanningDir } from './config.js';
 import { getGlobalDataDir } from './global-config.js';
 
-export const KNOWN_PROJECTS_FILE_NAME = 'projects.json';
+const KNOWN_PROJECTS_FILE_NAME = 'projects.json';
 
 /** Far more than any real list; a larger file is not one this CLI wrote. */
 const MAX_LIST_BYTES = 1024 * 1024;

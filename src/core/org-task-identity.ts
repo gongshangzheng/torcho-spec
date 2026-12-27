@@ -1,7 +1,7 @@
 import { toKebabCase } from './id.js';
 import type { OrgTask, OrgTasksDocument } from './parsers/org-tasks.js';
 
-export const ORG_TASK_SHORT_ID_MIN_LENGTH = 8;
+const ORG_TASK_SHORT_ID_MIN_LENGTH = 8;
 
 /** Positions describe the current document tree, never the persisted identity. */
 export function orgTaskPosition(parentPosition: string | undefined, siblingIndex: number): string {

@@ -157,7 +157,7 @@ for (const tool of AI_TOOLS) {
  * Named wherever a tool lookup comes up empty, so "my tool isn't here" is never
  * a dead end (#653).
  */
-export const UNIVERSAL_TOOL_ID = 'agents';
+const UNIVERSAL_TOOL_ID = 'agents';
 
 /** The universal target's entry, or undefined if it was removed from AI_TOOLS. */
 export function getUniversalTool(): AIToolOption | undefined {

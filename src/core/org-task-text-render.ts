@@ -71,7 +71,7 @@ function findClosing(text: string, marker: string, start: number): number {
 }
 
 /** Parse Org inline syntax into inert data; consumers must render text as text nodes. */
-export function parseOrgTaskInline(text: string): OrgTaskInlineNode[] {
+function parseOrgTaskInline(text: string): OrgTaskInlineNode[] {
   const result: OrgTaskInlineNode[] = [];
   let plain = '';
   const flush = (): void => {

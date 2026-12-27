@@ -17,7 +17,7 @@ import type {
 } from './org-task-graph-store.js';
 import type { StoreDiagnostic } from './store/errors.js';
 
-export const ORG_TASK_WRITABLE_EVIDENCE_RESULTS = [
+const ORG_TASK_WRITABLE_EVIDENCE_RESULTS = [
   'pass',
   'fail',
   'partial',

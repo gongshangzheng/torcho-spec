@@ -7,7 +7,7 @@ import { FileSystemUtils } from '../utils/file-system.js';
 import type { StoreDiagnostic } from './store/errors.js';
 import { formatZodIssues } from './zod-issues.js';
 
-export const CHANGE_DECISIONS_FILENAME = 'decisions.yaml';
+const CHANGE_DECISIONS_FILENAME = 'decisions.yaml';
 export const CHANGE_DECISIONS_FORMAT_VERSION = 2 as const;
 
 export const DECISION_DECIDERS = ['planner_or_coordinator', 'human'] as const;
@@ -27,7 +27,7 @@ export const DECISION_BLOCKER_SOURCES = [
 ] as const;
 export type DecisionBlockerSource = (typeof DECISION_BLOCKER_SOURCES)[number];
 
-export const DECISION_OUTCOMES = ['decided', 'escalated_to_human'] as const;
+const DECISION_OUTCOMES = ['decided', 'escalated_to_human'] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
 
 const MIN_SLUG_LENGTH = 3;
@@ -129,7 +129,7 @@ const NeedsYouIdSchema = z
     message: 'must match needs-you-<seq> (positive integer without leading zeros)',
   });
 
-export const DecisionOptionSchema = z
+const DecisionOptionSchema = z
   .object({
     slug: DecisionSlugSchema,
     summary: NonEmptyTrimmedStringSchema,
@@ -138,7 +138,7 @@ export const DecisionOptionSchema = z
 
 export type DecisionOption = z.infer<typeof DecisionOptionSchema>;
 
-export const PendingDecisionSchema = z
+const PendingDecisionSchema = z
   .object({
     id: RecordUuidSchema,
     node_id: NonEmptyTrimmedStringSchema.optional(),
@@ -235,7 +235,7 @@ export const PendingDecisionSchema = z
 
 export type PendingDecision = z.infer<typeof PendingDecisionSchema>;
 
-export const DecidedDecisionHistoryEntrySchema = z
+const DecidedDecisionHistoryEntrySchema = z
   .object({
     outcome: z.literal('decided'),
     node_id: NonEmptyTrimmedStringSchema.optional(),
@@ -280,7 +280,7 @@ export const DecidedDecisionHistoryEntrySchema = z
 
 export type DecidedDecisionHistoryEntry = z.infer<typeof DecidedDecisionHistoryEntrySchema>;
 
-export const EscalatedDecisionHistoryEntrySchema = z
+const EscalatedDecisionHistoryEntrySchema = z
   .object({
     outcome: z.literal('escalated_to_human'),
     node_id: NonEmptyTrimmedStringSchema.optional(),
@@ -297,7 +297,7 @@ export const EscalatedDecisionHistoryEntrySchema = z
 
 export type EscalatedDecisionHistoryEntry = z.infer<typeof EscalatedDecisionHistoryEntrySchema>;
 
-export const DecisionHistoryEntrySchema = z.discriminatedUnion('outcome', [
+const DecisionHistoryEntrySchema = z.discriminatedUnion('outcome', [
   DecidedDecisionHistoryEntrySchema,
   EscalatedDecisionHistoryEntrySchema,
 ]);
@@ -379,7 +379,7 @@ export function validateDecisionSlug(slug: string, decisionsPath = CHANGE_DECISI
   return slug;
 }
 
-export function validateNeedsYouId(
+function validateNeedsYouId(
   value: string,
   decisionsPath = CHANGE_DECISIONS_FILENAME
 ): string {

@@ -2,7 +2,7 @@
  * The one kebab id grammar. Store ids and change ids
  * all share it.
  */
-export const KEBAB_ID_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const KEBAB_ID_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 export function isKebabId(value: string): boolean {
   return KEBAB_ID_REGEX.test(value);
