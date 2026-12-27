@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* VERIFY Research Org 解析与类型分流
+* DONE Research Org 解析与类型分流
 :PROPERTIES:
 :ID: 180f3521-122c-4058-9756-bdb6beb17a56
 :HANDLE: research-org-parse-routing
@@ -22,6 +22,25 @@
 :RECORDED_AT: 2026-12-25T16:38:01.560Z
 :END:
 At 1924593d, research Org parsing reads file-level TYP_TODO, types ENTRY headings by keyword, isolates research files from task statistics, and rejects duplicate type declarations while preserving IDs across hierarchy changes. test/core/research/org-entity-model.test.ts passed in a 3-file 43-test run; entity field and reference validation remains TODO.
+*** [PASS] 2026-12-27T01:58:37.508Z Independent verifier (research-batch-verifier) PASS on 72efecbe (org-entity-model 26/26, CLI suite 52/52)
+:PROPERTIES:
+:ID: ff934c94-c49a-41ae-9d55-f75a3d6550b2
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 9875de95e76c0fff237b3b2a74998c4196eb2c4ef19c3666e7fcdcd1303223ea
+:RECORDED_AT: 2026-12-27T01:58:37.508Z
+:END:
+Verified at 72efecbe: src/core/research/org-entity-model.ts and src/core/parsers/org-tasks.ts share hasResearchTypTodoDeclaration. ** EXP 音频注意力层消融实验 is typed EXP and excluded from task parsing/statistics; duplicate type declarations (:TYPE: EXP and double keywords) and native task keywords in research files are rejected; ordinary projects without research.enabled/#+TYP_TODO: stay isolated from Research entities and guidance. pnpm test test/core/research/ passed 14/14 files (212/212 tests; org-entity-model.test.ts 26/26); CLI/command suite passed 5/5 files (52/52 tests, including research-guidance-isolation.test.ts); ~tspec change validate research-org-entity-model --strict --no-cache~ passed.
+*** [PASS] 2026-12-27T01:58:38.030Z Accepted by research-batch-verifier
+:PROPERTIES:
+:ID: 84c5c955-9c9a-49be-8525-1dd9f342e965
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 9875de95e76c0fff237b3b2a74998c4196eb2c4ef19c3666e7fcdcd1303223ea
+:RECORDED_AT: 2026-12-27T01:58:38.030Z
+:RECORDER: research-batch-verifier
+:END:
+Accepted by research-batch-verifier after independent verification.
 * TODO 实体字段、状态与引用校验
 :PROPERTIES:
 :ID: 3dbcbb63-49c9-4b56-a8fe-f7cb5497414e
