@@ -732,4 +732,137 @@ describe('tspec change archive for native Org workflow', () => {
     expect(legacyRes.exitCode).toBe(1);
     await expect(fs.stat(legacyDir)).resolves.toBeDefined();
   });
+
+  it('emits changes.active and downstream startable net deltas on change archive in JSON and text modes', async () => {
+    const upstreamId = '11111111-1111-4111-8111-111111111111';
+    const downstreamId = '22222222-2222-4222-8222-222222222222';
+    const upstreamTextId = '33333333-3333-4333-8333-333333333333';
+    const downstreamTextId = '44444444-4444-4444-8444-444444444444';
+
+    const twoStartableLeaves = [
+      '#+TITLE: Tasks',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
+      '#+TODO: TODO DOING | DONE CANCELLED',
+      '',
+      '* TODO Leaf one',
+      ':PROPERTIES:',
+      ':ID: leaf-1',
+      ':END:',
+      '** Criteria',
+      'Check one.',
+      '',
+      '* TODO Leaf two',
+      ':PROPERTIES:',
+      ':ID: leaf-2',
+      ':END:',
+      '** Criteria',
+      'Check two.',
+      '',
+    ].join('\n');
+
+    const writeLifecycleMeta = (
+      dir: string,
+      id: string,
+      slug: string,
+      dependsOn: string[] = []
+    ): Promise<void> =>
+      fs.writeFile(
+        path.join(dir, '.tspec.yaml'),
+        [
+          `id: ${id}`,
+          `slug: ${slug}`,
+          'state: active',
+          'schema: spec-driven-org',
+          'created: 2026-12-27',
+          'skip_specs: true',
+          ...(dependsOn.length > 0
+            ? ['depends_on:', ...dependsOn.map((dep) => `  - ${dep}`)]
+            : []),
+          '',
+        ].join('\n'),
+        'utf-8'
+      );
+
+    const upstreamDir = await scaffoldOrgChange('upstream', '', buildVerifiedTasksOrg());
+    await fs.rm(path.join(upstreamDir, 'specs'), { recursive: true, force: true });
+    await writeLifecycleMeta(upstreamDir, upstreamId, 'upstream');
+
+    const downstreamDir = await scaffoldOrgChange('audio-attention', '', twoStartableLeaves);
+    await fs.rm(path.join(downstreamDir, 'specs'), { recursive: true, force: true });
+    await writeLifecycleMeta(downstreamDir, downstreamId, 'audio-attention', [upstreamId]);
+
+    const jsonRes = await runCLI(
+      ['change', 'archive', 'upstream', '-y', '--skip-specs', '--no-validate', '--json'],
+      { cwd }
+    );
+    expect(jsonRes.exitCode, jsonRes.stdout + jsonRes.stderr).toBe(0);
+    const jsonPayload = JSON.parse(jsonRes.stdout) as {
+      archive: { change: string; archivedAs: string };
+      changes?: {
+        active?: { before: number; after: number };
+        byChange?: Record<string, { startable?: { before: number; after: number }; leafCount?: unknown }>;
+      };
+    };
+    expect(jsonPayload.changes).toEqual({
+      active: { before: 2, after: 1 },
+      byChange: {
+        'audio-attention': {
+          startable: { before: 0, after: 2 },
+        },
+      },
+    });
+    const archivedMeta = await fs.readFile(
+      path.join(cwd, 'tspec', 'changes', 'archive', jsonPayload.archive.archivedAs, '.tspec.yaml'),
+      'utf-8'
+    );
+    expect(archivedMeta).toMatch(/^state:\s*completed$/m);
+
+    const upstreamTextDir = await scaffoldOrgChange('upstream-text', '', buildVerifiedTasksOrg());
+    await fs.rm(path.join(upstreamTextDir, 'specs'), { recursive: true, force: true });
+    await writeLifecycleMeta(upstreamTextDir, upstreamTextId, 'upstream-text');
+
+    const downstreamTextDir = await scaffoldOrgChange('downstream-text', '', twoStartableLeaves);
+    await fs.rm(path.join(downstreamTextDir, 'specs'), { recursive: true, force: true });
+    await writeLifecycleMeta(downstreamTextDir, downstreamTextId, 'downstream-text', [upstreamTextId]);
+
+    const textRes = await runCLI(
+      ['change', 'archive', 'upstream-text', '-y', '--skip-specs', '--no-validate'],
+      { cwd }
+    );
+    expect(textRes.exitCode, textRes.stdout + textRes.stderr).toBe(0);
+    expect(textRes.stdout).toContain('Active changes: 3 → 2');
+    expect(textRes.stdout).toContain('downstream-text');
+    expect(textRes.stdout).toContain('Startable: 0 → 2');
+  });
+
+  it('omits changes summary when change archive fails before committing', async () => {
+    const blockedDir = await scaffoldOrgChange(
+      'blocked-archive',
+      '',
+      '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Unfinished\n:PROPERTIES:\n:ID: u1\n:END:\n'
+    );
+    await fs.rm(path.join(blockedDir, 'specs'), { recursive: true, force: true });
+    await fs.writeFile(
+      path.join(blockedDir, '.tspec.yaml'),
+      [
+        'id: 55555555-5555-4555-8555-555555555555',
+        'slug: blocked-archive',
+        'state: active',
+        'schema: spec-driven-org',
+        'created: 2026-12-27',
+        'skip_specs: true',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+
+    const res = await runCLI(
+      ['change', 'archive', 'blocked-archive', '-y', '--skip-specs', '--json'],
+      { cwd }
+    );
+    expect(res.exitCode).toBe(1);
+    const payload = JSON.parse(res.stdout) as { archive: null; changes?: unknown };
+    expect(payload.archive).toBeNull();
+    expect(payload.changes).toBeUndefined();
+  });
 });
