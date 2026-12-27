@@ -1,6 +1,7 @@
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 export const WORKFLOW_ID = '.github/workflows/targeted-windows-verification.yml';
@@ -199,7 +200,8 @@ function parseCli(argv) {
 }
 
 const isCliExecution = process.argv[1] !== undefined
-  && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+  && existsSync(path.resolve(process.argv[1]))
+  && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(path.resolve(process.argv[1]));
 if (isCliExecution) {
   const { command, input } = parseCli(process.argv.slice(2));
   if (command === 'start-stage') {
