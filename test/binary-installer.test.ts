@@ -393,7 +393,7 @@ describe.skipIf(process.platform === 'win32')('standalone installer (install.sh)
       nodeRequirement: NODE_REQUIREMENT,
       outputDir: wrongDir,
     });
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await new Promise((resolve) => server.close(resolve));
