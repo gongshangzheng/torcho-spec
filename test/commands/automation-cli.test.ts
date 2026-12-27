@@ -136,7 +136,7 @@ describe('tspec automation CLI', () => {
     expect(idleText.stdout).toContain('Nodes (0):\n  (none)\n');
   });
 
-  it('shows a compact automation by default and expands properties with --full', async () => {
+  it('shows a compact automation definition and rejects removed --full flag', async () => {
     const compact = await runCLI(['automation', 'show', 'nightly-check', '--json'], { cwd });
     expect(compact.exitCode, compact.stderr).toBe(0);
     expect(JSON.parse(compact.stdout)).toEqual({
@@ -153,20 +153,6 @@ describe('tspec automation CLI', () => {
       ],
     });
 
-    const full = await runCLI(['automation', 'show', 'nightly-check', '--full', '--json'], { cwd });
-    expect(full.exitCode, full.stderr).toBe(0);
-    const fullPayload = JSON.parse(full.stdout);
-    expect(fullPayload.properties).toEqual({
-      ID: ROOT_ID,
-      TRIGGER: 'cron 0 2 * * *',
-      ENABLED: 'true',
-    });
-    expect(fullPayload.nodes[0].properties).toEqual({
-      ID: COMMAND_NODE_ID,
-      KIND: 'command',
-      CMD: 'scripts/check.sh',
-    });
-
     const compactText = await runCLI(['automation', 'show', 'nightly-check'], { cwd });
     expect(compactText.exitCode, compactText.stderr).toBe(0);
     expect(compactText.stdout).toContain('Trigger: cron 0 2 * * *');
@@ -174,10 +160,13 @@ describe('tspec automation CLI', () => {
     expect(compactText.stdout).toContain(`  ${COMMAND_NODE_ID}: Run check script`);
     expect(compactText.stdout).not.toContain(':CMD:');
 
+    const fullJson = await runCLI(['automation', 'show', 'nightly-check', '--full', '--json'], { cwd });
+    expect(fullJson.exitCode).toBe(1);
+    expect(JSON.parse(fullJson.stdout).status[0]?.code).toBe('unknown_option');
+
     const fullText = await runCLI(['automation', 'show', 'nightly-check', '--full'], { cwd });
-    expect(fullText.exitCode, fullText.stderr).toBe(0);
-    expect(fullText.stdout).toContain('  :TRIGGER: cron 0 2 * * *');
-    expect(fullText.stdout).toContain('    :CMD: scripts/check.sh');
+    expect(fullText.exitCode).toBe(1);
+    expect(fullText.stderr).toContain("unknown option '--full'");
   });
 
   it('reports property path, line, and property name for invalid definitions', async () => {
@@ -774,7 +763,7 @@ describe('tspec automation CLI', () => {
         if (showId === undefined) {
           return;
         }
-        const cliShow = await runCLI(['automation', 'show', showId, '--json', '--full'], {
+        const cliShow = await runCLI(['automation', 'show', showId, '--json'], {
           cwd: root,
           ...(options.env ? { env: options.env } : {}),
         });
@@ -788,19 +777,17 @@ describe('tspec automation CLI', () => {
           title: loaded.definition.title,
           trigger: loaded.definition.trigger,
           enabled: loaded.definition.enabled,
-          properties: loaded.definition.properties,
+          nodeCount: loaded.definition.nodes.length,
         });
         expect(
-          payload.nodes.map((node: { id: string; line: number; properties: unknown }) => ({
+          payload.nodes.map((node: { id: string; line: number }) => ({
             id: node.id,
             line: node.line,
-            properties: node.properties,
           }))
         ).toEqual(
           loaded.definition.nodes.map((node) => ({
             id: node.id,
             line: node.line,
-            properties: node.properties,
           }))
         );
       });

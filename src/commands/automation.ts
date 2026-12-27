@@ -13,7 +13,6 @@ export interface AutomationListOptions {
 }
 
 export interface AutomationShowOptions {
-  full?: boolean;
   json?: boolean;
   store?: string;
 }
@@ -32,7 +31,6 @@ export interface AutomationShowNode {
   title: string;
   keyword?: string;
   line: number;
-  properties?: Record<string, string>;
 }
 
 export interface AutomationShowOutput {
@@ -44,7 +42,6 @@ export interface AutomationShowOutput {
   enabled: boolean;
   nodeCount: number;
   nodes: AutomationShowNode[];
-  properties?: Record<string, string>;
 }
 
 export async function automationListCommand(options: AutomationListOptions = {}): Promise<void> {
@@ -112,7 +109,6 @@ export async function automationShowCommand(
   }
 
   const { definition } = automation;
-  const full = options.full === true;
   const output: AutomationShowOutput = {
     id: automation.id,
     path: automation.relativePath,
@@ -126,9 +122,7 @@ export async function automationShowCommand(
       title: node.title,
       ...(node.keyword !== undefined ? { keyword: node.keyword } : {}),
       line: node.line,
-      ...(full ? { properties: node.properties } : {}),
     })),
-    ...(full ? { properties: definition.properties } : {}),
   };
 
   if (options.json) {
@@ -141,12 +135,6 @@ export async function automationShowCommand(
   console.log(`Definition ID: ${output.definitionId}`);
   console.log(`Trigger: ${formatAutomationTrigger(output.trigger)}`);
   console.log(`Enabled: ${output.enabled}`);
-  if (output.properties) {
-    console.log('Properties:');
-    for (const [key, value] of Object.entries(output.properties)) {
-      console.log(`  :${key}: ${value}`);
-    }
-  }
   console.log(`Nodes (${output.nodeCount}):`);
   if (output.nodes.length === 0) {
     console.log('  (none)');
@@ -154,10 +142,5 @@ export async function automationShowCommand(
   }
   for (const node of output.nodes) {
     console.log(`  ${node.id}: ${node.title}`);
-    if (node.properties) {
-      for (const [key, value] of Object.entries(node.properties)) {
-        console.log(`    :${key}: ${value}`);
-      }
-    }
   }
 }
