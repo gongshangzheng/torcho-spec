@@ -89,6 +89,10 @@ export const realFileOps: UpdateFileOps = {
     await fs.promises.rm(dirPath, { recursive: true, force: true });
   },
   async removeEmptyDirectory(dirPath) {
+    const stats = await fs.promises.lstat(dirPath);
+    if (!stats.isDirectory()) {
+      throw new Error(`Not a directory: ${dirPath}`);
+    }
     await fs.promises.rmdir(dirPath);
   },
   async linkSkill(linkPath, targetDir) {
