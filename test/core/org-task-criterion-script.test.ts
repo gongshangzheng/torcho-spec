@@ -253,8 +253,10 @@ describe('Criterion script path resolution, isolated execution, and three-state 
       expect(noInputResult.kind).toBe('verdict');
       if (noInputResult.kind !== 'verdict') return;
       expect(noInputResult.inputSha256).toBeNull();
-      expect(JSON.parse(noInputResult.evidence)).toEqual({
-        cwd: realWorktreeRoot,
+      const noInputPayload = JSON.parse(noInputResult.evidence);
+      expect(await fs.realpath(noInputPayload.cwd)).toBe(realWorktreeRoot);
+      expect(noInputPayload).toEqual({
+        cwd: noInputPayload.cwd,
         args: [],
         stdin: '',
         has_leak: false,
@@ -277,8 +279,10 @@ describe('Criterion script path resolution, isolated execution, and three-state 
       expect(withInputResult.kind).toBe('verdict');
       if (withInputResult.kind !== 'verdict') return;
       expect(withInputResult.inputSha256).toBe(sha256(Buffer.from(expectedSerialized, 'utf-8')));
-      expect(JSON.parse(withInputResult.evidence)).toEqual({
-        cwd: realWorktreeRoot,
+      const withInputPayload = JSON.parse(withInputResult.evidence);
+      expect(await fs.realpath(withInputPayload.cwd)).toBe(realWorktreeRoot);
+      expect(withInputPayload).toEqual({
+        cwd: withInputPayload.cwd,
         args: [],
         stdin: expectedSerialized,
         has_leak: false,
@@ -610,8 +614,8 @@ describe('Criterion script path resolution, isolated execution, and three-state 
     );
     await writeExecutableScript(
       changeDir,
-      'review.sh',
-      '#!/bin/sh\nprintf \'%s\\n\' \'{"verdict":"review","evidence":"check manually"}\'\n'
+      'review.py',
+      '#!/usr/bin/env python3\nprint(\'{"verdict":"review","evidence":"check manually"}\')\n'
     );
 
     const cSlow = addOrgTaskCriterion({
@@ -628,7 +632,7 @@ describe('Criterion script path resolution, isolated execution, and three-state 
       taskId: 'task-script-1',
       title: 'Review',
       body: 'Review.',
-      verifier: 'script:review.sh',
+      verifier: 'script:review.py',
     });
     const cIntel = addOrgTaskCriterion({
       content: cReview.content,
