@@ -1,6 +1,6 @@
-# OpenSpec Scripts
+# Torcho Spec Scripts
 
-Utility scripts for OpenSpec maintenance and development.
+Utility scripts for Torcho Spec maintenance and development.
 
 ## update-flake.sh
 
@@ -73,8 +73,8 @@ Validates package version consistency before publishing.
 
 ## binary/
 
-Builds the standalone `openspec` executables (no Node.js needed), the default
-way users install OpenSpec. `.github/workflows/binaries.yml` cross-compiles
+Builds the standalone `tspec` executables (no Node.js needed), the default
+way users install Torcho Spec. `.github/workflows/binaries.yml` cross-compiles
 every asset on Linux, tests each on its own OS and CPU, and attaches them to
 each published release as `.tar.gz` archives (`.zip` on Windows) with
 `SHA256SUMS`. The installers are served from main.
@@ -91,6 +91,6 @@ each published release as `.tar.gz` archives (`.zip` on Windows) with
 pnpm build
 bun scripts/binary/build.mjs                    # this machine
 bun scripts/binary/build.mjs --all              # every release asset
-bash scripts/binary/smoke.sh dist-bin/openspec-<asset>
-bash scripts/binary/e2e.sh dist-bin/openspec-<asset>
+bash scripts/binary/smoke.sh dist-bin/tspec-<asset>
+bash scripts/binary/e2e.sh dist-bin/tspec-<asset>
 ```

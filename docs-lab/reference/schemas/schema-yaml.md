@@ -22,12 +22,12 @@ OpenSpec checks three places for that directory. The first match wins.
 |---|---|
 | **1. Project** | `<project>/tspec/schemas/<name>/` |
 | **2. User, macOS and Linux** | `~/.local/share/tspec/schemas/<name>/` |
-| **2. User, Windows** | `%LOCALAPPDATA%\openspec\schemas\<name>\` |
+| **2. User, Windows** | `%LOCALAPPDATA%\tspec\schemas\<name>\` |
 | **3. Package** | The schemas installed with the CLI |
 
 If `XDG_DATA_HOME` is set, the user directory moves to `$XDG_DATA_HOME/tspec/schemas/<name>/` on every platform.
 
-The directory name is the lookup key used by `--schema`, `config.yaml`, and [`.openspec.yaml`](../configuration/change-metadata.md#schema). If the `name` field differs from the directory name, OpenSpec still uses the directory name for lookup.
+The directory name is the lookup key used by `--schema`, `config.yaml`, and [`.tspec.yaml`](../configuration/change-metadata.md#schema). If the `name` field differs from the directory name, OpenSpec still uses the directory name for lookup.
 
 [`tspec schema which <name>`](../cli.md#openspec-schema-which) prints the active directory and any lower-priority copies it hides.
 
