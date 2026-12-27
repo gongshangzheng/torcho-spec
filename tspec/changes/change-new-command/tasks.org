@@ -3,10 +3,11 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* TODO Read the current CLI surface and create the change record
+* DOING Read the current CLI surface and create the change record
 :PROPERTIES:
 :ID: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c001
 :HANDLE: read-cli-create-record
+:DRIVER: orca
 :END:
 核对 origin/main 基准、工作树状态、AGENTS.md、现有 ~new change~ 注册、~change~ 组注册、共享创建实现与现有测试，并记录本次小型 CLI 合同变更。
 
@@ -18,6 +19,16 @@
 :VERIFIER: intelligence
 :END:
 ~git rev-parse HEAD~ 与 ~git rev-parse origin/main~ 均为 ~094182b1~，~tspec doctor --json~ 报告本工作树根健康；~tspec change show change-new-command --json~ 能读取本 Change。
+** Evidences
+*** [PARTIAL] 2026-12-27T01:58:33.180Z Audit complete on 72efecbe; blocked on stale literal baseline pin 094182b1 (334 commits behind main)
+:PROPERTIES:
+:ID: 0e66f11e-6bf3-404a-9ec7-56da3668cc9c
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 442c34ae9959a1c27d7e3fcd021b130b70430146a1c854f2a074c3adf9e5d0d5
+:RECORDED_AT: 2026-12-27T01:58:33.180Z
+:END:
+Audited change-new-command/read-cli-create-record on main 72efecbe19bfb7d20d0890fcc01888991cc1ccd1 (clean worktree). Criterion literally requires ~git rev-parse HEAD~ and origin/main to equal 094182b1; actual HEAD and origin/main are both 72efecbe (094182b160824bbe03ca05d6614ba14bb14ebc26 is an ancestor 334 commits behind). Other checks pass: ~tspec doctor --json~ reports root.healthy true with status []; ~tspec change show change-new-command --json~ reports state active, progress 0/5, startable 1, taskIssues []. Implementation status: commit 018002c5 already migrated change new into src/cli/commands/change.ts, removed top-level new in src/cli/index.ts (assertRemovedNewCommand), updated src/cli/commands/root-option.ts and src/cli/command-definitions/registry.ts, and synced skills/tspec/SKILL.md and .agents/skills/tspec/SKILL.md; commit 68dc3c1e migrated .openspec.yaml to .tspec.yaml; change-new-template-contract added --clarified and --artifacts. Live CLI probes exit 0 for change new --help and change --help, and exit 1 (unknown command new) for new change demo and new --help. Verification on 72efecbe: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, vitest passed for change-new-template-contract (4/4), artifact-workflow (107/107), skillssh-parity (3/3), schema (44/44), github-copilot-cloud-agent (43/43), org-emphasis (4/4), and research suites (18 files, 254/254); pre-existing unrelated failures observed in test/core/templates/explore.test.ts:26 (1 suite error) and test/commands/global-default-schema.test.ts (3/4 failed reading legacy openspec/). Leaving in DOING with partial evidence pending coordinator/owner decision to re-baseline or close superseded change-new-command tasks.
 
 * TODO Move the creation entry into the change group
 :PROPERTIES:

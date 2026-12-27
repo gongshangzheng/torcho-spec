@@ -3,14 +3,25 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* TODO 核对 Research 根架构与九包引用
+* DOING 核对 Research 根架构与九包引用
 :PROPERTIES:
 :ID: b7996d17-3fc7-49a7-a06d-be83fbb6fea3
 :HANDLE: research-root-nine-packages
+:DRIVER: orca
 :END:
 核对根提案、设计与规范中的启用算法、包边界、术语、跨实体流转和九个具名引用，确保子包没有重定义根边界。
-** Criterion
+** Criteria
 验证 ~可选 Research 与普通软件隔离~、~九个具名子包职责闭合~、~跨实体全流程与知识状态分层~ 与 ~历史、当前适用与纠正~ 全部场景；逐包核对引用、能力名、Answer 投影、OBS 复核、音频注意力消融示例和普通软件隔离边界。
+** Evidences
+*** [PARTIAL] 2026-12-27T01:59:00.659Z Audit complete on 72efecbe; blocked on cross-package drift (research-change-workflow publish lock and reasoning-evidence-records L117)
+:PROPERTIES:
+:ID: 59d3f72a-971a-4cae-9964-97a11a0cbf54
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: cfd96b405ce78ba86a84f529127062235b7fd15529e8282788d254f0ee027d8f
+:RECORDED_AT: 2026-12-27T01:59:00.659Z
+:END:
+Audited torcho-research/research-root-nine-packages against all nine named child changes on main 72efecbe19bfb7d20d0890fcc01888991cc1ccd1. Closed package inventory (zero 10th research-* package): research-domain-and-question (research/domain-question), research-org-entity-model (research/org-entity-model), research-hypothesis-experiment-fsm (research/hypothesis-experiment-fsm), reasoning-evidence-records (reasoning-record-model, reasoning-record-query, reasoning-record-guidance), lean-inference-kernel (research/lean-inference-kernel-interface), research-change-workflow (research/change-workflow), research-acceptance-integration (research/acceptance-integration), research-cli-and-guidance (research/cli-guidance), and specviz-research-graphs (research/specviz-graphs). Blocking contradictions found: (1) research-change-workflow (proposal.org, design.org, specs/research-change-workflow/spec.org L23/L59/L62/L69, fsms/research-change.mmd, tasks.org marked DONE 2/2) still mandates exclusive publish lock, active manifest generation, commit journal, and lock recovery, directly contradicting reasoning-evidence-records (specs/reasoning-record-model/spec.org L285/L300, design.org, proposal.org) and commit 2b1ade04 which removed src/core/research/research-publication.ts; (2) reasoning-evidence-records/specs/reasoning-record-model/spec.org L117 still says anomaly OBS has no new HYP via FROM instead of missing independent REVIEW_OF review_confirmed JUDGMENT, contradicting L53/L57, research-org-entity-model, and research-hypothesis-experiment-fsm. Additional drifts: (3) torcho-research/design.org, research-acceptance-integration/{proposal,design,spec}.org, and research-change-workflow/design.org cite task-criterion-evidence-contract as another repo even though tspec/changes/task-criterion-evidence-contract/ exists in torcho-spec; (4) reasoning-evidence-records/{proposal,design}.org still cite baseline 217fed0a and draft-only status despite tasks DONE 7/7; (5) research-acceptance-integration/specs/research-acceptance/spec.org L40 states authorization_missing on explicit QUESTION/CONC read (compatible only when disclosure policy allows per research-cli-and-guidance unknown_entity rule). Also fixed heading typo Criterion -> Criteria on this task (line 13) so ~tspec task evidence~ could parse acceptance criteria and compute CRITERIA_SHA256. External open items remain accurate: lean-inference-kernel task 2 (TODO, Lean/Datalog runtimes) and specviz-research-graphs task 2 (TODO, torcho-core runtime-node-graph contract). Audio attention ablation example remains planned with no fabricated measurements; ordinary software isolation (research.enabled, research_root_missing, plugin rejection) is implemented in src/core/research/{change-workflow,query-guidance,research-guidance}.ts. Verification: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, research vitest 18/18 files 254/254 tests passed (zero mocks), org-emphasis 4/4 passed. Leaving in DOING with partial evidence until cross-package spec contradictions are reconciled.
 * TODO 跨包一致性与归档计划复核
 :PROPERTIES:
 :ID: 5edf0dc0-b858-4b6d-bfa4-dd50d4a806ef
