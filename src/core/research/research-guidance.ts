@@ -88,7 +88,7 @@ export function formatResearchEntityDefinitions(
     .join('\n');
 }
 
-export const RESEARCH_RELATION_PROPERTIES: ReadonlySet<string> = new Set([
+const RESEARCH_RELATION_PROPERTIES: ReadonlySet<string> = new Set([
   'FROM',
   'ASSUMES',
   'BY',

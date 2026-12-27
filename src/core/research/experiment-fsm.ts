@@ -11,11 +11,11 @@ export const AUTHORITATIVE_EXP_FSM_PATH =
   'tspec/changes/research-hypothesis-experiment-fsm/fsms/experiment.mmd' as const;
 
 export const EXP_STATES = ['planned', 'running', 'completed', 'archived', 'aborted'] as const;
-export const EXP_TERMINAL_STATES = ['completed', 'archived', 'aborted'] as const;
+const EXP_TERMINAL_STATES = ['completed', 'archived', 'aborted'] as const;
 
 export type ExperimentState = (typeof EXP_STATES)[number];
 
-export const EXP_EVENTS = [
+const EXP_EVENTS = [
   'start_experiment',
   'complete_experiment',
   'archive_experiment',
@@ -76,7 +76,7 @@ export class ExperimentFsmError extends Error {
   }
 }
 
-export const EXPERIMENT_GATE_NAMES = [
+const EXPERIMENT_GATE_NAMES = [
   'acceptance_plan',
   'audit_smoke',
   'capacity_environment',
@@ -85,7 +85,7 @@ export const EXPERIMENT_GATE_NAMES = [
 
 export type ExperimentGateName = (typeof EXPERIMENT_GATE_NAMES)[number];
 
-export const EXPERIMENT_GATE_OUTCOMES = ['pass', 'fail', 'timeout'] as const;
+const EXPERIMENT_GATE_OUTCOMES = ['pass', 'fail', 'timeout'] as const;
 
 export type ExperimentGateOutcome = (typeof EXPERIMENT_GATE_OUTCOMES)[number];
 
@@ -118,7 +118,7 @@ export interface ExperimentAuthorization {
   readonly action: string;
 }
 
-export const EXPERIMENT_RESULTS = ['positive', 'negative'] as const;
+const EXPERIMENT_RESULTS = ['positive', 'negative'] as const;
 
 export type ExperimentResult = (typeof EXPERIMENT_RESULTS)[number];
 

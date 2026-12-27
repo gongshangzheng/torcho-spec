@@ -38,8 +38,8 @@ const COMMON_OPTIONAL_FIELDS = ['SOURCE', 'AUTHOR_ID', 'READERS'] as const;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-export const RESEARCH_SOURCE_REPO_REGEX = /^repo:[^:]+:.+@\S+$/u;
-export const RESEARCH_SOURCE_ARTIFACT_REGEX = /^artifact:[^:@]+@\S+$/u;
+const RESEARCH_SOURCE_REPO_REGEX = /^repo:[^:]+:.+@\S+$/u;
+const RESEARCH_SOURCE_ARTIFACT_REGEX = /^artifact:[^:@]+@\S+$/u;
 
 export type ResearchSourceKind = 'repo' | 'artifact';
 

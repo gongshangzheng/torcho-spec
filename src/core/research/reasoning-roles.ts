@@ -6,7 +6,7 @@ import {
 } from './org-entity-model.js';
 import type { ReasoningEvent } from './reasoning-records.js';
 
-export const CLAIM_CARRIER_TYPES: ReadonlySet<ResearchEntityType> = new Set([
+const CLAIM_CARRIER_TYPES: ReadonlySet<ResearchEntityType> = new Set([
   'DEF',
   'AXIOM',
   'OBS',
