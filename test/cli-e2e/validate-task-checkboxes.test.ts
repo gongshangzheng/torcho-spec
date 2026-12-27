@@ -83,6 +83,17 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
     projectDir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-task-checkboxes-e2e-'));
     await write('tspec/config.yaml', 'schema: spec-driven\n');
 
+    await write(
+      'tspec/changes/bullet-tasks/.tspec.yaml',
+      [
+        'schema: spec-driven',
+        'id: 01950000-0000-7000-8000-000000000011',
+        'slug: bullet-tasks',
+        'state: active',
+        'created: "2026-01-01"',
+        '',
+      ].join('\n')
+    );
     await write('tspec/changes/bullet-tasks/specs/tasks/spec.md', validDelta);
     await write(
       'tspec/changes/bullet-tasks/tasks.md',
@@ -145,7 +156,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
     const result = await runCLI(['change', 'list'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toMatch(/bullet-tasks\s+No tasks/);
+    expect(result.stdout).toMatch(/bullet-tasks\s+0\/0/);
   });
 
   it('keeps the warning non-blocking without --strict', async () => {
