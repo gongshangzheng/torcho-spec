@@ -33,6 +33,7 @@ version=$("$bin" --version)
 "$bin" init --scope project --tools claude > /dev/null
 [ -f .claude/skills/tspec/SKILL.md ] || fail "Claude cannot read the tspec skill"
 [ -f tspec/config.yaml ] || fail "init did not write tspec/config.yaml"
+grep -q 'schema: spec-driven-org' tspec/config.yaml || fail "init did not configure spec-driven-org"
 "$bin" change new demo --clarified --artifacts proposal,specs,design,tasks > /dev/null
 "$bin" change show demo --artifacts --json | grep -q '"id": "proposal"' || fail "change show --artifacts did not report proposal"
 "$bin" instructions proposal --change demo --detail template | grep -q '#+TITLE: Proposal' || fail "instructions missing the proposal template"
