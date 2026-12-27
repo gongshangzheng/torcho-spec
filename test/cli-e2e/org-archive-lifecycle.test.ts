@@ -228,13 +228,13 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       expect(started.exitCode, started.stdout + started.stderr).toBe(0);
     };
 
-    // Exercise status, instructions, list, and strict validate
-    const statusRes = await runCLI(
-      ['status', '--change', 'org-life', '--store', 'org-store', '--json'],
+    // Exercise change show --artifacts, instructions, list, and strict validate
+    const showRes = await runCLI(
+      ['change', 'show', 'org-life', '--artifacts', '--store', 'org-store', '--json'],
       { cwd: nestedCwd, env }
     );
-    expect(statusRes.exitCode, statusRes.stdout + statusRes.stderr).toBe(0);
-    expect(JSON.parse(statusRes.stdout).schemaName).toBe('custom-org');
+    expect(showRes.exitCode, showRes.stdout + showRes.stderr).toBe(0);
+    expect(JSON.parse(showRes.stdout).changes[0].artifacts.map((a: { id: string }) => a.id)).toContain('tasks');
 
     const applyInstr = await runCLI(
       ['instructions', 'apply', '--change', 'org-life', '--store', 'org-store', '--detail', 'orgTaskPath', '--json'],
