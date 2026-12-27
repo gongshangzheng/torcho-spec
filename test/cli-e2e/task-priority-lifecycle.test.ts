@@ -552,9 +552,27 @@ describe('tspec task-priority full lifecycle e2e', () => {
       '2026-01-02T00:00:00Z'
     );
 
-    const recent = await runJson<{ changes: ChangeListEntry[] }>(['change', 'list', '--json']);
-    expect(recent.changes.map((entry) => entry.name)).toEqual(['bad-meta', 'good-meta']);
+    await writeChange(
+      'bad-priority',
+      '00000000-0000-4000-8000-000000000099',
+      ['priority: urgent'],
+      TASKS_HEADER,
+      '2026-01-03T00:00:00Z'
+    );
+
+    const recent = await runJson<{
+      changes: ChangeListEntry[];
+      warnings?: Array<{ code: string; name: string; message: string }>;
+    }>(['change', 'list', '--json']);
+    expect(recent.changes.map((entry) => entry.name)).toEqual(['bad-priority', 'good-meta']);
     expect(recent.changes.every((entry) => !('priority' in entry))).toBe(true);
+    expect(recent.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'invalid_lifecycle_metadata',
+        name: 'bad-meta',
+        message: expect.stringContaining('mystery_key'),
+      })
+    );
 
     const byName = await runJson<{ changes: ChangeListEntry[] }>([
       'change',
@@ -563,7 +581,7 @@ describe('tspec task-priority full lifecycle e2e', () => {
       'name',
       '--json',
     ]);
-    expect(byName.changes.map((entry) => entry.name)).toEqual(['bad-meta', 'good-meta']);
+    expect(byName.changes.map((entry) => entry.name)).toEqual(['bad-priority', 'good-meta']);
     expect(byName.changes.every((entry) => !('priority' in entry))).toBe(true);
 
     const status = await runCLI(['status', '--change', 'bad-meta', '--json'], { cwd: rootDir });
@@ -579,7 +597,7 @@ describe('tspec task-priority full lifecycle e2e', () => {
     ]) {
       const failed = await runCLI(args, { cwd: rootDir });
       expect(failed.exitCode).not.toBe(0);
-      expect(failed.stdout + failed.stderr).toContain('bad-meta');
+      expect(failed.stdout + failed.stderr).toContain('bad-priority');
       expect(failed.stdout + failed.stderr).toContain(METADATA_FILENAME);
       expect(failed.stdout + failed.stderr).toContain('high, normal, low');
       expect(failed.stdout).not.toContain('good-meta');

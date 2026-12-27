@@ -18,6 +18,12 @@ it('reads Org tasks from a nested working directory without changing the Markdow
     expect(init.exitCode, init.stdout + init.stderr).toBe(0);
     await fs.mkdir(nested, { recursive: true });
     const markdown = (await run(['change', 'new', 'markdown-change', '--clarified', '--schema', 'spec-driven'], root)).change;
+    const markdownMeta = await fs.readFile(markdown.metadataPath, 'utf-8');
+    await fs.writeFile(
+      markdown.metadataPath,
+      markdownMeta.replace(/^state: planning$/m, 'state: active'),
+      'utf-8'
+    );
     const org = (await run(['change', 'new', 'org-change', '--clarified', '--schema', 'spec-driven-org'], root)).change;
     await fs.writeFile(
       org.metadataPath,

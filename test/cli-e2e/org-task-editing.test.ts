@@ -312,7 +312,16 @@ it('creates a brand-new spec-driven-org change with Day-0 check-id/create using 
     const freshTasksPath = path.join(freshChange.path, 'tasks.org');
 
     const initialList = await runJson(['change', 'list']);
-    expect(initialList.changes).toEqual([
+    expect(initialList.changes).toEqual([]);
+    expect(initialList.counts).toEqual({ active: 0, planning: 1, aborted: 0 });
+    const freshMeta = await fs.readFile(freshChange.metadataPath, 'utf-8');
+    await fs.writeFile(
+      freshChange.metadataPath,
+      freshMeta.replace(/^state: planning$/m, 'state: active'),
+      'utf-8'
+    );
+    const activeList = await runJson(['change', 'list']);
+    expect(activeList.changes).toEqual([
       expect.objectContaining({ name: 'fresh-org', completedTasks: 0, totalTasks: 0, status: 'no-tasks' }),
     ]);
     const initialStatus = await runJson(['status', '--change', 'fresh-org']);
@@ -405,6 +414,12 @@ it('creates a brand-new spec-driven-org change with Day-0 check-id/create using 
 
     // Legacy tasks.org in the same repo stays rejected on task commands without auto-migration.
     const legacyChange = (await runJson(['change', 'new', 'legacy-org', '--clarified', '--schema', 'spec-driven-org'])).change;
+    const legacyMeta = await fs.readFile(legacyChange.metadataPath, 'utf-8');
+    await fs.writeFile(
+      legacyChange.metadataPath,
+      legacyMeta.replace(/^state: planning$/m, 'state: active'),
+      'utf-8'
+    );
     const legacyTasksPath = path.join(legacyChange.path, 'tasks.org');
     const legacyRaw = '* Tasks\n** TODO Legacy item\n:PROPERTIES:\n:TASK_ID: 1.1\n:END:\n';
     await fs.writeFile(legacyTasksPath, legacyRaw, 'utf-8');
