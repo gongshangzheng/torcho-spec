@@ -32,6 +32,14 @@ import {
   METADATA_FILENAME,
   readSkipSpecsMarker,
 } from '../utils/change-metadata.js';
+import {
+  buildChangeSnapshot,
+  canonicalId,
+  readChangeLifecycleMetadata,
+  resolveDependency,
+  type ChangeLifecycleMetadataStatus,
+  type ChangeSnapshot,
+} from '../core/change-metadata/lifecycle.js';
 
 type ItemType = 'change' | 'spec';
 
@@ -462,7 +470,155 @@ export class ValidateCommand {
     };
   }
 
-  private validateChangeDir(validator: Validator, root: ResolvedOpenSpecRoot, changeDir: string, noCache = false) {
+  private async loadChangeLifecycleContext(
+    root: ResolvedOpenSpecRoot
+  ): Promise<{
+    snapshot: ChangeSnapshot;
+    statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
+  }> {
+    const [changeIds, archivedIds] = await Promise.all([
+      this.listChangeIds(root),
+      this.listArchivedChangeIds(root),
+    ]);
+    const readEntry = (parent: string, name: string) => {
+      const changeDir = path.join(parent, name);
+      return { changeDir, status: readChangeLifecycleMetadata(changeDir) };
+    };
+    const inputs = [
+      ...changeIds.map((name) => readEntry(root.changesDir, name)),
+      ...archivedIds.map((name) => readEntry(root.archiveDir, name)),
+    ];
+    return {
+      snapshot: buildChangeSnapshot(inputs),
+      statusesByDir: new Map(inputs.map(({ changeDir, status }) => [changeDir, status])),
+    };
+  }
+
+  private findDependsOnLine(changeDir: string, depId?: string): number {
+    const metaPath = path.join(changeDir, METADATA_FILENAME);
+    try {
+      const lines = readFileSync(metaPath, 'utf-8').split(/\r?\n/);
+      const keyIdx = lines.findIndex((line) => /^depends_on\s*:/.test(line));
+      if (depId && keyIdx >= 0) {
+        const needle = depId.toLowerCase();
+        for (let i = keyIdx; i < lines.length; i++) {
+          if (lines[i].toLowerCase().includes(needle)) return i + 1;
+        }
+      }
+      if (keyIdx >= 0) return keyIdx + 1;
+    } catch (readError) {
+      if ((readError as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        throw readError;
+      }
+    }
+    return 1;
+  }
+
+  private findDependencyCycle(
+    snapshot: ChangeSnapshot,
+    selfId: string,
+    startDepId: string
+  ): string[] | null {
+    const startId = canonicalId(startDepId);
+    const parent = new Map<string, string | null>([[startId, null]]);
+    const queue: string[] = [startId];
+    for (let i = 0; i < queue.length; i++) {
+      const current = queue[i];
+      const currentEntry = snapshot.byId.get(current);
+      if (!currentEntry) continue;
+      for (const rawDep of currentEntry.metadata.depends_on ?? []) {
+        const nextId = canonicalId(rawDep);
+        if (nextId === selfId) {
+          const chain: string[] = [];
+          let cursor: string | null = current;
+          while (cursor !== null) {
+            chain.push(cursor);
+            cursor = parent.get(cursor) ?? null;
+          }
+          chain.reverse();
+          return [selfId, ...chain, selfId];
+        }
+        if (nextId === current || parent.has(nextId) || !snapshot.byId.has(nextId)) {
+          continue;
+        }
+        parent.set(nextId, current);
+        queue.push(nextId);
+      }
+    }
+    return null;
+  }
+
+  private collectChangeDependencyIssues(
+    changeDir: string,
+    context: {
+      snapshot: ChangeSnapshot;
+      statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
+    }
+  ): ValidationIssue[] {
+    const status = context.statusesByDir.get(changeDir) ?? readChangeLifecycleMetadata(changeDir);
+    if (status.kind !== 'valid') {
+      return [];
+    }
+    const deps = status.metadata.depends_on ?? [];
+    if (deps.length === 0) {
+      return [];
+    }
+    const selfId = canonicalId(status.metadata.id);
+    const issues: ValidationIssue[] = [];
+    for (const depId of deps) {
+      const line = this.findDependsOnLine(changeDir, depId);
+      if (canonicalId(depId) === selfId) {
+        issues.push({
+          level: 'ERROR',
+          path: METADATA_FILENAME,
+          line,
+          message: `${METADATA_FILENAME}:${line}: Self-dependency in depends_on: '${status.metadata.slug}' (${depId}) cannot depend on itself`,
+        });
+        continue;
+      }
+      const outcome = resolveDependency(context.snapshot, depId);
+      if (outcome.kind === 'dangling') {
+        issues.push({
+          level: 'ERROR',
+          path: METADATA_FILENAME,
+          line,
+          message: `${METADATA_FILENAME}:${line}: Dangling depends_on reference '${depId}' does not match any active, archived, or completed change`,
+        });
+        continue;
+      }
+      if (outcome.kind === 'conflict') {
+        issues.push({
+          level: 'ERROR',
+          path: METADATA_FILENAME,
+          line,
+          message: `${METADATA_FILENAME}:${line}: Conflicted depends_on reference '${depId}' matches duplicate change identity`,
+        });
+        continue;
+      }
+      const cycle = this.findDependencyCycle(context.snapshot, selfId, depId);
+      if (cycle) {
+        const labels = cycle.map((id) => context.snapshot.byId.get(id)?.slug ?? id);
+        issues.push({
+          level: 'ERROR',
+          path: METADATA_FILENAME,
+          line,
+          message: `${METADATA_FILENAME}:${line}: Cyclic depends_on dependency: ${labels.join(' -> ')}`,
+        });
+      }
+    }
+    return issues;
+  }
+
+  private async validateChangeDir(
+    validator: Validator,
+    root: ResolvedOpenSpecRoot,
+    changeDir: string,
+    noCache = false,
+    lifecycleContext?: {
+      snapshot: ChangeSnapshot;
+      statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
+    }
+  ) {
     let format: 'markdown' | 'org';
     try {
       format = changeArtifactFormat(root.path, changeDir);
@@ -470,12 +626,12 @@ export class ValidateCommand {
       if (error instanceof ChangeMetadataError) {
         const taskModelIssue = this.readTaskModelMetadataIssue(changeDir, error);
         if (taskModelIssue) {
-          return Promise.resolve({
+          return {
             valid: false,
             issues: [taskModelIssue],
             summary: { errors: 1, warnings: 0, info: 0 },
             incremental: undefined,
-          });
+          };
         }
         if (!readSkipSpecsMarker(changeDir).invalidReason) throw error;
         // Keep the existing marker diagnostic; rejected metadata does not select a schema.
@@ -484,13 +640,29 @@ export class ValidateCommand {
         throw error;
       }
     }
-    return validator.validateChangeDeltaSpecs(changeDir, {
+    const report = await validator.validateChangeDeltaSpecs(changeDir, {
       mainSpecsDir: format === mainSpecFormat(root.path) ? root.specsDir : undefined,
       projectRoot: root.path,
       format,
       noCache,
       checkOrgMarkup: true,
     });
+    const context = lifecycleContext ?? (await this.loadChangeLifecycleContext(root));
+    const dependencyIssues = this.collectChangeDependencyIssues(changeDir, context);
+    if (dependencyIssues.length === 0) {
+      return report;
+    }
+    const issues = [...report.issues, ...dependencyIssues];
+    const errors = issues.filter((issue) => issue.level === 'ERROR').length;
+    return {
+      ...report,
+      valid: report.valid && errors === 0,
+      issues,
+      summary: {
+        ...report.summary,
+        errors,
+      },
+    };
   }
 
   private validateMainSpec(validator: Validator, root: ResolvedOpenSpecRoot, id: string, format: 'markdown' | 'org') {
@@ -685,6 +857,10 @@ export class ValidateCommand {
     const validator = new Validator(opts.strict);
     const queue: Array<() => Promise<BulkItemResult>> = [];
 
+    const lifecycleContext = scope.changes
+      ? await this.loadChangeLifecycleContext(root)
+      : undefined;
+
     for (const id of changeIds) {
       queue.push(async () => {
         const start = Date.now();
@@ -699,7 +875,7 @@ export class ValidateCommand {
             durationMs: Date.now() - start,
           };
         }
-        const report = await this.validateChangeDir(validator, root, changeDir, !!opts.noCache);
+        const report = await this.validateChangeDir(validator, root, changeDir, !!opts.noCache, lifecycleContext);
         const durationMs = Date.now() - start;
         return {
           id,
