@@ -145,14 +145,14 @@ With the skills in the project (`--scope project`), OpenSpec writes them once, t
 OpenSpec Setup Complete
 
 Created: Claude Code
-7 skills in .agents/skills/ (also in .claude/skills/)
+1 skill in .agents/skills/ (also in .claude/skills/)
 Config: tspec/config.yaml (schema: spec-driven)
 
 Getting started:
-  Start your first change: /openspec-propose "your idea"
+  Start your first change: tspec change new "<name>"
 ```
 
-With the skills on this machine, the summary line reads `7 skills in ~/.agents/skills/ for every project on this machine` and the project holds only `tspec/`.
+With the skills on this machine, the summary line reads `1 skill in ~/.agents/skills/ for every project on this machine` and the project holds only `tspec/`.
 
 `--tools none` creates only the `tspec/` folder and sets up no tool. On an already-initialized project, init rewrites the installed files in place and the summary reads `Refreshed: Claude Code` with `Config: tspec/config.yaml (exists)`.
 
@@ -201,7 +201,7 @@ tspec update --dry-run
 
 ```
 2 file(s) would change:
-  update  .agents/skills/openspec-propose/SKILL.md  (openspec)
+  update  .agents/skills/tspec/SKILL.md  (openspec)
   add     ~/.config/tspec/config.json  (openspec)
 ```
 
@@ -210,7 +210,7 @@ tspec update --dry-run
 ```json
 {
   "changes": [
-    { "path": ".agents/skills/openspec-propose/SKILL.md", "action": "update", "tool": "openspec" },
+    { "path": ".agents/skills/tspec/SKILL.md", "action": "update", "tool": "openspec" },
     { "path": "~/.config/tspec/config.json", "action": "add", "tool": "openspec" }
   ],
   "notes": [],

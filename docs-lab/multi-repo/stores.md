@@ -71,7 +71,7 @@ OpenSpec has three setups. The rest of this page uses these names:
 
 ```
 web-app  (code repo)
-└── openspec/
+└── tspec/
     ├── specs/
     └── changes/
 ```
@@ -84,13 +84,13 @@ Common when one team builds all the repos and plans in one place. The [examples 
 
 ```
 team-plans  (store)
-└── openspec/
+└── tspec/
     ├── specs/       the repo's specs live here
     └── changes/     its changes too
           ▲
           │ store: team-plans   (the connecting line)
 web-app  (code repo)
-└── openspec/
+└── tspec/
     └── config.yaml    nothing else
 ```
 
@@ -102,11 +102,11 @@ Common when a repo used OpenSpec before the store existed, or when a mostly inde
 
 ```
 team-plans  (store)
-└── openspec/          the shared specs and changes
+└── tspec/             the shared specs and changes
           ▲
           │ only when you pass --store team-plans
 web-app  (code repo)
-└── openspec/          this repo's own
+└── tspec/             this repo's own
     ├── config.yaml
     ├── specs/
     └── changes/
@@ -186,7 +186,7 @@ tspec config set defaultStore team-plans
 tspec config unset defaultStore
 ```
 
-**Commands that stay local.** `init`, `update`, `templates`, `schemas`, and the `openspec schema` subcommands act on the current directory only and take no `--store`.
+**Commands that stay local.** `init`, `update`, `templates`, `schemas`, and the `tspec schema` subcommands act on the current directory only and take no `--store`.
 
 ## Move a repo's specs and changes into the store
 
