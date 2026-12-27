@@ -48,22 +48,22 @@ function specDrivenTitles(): Record<string, string> {
 }
 
 const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
-  getOpsxExploreCommandTemplate: 'ad2e2b7af96a33c2c4b27dd2f71db906b21ff8c2542068392ebcf163faca3ae2',
-  getOpsxNewCommandTemplate: 'e892b5a579355f0e57b53f8976553c20a8b26b8290169e26104813fb02871d9b',
-  getOpsxContinueCommandTemplate: '0f2b173186ae4b6e377fcf670e6a02c7e3b03d7d9303f4f0e937004dfb8b815b',
-  getOpsxApplyCommandTemplate: '7a0523b0d3b9ae20412fd256d018fcc824cc79399eeb09e92b100a08f5636453',
-  getOpsxFfCommandTemplate: '75eae551311003e95e73024c6628986b7ff36438c07e5a3d67a8be29fc2d4a80',
-  getOpsxSyncCommandTemplate: 'ddc4795fb368e9a676193108f60b70a717966fc6a2307902c688f08e228a866d',
-  getOpsxArchiveCommandTemplate: '3f55e80d2391e403984eee81cd68dc141ce3262d2488e5e4c28436c09062a5a4',
-  getOpsxOnboardCommandTemplate: '28bccc2d0d2cc9974857f2016bca3ee20ae041e53f31b3b69a2089001cce1daa',
-  getOpsxBulkArchiveCommandTemplate: '711c514145e71fccd86494fc1a25d0343331eec9c3504f5982e7a0e40f0d9744',
-  getOpsxVerifyCommandTemplate: 'a54f957d83374a8a0c84f454c961ea10576bf1df1719985862f2b79480b609c6',
-  getOpsxProposeCommandTemplate: '440959f82a5423a8c9f4985a4f32d8d0b108b8b18890cea365e2d5f0c950ec88',
-  getOpsxUpdateCommandTemplate: 'ece892876c203d62d4d990cea272c1e9bc6238124f07e892e9cca2ff409da2f2',
+  getOpsxExploreCommandTemplate: 'bc2aeb2bcb70593bfbf9dbf8b1381f589582856c3b90fcf09217adc4fac4e08c',
+  getOpsxNewCommandTemplate: 'ab5499d0b4dd7a657dd7c0e3815d224a07bbda0facae3ff5e446147e9918bed5',
+  getOpsxContinueCommandTemplate: '27028ca76b938df14cad69577f2737e78f367bd8f7a702c569d0978575f9973b',
+  getOpsxApplyCommandTemplate: 'b71ad83e2519347b0ff1aad449e6914218f01fa3794e939fe996e362d6903800',
+  getOpsxFfCommandTemplate: '07358addc6f03c4a3c1b4aaaf5896caee06cb8857533b78b18b38671cac5dde4',
+  getOpsxSyncCommandTemplate: '72e2a59af1133c7c65d0c8551894febef9594018e1622409eb2e7c55225cf34d',
+  getOpsxArchiveCommandTemplate: 'dc1c1209730f5170a65924065af872328ca65c5e7328f3bebd46e90b730e0707',
+  getOpsxOnboardCommandTemplate: '1e2106ea15ee7a63c0ea264299193fd7a86cecee94405ffbb40b378dc84100fb',
+  getOpsxBulkArchiveCommandTemplate: '6452f577898cc7ea13cf424bb051f707f7ca522a8bb586bf2a6d24fe0f487580',
+  getOpsxVerifyCommandTemplate: 'bee043f97bd2d3500856054f675bd7110e18fa379941b2f57f841db16de2f7a2',
+  getOpsxProposeCommandTemplate: 'ddaf2525debcece6149246047ab4358295e8b9726515afc6d40965403a437a6b',
+  getOpsxUpdateCommandTemplate: 'ddab74ea2fa4273e3464b2cce200517bf1a519a1f1432e699f54f63a5c8b11c8',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'tspec': 'd2383f48ff8c092b08f56f1a7750d01af7e81dff9867267668bf7c91a2e76920',
+  'tspec': '95283bb2d224079331caa2e18ee0f7f454530981505ce44c282f3b610e4e7afe',
 };
 
 const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [
