@@ -44,9 +44,9 @@ describe('global defaultStore fallback (#1359)', () => {
   }
 
   function setDefaultStore(id: string): void {
-    fs.mkdirSync(path.join(tempDir, 'config', 'openspec'), { recursive: true });
+    fs.mkdirSync(path.join(tempDir, 'config', 'tspec'), { recursive: true });
     fs.writeFileSync(
-      path.join(tempDir, 'config', 'openspec', 'config.json'),
+      path.join(tempDir, 'config', 'tspec', 'config.json'),
       JSON.stringify({ defaultStore: id }) + '\n'
     );
   }

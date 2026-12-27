@@ -33,9 +33,9 @@ describe('declared store fallback (3.2)', () => {
     await registerStore({ id: 'team-context', localPath: storeRoot, globalDataDir });
 
     pointerRepo = path.join(tempDir, 'app-repo');
-    fs.mkdirSync(path.join(pointerRepo, 'openspec'), { recursive: true });
+    fs.mkdirSync(path.join(pointerRepo, 'tspec'), { recursive: true });
     fs.writeFileSync(
-      path.join(pointerRepo, 'openspec', 'config.yaml'),
+      path.join(pointerRepo, 'tspec', 'config.yaml'),
       'store: team-context\n'
     );
   });
@@ -76,7 +76,7 @@ describe('declared store fallback (3.2)', () => {
     // `Next:` line that dropped the flag would resolve against the pointer
     // repo instead of the store.
     expect(statusHuman.stdout).toContain(
-      'Next: tspec instructions proposal --change "billing-rework" --store team-context --json'
+      'Next: tspec instructions specs --change "billing-rework" --store team-context --json'
     );
 
     const statusJson = await runCLI(['status', '--change', 'billing-rework', '--json'], {
@@ -91,7 +91,7 @@ describe('declared store fallback (3.2)', () => {
     );
     expect(instructions.exitCode).toBe(0);
 
-    const changeDir = path.join(storeRoot, 'openspec', 'changes', 'billing-rework');
+    const changeDir = path.join(storeRoot, 'tspec', 'changes', 'billing-rework');
     fs.writeFileSync(
       path.join(changeDir, 'proposal.md'),
       '## Why\n\nBilling rework.\n\n## What Changes\n\n- **billing:** Rework billing\n'
@@ -103,16 +103,16 @@ describe('declared store fallback (3.2)', () => {
       '## ADDED Requirements\n\n### Requirement: Billing SHALL work\nThe system SHALL bill.\n\n#### Scenario: Bills\n- **WHEN** a period ends\n- **THEN** a bill exists\n'
     );
 
-    const validate = await runCLI(['validate', 'billing-rework', '--json', '--no-interactive'], {
+    const validate = await runCLI(['change', 'validate', 'billing-rework', '--json', '--no-interactive'], {
       cwd: pointerRepo,
       env,
     });
     expect(validate.exitCode).toBe(0);
 
-    const list = await runCLI(['list', '--json'], { cwd: pointerRepo, env });
+    const list = await runCLI(['change', 'list', '--json'], { cwd: pointerRepo, env });
     expect(parseJson(list).root.source).toBe('declared');
 
-    const show = await runCLI(['show', 'billing-rework', '--json', '--type', 'change'], {
+    const show = await runCLI(['change', 'show', 'billing-rework', '--json'], {
       cwd: pointerRepo,
       env,
     });
@@ -123,7 +123,7 @@ describe('declared store fallback (3.2)', () => {
       env,
     });
     expect(archive.exitCode).toBe(0);
-    const archived = fs.readdirSync(path.join(storeRoot, 'openspec', 'changes', 'archive'));
+    const archived = fs.readdirSync(path.join(storeRoot, 'tspec', 'changes', 'archive'));
     expect(archived.some((name) => name.endsWith('billing-rework'))).toBe(true);
 
     // The pointer repo is byte-identical: no specs/, no changes/, nothing.
@@ -138,7 +138,7 @@ describe('declared store fallback (3.2)', () => {
     writeSpec(upstreamRoot, 'platform-rules', '## Purpose\n\nPlatform rules.\n');
     await registerStore({ id: 'upstream-context', localPath: upstreamRoot, globalDataDir });
     fs.writeFileSync(
-      path.join(storeRoot, 'openspec', 'config.yaml'),
+      path.join(storeRoot, 'tspec', 'config.yaml'),
       'schema: spec-driven\nreferences:\n  - upstream-context\n'
     );
 
@@ -149,15 +149,15 @@ describe('declared store fallback (3.2)', () => {
     expect(created.exitCode).toBe(0);
 
     const instructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'ref-check', '--json'],
+      ['instructions', 'proposal', '--change', 'ref-check', '--detail', 'references', '--json'],
       { cwd: pointerRepo, env }
     );
-    const refs = parseJson(instructions).references;
+    const refs = parseJson(instructions).detail.value;
     expect(refs.map((entry: any) => entry.store_id)).toEqual(['upstream-context']);
   });
 
   it('installs integrations in a pointer repo without creating a local planning root', async () => {
-    const legacyAgentsPath = path.join(pointerRepo, 'openspec', 'AGENTS.md');
+    const legacyAgentsPath = path.join(pointerRepo, 'tspec', 'AGENTS.md');
     fs.writeFileSync(legacyAgentsPath, 'Keep this pointer-repo file.\n');
     const before = snapshot(pointerRepo);
     const initialized = await runCLI(['init', '.', '--tools', 'claude'], {
@@ -166,15 +166,15 @@ describe('declared store fallback (3.2)', () => {
     });
 
     expect(initialized.exitCode).toBe(0);
-    expect(fs.existsSync(path.join(pointerRepo, '.claude', 'skills', 'openspec-propose', 'SKILL.md'))).toBe(true);
-    expect(fs.readFileSync(path.join(pointerRepo, 'openspec', 'config.yaml'), 'utf8')).toBe(
+    expect(fs.existsSync(path.join(pointerRepo, '.claude', 'skills', 'tspec', 'SKILL.md'))).toBe(true);
+    expect(fs.readFileSync(path.join(pointerRepo, 'tspec', 'config.yaml'), 'utf8')).toBe(
       'store: team-context\n'
     );
-    expect(fs.existsSync(path.join(pointerRepo, 'openspec', 'specs'))).toBe(false);
-    expect(fs.existsSync(path.join(pointerRepo, 'openspec', 'changes'))).toBe(false);
+    expect(fs.existsSync(path.join(pointerRepo, 'tspec', 'specs'))).toBe(false);
+    expect(fs.existsSync(path.join(pointerRepo, 'tspec', 'changes'))).toBe(false);
     expect(fs.readFileSync(legacyAgentsPath, 'utf8')).toBe('Keep this pointer-repo file.\n');
 
-    expect(before.get('openspec/config.yaml')).toBe('store: team-context\n');
+    expect(before.get('tspec/config.yaml')).toBe('store: team-context\n');
   });
 
   it.skipIf(process.platform === 'win32')('installs integrations through a symlinked pointer-repo root', async () => {
@@ -186,14 +186,14 @@ describe('declared store fallback (3.2)', () => {
     });
 
     expect(initialized.exitCode).toBe(0);
-    expect(fs.existsSync(path.join(pointerRepo, '.claude', 'skills', 'openspec-propose', 'SKILL.md'))).toBe(true);
-    expect(fs.readFileSync(path.join(pointerRepo, 'openspec', 'config.yaml'), 'utf8')).toBe(
+    expect(fs.existsSync(path.join(pointerRepo, '.claude', 'skills', 'tspec', 'SKILL.md'))).toBe(true);
+    expect(fs.readFileSync(path.join(pointerRepo, 'tspec', 'config.yaml'), 'utf8')).toBe(
       'store: team-context\n'
     );
   });
 
   it('applies explicit Copilot cloud choices without changing the pointer config', async () => {
-    const configPath = path.join(pointerRepo, 'openspec', 'config.yaml');
+    const configPath = path.join(pointerRepo, 'tspec', 'config.yaml');
     const setupStepsPath = path.join(
       pointerRepo,
       '.github',
@@ -222,7 +222,7 @@ describe('declared store fallback (3.2)', () => {
     expect(fs.existsSync(setupStepsPath)).toBe(false);
     expect(fs.existsSync(agentPath)).toBe(false);
     expect(fs.readFileSync(configPath, 'utf8')).toBe(before);
-    expect(fs.existsSync(path.join(pointerRepo, 'openspec', 'specs'))).toBe(false);
+    expect(fs.existsSync(path.join(pointerRepo, 'tspec', 'specs'))).toBe(false);
   });
 
   it('rejects --language in a pointer repo without changing either root', async () => {
@@ -242,18 +242,18 @@ describe('declared store fallback (3.2)', () => {
   it('refuses init for malformed pointers and from pointer-repo subdirectories', async () => {
     // A broken declaration must not be buried under a scaffold.
     fs.writeFileSync(
-      path.join(pointerRepo, 'openspec', 'config.yaml'),
+      path.join(pointerRepo, 'tspec', 'config.yaml'),
       'store: [team-context]\n'
     );
     const malformed = await runCLI(['init', '.'], { cwd: pointerRepo, env });
     expect(malformed.exitCode).toBe(1);
     expect(malformed.stderr).toContain('Fix or remove the store: line');
-    expect(fs.existsSync(path.join(pointerRepo, 'openspec', 'specs'))).toBe(false);
+    expect(fs.existsSync(path.join(pointerRepo, 'tspec', 'specs'))).toBe(false);
 
     // And a subdirectory of a pointer repo must not grow a nested root
     // that silently diverts work away from the declared store.
     fs.writeFileSync(
-      path.join(pointerRepo, 'openspec', 'config.yaml'),
+      path.join(pointerRepo, 'tspec', 'config.yaml'),
       'store: team-context\n'
     );
     const subdir = path.join(pointerRepo, 'packages', 'api');
@@ -261,7 +261,7 @@ describe('declared store fallback (3.2)', () => {
     const nested = await runCLI(['init', '.'], { cwd: subdir, env });
     expect(nested.exitCode).toBe(1);
     expect(nested.stderr).toContain("externalized to store 'team-context'");
-    expect(fs.existsSync(path.join(subdir, 'openspec'))).toBe(false);
+    expect(fs.existsSync(path.join(subdir, 'tspec'))).toBe(false);
   });
 
   it('keeps real-root stdout byte-identical when a pointer is present, with one warning', async () => {
@@ -273,8 +273,8 @@ describe('declared store fallback (3.2)', () => {
       ['without', 'schema: spec-driven\n'],
       ['with', 'schema: spec-driven\nstore: team-context\n'],
     ] as const) {
-      fs.writeFileSync(path.join(realRepo, 'openspec', 'config.yaml'), config);
-      const result = await runCLI(['list', '--json'], { cwd: realRepo, env });
+      fs.writeFileSync(path.join(realRepo, 'tspec', 'config.yaml'), config);
+      const result = await runCLI(['change', 'list', '--json'], { cwd: realRepo, env });
       expect(result.exitCode).toBe(0);
       runs[label] = {
         stdout: result.stdout,

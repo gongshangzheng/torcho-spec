@@ -51,7 +51,7 @@ function makeFixture() {
     tempDir,
     editorDir,
     configHome,
-    configPath: path.join(configHome, 'openspec', 'config.json'),
+    configPath: path.join(configHome, 'tspec', 'config.json'),
     logPath: path.join(tempDir, 'editor-args.json'),
     /** An EDITOR value running the fake editor, with its paths quoted. */
     nodeEditor: (...args: string[]) => [quote(process.execPath), quote(editorScript), ...args].join(' '),

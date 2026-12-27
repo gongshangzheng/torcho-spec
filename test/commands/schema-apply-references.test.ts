@@ -76,9 +76,9 @@ describe('schema apply references (CLI)', () => {
     expect(validated.exitCode).toBe(0);
     expect(output(validated)).toMatch(/Schema 'myflow' is valid/);
 
-    const applied = await p.cli(['instructions', 'apply', '--change', 'c', '--json']);
+    const applied = await p.cli(['instructions', 'apply', '--change', 'c', '--detail', 'state', '--json']);
     expect(applied.exitCode).toBe(0);
-    expect(JSON.parse(applied.stdout).state).toBe('blocked');
+    expect(JSON.parse(applied.stdout).detail.value).toBe('blocked');
   }, T);
 
   it('schema validate rejects an apply.requires id no artifact declares', async () => {
@@ -129,11 +129,12 @@ describe('schema apply references (CLI)', () => {
   it('instructions apply still works on a tracked file no artifact generates', async () => {
     const p = await projectWithApply({ requires: ['proposal'], tracks: 'TODO.md' });
     await fs.writeFile(path.join(p.changeDir, 'TODO.md'), '- [ ] 1.1 do it\n- [x] 1.2 done\n');
-    const applied = await p.cli(['instructions', 'apply', '--change', 'c', '--json']);
-    expect(applied.exitCode).toBe(0);
-    const json = JSON.parse(applied.stdout);
-    expect(json.state).toBe('ready');
-    expect(json.progress).toMatchObject({ total: 2, complete: 1, remaining: 1 });
+    const state = await p.cli(['instructions', 'apply', '--change', 'c', '--detail', 'state', '--json']);
+    expect(state.exitCode).toBe(0);
+    expect(JSON.parse(state.stdout).detail.value).toBe('ready');
+    const progress = await p.cli(['instructions', 'apply', '--change', 'c', '--detail', 'progress', '--json']);
+    expect(progress.exitCode).toBe(0);
+    expect(JSON.parse(progress.stdout).detail.value).toMatchObject({ total: 2, complete: 1, remaining: 1 });
   }, T);
 
   it('instructions apply refuses the schema with a readable error instead of reporting ready', async () => {
