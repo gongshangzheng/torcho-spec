@@ -55,11 +55,12 @@ Independent verification by batch-a-verifier on main 72efecbe. Build and typeche
 :END:
 Accepted by batch-a-verifier after independent verification.
 
-* TODO 在统一写入入口检查影响与强制边界
+* VERIFY 在统一写入入口检查影响与强制边界
 :PROPERTIES:
 :ID: efb18f1b-e391-4796-b350-235dd4a4e121
 :HANDLE: write-entry-boundary-validation
 :DEPENDS_ON: ce61f085-b440-4c3f-a4a2-120bf92a5048
+:DRIVER: orca
 :END:
 在候选图上比较前置条件，按 ~task-graph-mutation~ 区分预览、拒绝、正常提交和强制提交。提交前重验授权与快照。
 ** Criteria
@@ -77,6 +78,16 @@ Accepted by batch-a-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 对照实际状态、派发队列、历史、有效进度与归档检查，验证 ~Scenario: 强制提交保留记录并阻断无效交付~。
+** Evidences
+*** [PASS] 2026-12-27T02:04:04.246Z Implemented write-entry boundary validation and force semantics in org-task-editor.ts
+:PROPERTIES:
+:ID: bdde70a3-2986-4a88-a570-c9c74454d3ff
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 797c8b1a18bc5ea298494f8780d0f555e87f8cb133ea81b571553deeb67d6525
+:RECORDED_AT: 2026-12-27T02:04:04.246Z
+:END:
+Implemented execution-conflict impact detection, non-overridable structural/authorization/preview boundaries, locked authorize hook, and tags/force support in ~src/core/org-task-editor.ts~ per ~fsms/task-graph-mutation.mmd~. Added unmocked integration suite ~test/core/org-task-write-boundary.test.ts~ covering ~Scenario: 非法引用和过期预览零写入~, ~Scenario: 默认拒绝并列出直接与间接影响~, and ~Scenario: 强制提交保留记录并阻断无效交付~. Verification on base e3f03cf3: ~pnpm run build && pnpm exec tsc --noEmit~ exit 0; ~test/core/org-task-write-boundary.test.ts~ 3/3 passed; existing suites passed 112/112 (~org-task-editor.test.ts~ 77/77, ~org-task-execution.test.ts~ 27/27, ~org-task-dependencies.test.ts~ 6/6, ~org-task-dynamic-dependencies.test.ts~ 1/1, ~org-task-dynamic-archive-readiness.test.ts~ 1/1; total 6 files, 115/115 passed). Submitted to VERIFY for independent acceptance.
 
 * TODO 实现原位子树拆分与验收叶承接
 :PROPERTIES:

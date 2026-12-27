@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* VERIFY Proposal 与 Spec 审阅/授权章节解析与校验
+* DONE Proposal 与 Spec 审阅/授权章节解析与校验
 :PROPERTIES:
 :ID: 3bf0225b-61d4-4ef8-ae2a-3b5ead119de3
 :HANDLE: proposal-spec-authorization-validation
@@ -31,6 +31,25 @@ At 1924593d, review_contract validation requires Proposal Intent Scope Permissio
 :RECORDED_AT: 2026-12-27T01:58:34.408Z
 :END:
 Independent verification by batch-a-verifier on main 72efecbe. Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). ~node bin/tspec.js change validate human-decision-authorization-contract --strict --no-cache~ valid (exit 0). Targeted vitest results: ~test/core/templates/review-template-guidance.test.ts~ 17/17 passed, ~test/core/specs-apply-org.test.ts~ 16/16 passed, ~test/core/validation/review-decisions.test.ts~ 5/7 passed and 2/7 failed. Exact failures on 72efecbe: (1) line 233 "leaves an unconfirmed review-contract subject as structure-valid but reports malformed records" exited 1 instead of 0 because fixture line 99 emits an unmarked command warning from ~src/core/validation/org-markup.ts:159~ ("unmarked command ~tspec change~ in Org content; wrap it as ~tspec change~") introduced by commit d35a8397; (2) line 257 "reports expired confirmations as warnings on ordinary Changes" returned both that ~proposal.org~ line 19 warning and the expected ~decisions.yaml~ line 3 warning. Core review_contract validation checks in ~src/core/validation/validator.ts~ passed in the other two suites, and zero occurrences of the legacy Chinese Design section heading remain in src/ or schemas/. Left in VERIFY until ~test/core/validation/review-decisions.test.ts~ line 99 is updated on main and re-verified.
+*** [PASS] 2026-12-27T02:00:29.807Z Independent verifier (batch-a-reverifier) pass on e3f03cf3 after review-decisions.test.ts fixture fix
+:PROPERTIES:
+:ID: c84d8991-c699-4681-bfd0-f2eb6cc9954e
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 916f62bb690b54babbb441fdc966d56d399c5a5d25a451939346d6b5bd578515
+:RECORDED_AT: 2026-12-27T02:00:29.807Z
+:END:
+Independent re-verification by batch-a-reverifier on main e3f03cf3. Updated ~test/core/validation/review-decisions.test.ts~ line 99 to wrap the command in Org verbatim (~tspec change validate review-decision-check --strict~). Re-ran ~pnpm exec vitest run test/core/validation/review-decisions.test.ts~ (7/7 passed), supplementing prior batch-a-verifier passing suites on 72efecbe (~test/core/templates/review-template-guidance.test.ts~ 17/17 and ~test/core/specs-apply-org.test.ts~ 16/16; zero legacy Chinese Design heading matches in src/ or schemas/). Strict validation ~node bin/tspec.js change validate human-decision-authorization-contract --strict --no-cache~ valid (exit 0). All Criteria verified.
+*** [PASS] 2026-12-27T02:00:30.353Z Accepted by batch-a-reverifier
+:PROPERTIES:
+:ID: 0b4489ed-f357-40f3-83b9-9b01591c126d
+:SLUG: record-4
+:RESULT: pass
+:CRITERIA_SHA256: 916f62bb690b54babbb441fdc966d56d399c5a5d25a451939346d6b5bd578515
+:RECORDED_AT: 2026-12-27T02:00:30.353Z
+:RECORDER: batch-a-reverifier
+:END:
+Accepted by batch-a-reverifier after independent verification.
 * TODO 版本哈希与人工确认记录绑定
 :PROPERTIES:
 :ID: 140f7565-871d-4fa3-816c-66c6df550330
