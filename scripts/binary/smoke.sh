@@ -31,15 +31,40 @@ version=$("$bin" --version)
 
 "$bin" schemas --json | grep -q '"source": "package"' || fail "built-in schema not found"
 "$bin" init --scope project --tools claude > /dev/null
-[ -f .claude/skills/openspec-propose/SKILL.md ] || fail "Claude cannot read the tagged propose skill"
+[ -f .claude/skills/tspec/SKILL.md ] || fail "Claude cannot read the tspec skill"
 [ -f tspec/config.yaml ] || fail "init did not write tspec/config.yaml"
-"$bin" change new demo > /dev/null
-"$bin" status --change demo --json | grep -q '"schemaName": "spec-driven"' || fail "status did not resolve the schema"
-"$bin" instructions proposal --change demo | grep -q '<template>' || fail "instructions missing the proposal template"
+"$bin" change new demo --clarified --artifacts proposal,specs,design,tasks > /dev/null
+"$bin" status --change demo --json | grep -q '"schemaName": "spec-driven-org"' || fail "status did not resolve the schema"
+"$bin" instructions proposal --change demo --detail template | grep -q '#+TITLE: Proposal' || fail "instructions missing the proposal template"
 
 # A damaged copy of the extracted schemas is repaired, not trusted.
-find "$XDG_DATA_HOME" -path '*binary-schemas*' -name proposal.md -delete
-"$bin" instructions proposal --change demo | grep -q '<template>' || fail "damaged schema copy was not repaired"
+find "$XDG_DATA_HOME" -path '*binary-schemas*' -name proposal.org -delete
+"$bin" instructions proposal --change demo --detail template | grep -q '#+TITLE: Proposal' || fail "damaged schema copy was not repaired"
+
+# Standalone task tree read on a fixed release-sample fixture.
+"$bin" change new release-sample --clarified --artifacts tasks > /dev/null
+cat > tspec/changes/release-sample/tasks.org <<'EOF'
+#+TITLE: Release Sample Tasks
+#+STARTUP: num
+#+TSPEC_TASK_MODEL: workflow-v1
+#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
+
+* TODO Sample root task
+:PROPERTIES:
+:ID: 11111111-1111-4111-8111-111111111111
+:HANDLE: sample-root-task
+:END:
+
+* TODO Sample dependent task
+:PROPERTIES:
+:ID: 22222222-2222-4222-8222-222222222222
+:HANDLE: sample-dependent-task
+:DEPENDS_ON: 11111111-1111-4111-8111-111111111111
+:END:
+EOF
+task_tree=$("$bin" task tree --change release-sample --json)
+printf '%s\n' "$task_tree" | grep -q '"handle": "sample-root-task"' || fail "task tree missing sample-root-task"
+printf '%s\n' "$task_tree" | grep -q '"handle": "sample-dependent-task"' || fail "task tree missing sample-dependent-task"
 
 # The CLI must run once per invocation, not once per entry point.
 [ "$("$bin" schemas | grep -c 'Available schemas')" = 1 ] || fail "CLI ran more than once"
