@@ -232,6 +232,11 @@ describe.skipIf(process.platform === 'win32')('standalone installer (install.sh)
     feed('tampered', ['v1.2.0']);
     await release('tampered', 'v1.2.0', { tamper: true });
 
+    feed('missing-sums', ['v1.2.0']);
+    await release('missing-sums', 'v1.2.0', {
+      mutate: (dir) => fs.rmSync(path.join(dir, 'SHA256SUMS')),
+    });
+
     feed('missing-manifest', ['v1.2.0']);
     await release('missing-manifest', 'v1.2.0', {
       mutate: (dir) => fs.rmSync(path.join(dir, 'release-manifest.json')),
@@ -608,7 +613,17 @@ describe.skipIf(process.platform === 'win32')('standalone installer (install.sh)
     expect(result.code).not.toBe(0);
     expect(result.installed).toBe('existing-tspec');
     expect(result.leftovers).toEqual([]);
+    expect(result.binaryExecuted).toBe(false);
     expect(result.out).toContain('checksum mismatch');
+  });
+
+  it('refuses a release without SHA256SUMS before executing anything and preserves the existing install', async () => {
+    const result = await install('missing-sums', {}, 'existing-tspec');
+    expect(result.code, result.out).not.toBe(0);
+    expect(result.installed).toBe('existing-tspec');
+    expect(result.leftovers).toEqual([]);
+    expect(result.binaryExecuted).toBe(false);
+    expect(result.out).toContain('release 1.2.0 is missing from');
   });
 
   it('refuses a release without a formal manifest before downloading its archive', async () => {
