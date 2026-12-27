@@ -36,7 +36,7 @@
 :END:
 Accepted by local-independent-review after independent verification.
 
-* VERIFY 将同版本只读模块与独立命令打入平台包
+* DONE 将同版本只读模块与独立命令打入平台包
 :PROPERTIES:
 :ID: 678c3432-9912-4b88-b16d-00a9f60f88aa
 :HANDLE: platform-package-read-module
@@ -69,6 +69,25 @@ Accepted by local-independent-review after independent verification.
 :RECORDED_AT: 2026-12-27T02:11:36.996Z
 :END:
 Fixed scripts/binary/build.mjs buildGraphModule to pass outdir and naming to Bun.build (previously failed with ENOENT on Bun 1.3.11 because outfile without outdir was ignored). Added unmocked test in test/release-packaging.test.ts that bundles the real dist/core/org-task-graph.js with Bun, confirms no repo root path is embedded, packages with packageRelease, unpacks into an isolated path with space and non-ASCII characters (install dir ü), verifies layout and real readonly loadProjectedOrgTaskGraph execution from an external cwd (formatVersion 3, 2 nodes, 1 edge, no writes), and checks all 5 isolated negative cases while the CLI copy still reports --version: missing graph/org-task-graph.mjs, mismatched releaseVersion 9.9.9, incompatible module missing loadProjectedOrgTaskGraph export, schemas/ with all schema.yaml removed, and removed schemas/ directory. Verified on macOS host (base 5ebececf, including ./org-task-graph export from 58f8ddae): pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, bun scripts/binary/build.mjs --graph-only --no-package exit 0 (interface.json 90B, org-task-graph.mjs 1073979B; dist-bin cleaned), vitest 96/96 passed (release-packaging 31/31, install-standalone 26/26, binary-installer 39/39), and ~tspec change validate torcho-spec-release-contract --strict --no-cache~ valid. Note: real cross-platform CI runs on Windows/macOS/Linux remain scoped to 153015d8.
+*** [PASS] 2026-12-27T02:15:07.947Z Independent verifier (cross-verify-wave2) pass on d8ee328a (4049e7bf)
+:PROPERTIES:
+:ID: d6f2d5e7-e3e3-420b-87c7-1cd8296353fe
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 42c2d4dac51ce2a36f99f0c0ac285e6176807dd070f0277c44c8763a1ea3d0bc
+:RECORDED_AT: 2026-12-27T02:15:07.947Z
+:END:
+Independently verified torcho-spec-release-contract/678c3432 (commit 4049e7bf on origin/main d8ee328a). Inspected scripts/binary/build.mjs (Bun.build outdir and naming fix) and test/release-packaging.test.ts (zero mocks, real Bun bundle into isolated non-ASCII install dir with 5 negative cases). Verified: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, vitest passed release-packaging (31/31), install-standalone (26/26), and binary-installer (39/39 solo rerun after parallel 10s beforeAll hook timeout), and ~node bin/tspec.js change validate torcho-spec-release-contract --strict --no-cache~ valid. Cross-platform CI runs on Windows/macOS/Linux remain scoped to 153015d8.
+*** [PASS] 2026-12-27T02:15:22.379Z Accepted by cross-verify-wave2
+:PROPERTIES:
+:ID: c3a7a341-6415-4718-bce8-85865545a436
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 42c2d4dac51ce2a36f99f0c0ac285e6176807dd070f0277c44c8763a1ea3d0bc
+:RECORDED_AT: 2026-12-27T02:15:22.379Z
+:RECORDER: cross-verify-wave2
+:END:
+Accepted by cross-verify-wave2 after independent verification.
 
 * TODO 生成可唯一选择的发行清单和整包摘要
 :PROPERTIES:

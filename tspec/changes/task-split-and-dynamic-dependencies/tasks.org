@@ -138,7 +138,7 @@ Accepted by write-boundary-verifier after independent verification.
 :END:
 比较两次拆分前后的 ID、标准、输入与历史，尝试用旧运行签核，验证 ~Scenario: 验收叶等待全部工作子树~、~Scenario: 旧裁决不能完成新验收~。
 
-* VERIFY 接入依赖和成员的集合编辑与查询
+* DONE 接入依赖和成员的集合编辑与查询
 :PROPERTIES:
 :ID: 0844507d-365c-470f-af5a-78972a3781bb
 :HANDLE: dependency-member-edit-query
@@ -164,6 +164,27 @@ Accepted by write-boundary-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:12:11.806Z
 :END:
 Added --tags on ~tspec task create~ and implemented ~tspec task dependency {list|add|remove|set}~ (with --expand, --reverse, --clear, --force) and ~tspec task tag {list|add|remove|set}~ (with --clear, --force) across ~src/commands/task.ts~, ~src/cli/commands/task.ts~, and ~src/cli/command-definitions/registry.ts~. All mutations route through ~taskMutateCommand~/~applyOrgTaskMutation~ so cycle, dangling, cross-change, execution-conflict, and --force rules apply uniformly; set enforces explicit replacement or standalone --clear; invalid batches reject with zero write. Added unmocked E2E CLI tests in ~test/commands/org-task-dependency-tag-cli.test.ts~ (3/3 passed) covering all 3 scenarios of ~显式管理依赖与标签~ plus execution-conflict/--force. Verification on 7607373e: ~pnpm run build && pnpm exec tsc --noEmit~ passed; targeted vitest passed 8/8 files (128/128 tests: org-task-dependency-tag-cli 3/3, command-definitions 10/10, org-task-dynamic-dependencies 1/1, org-task-dynamic-archive-readiness 1/1, org-task-dependencies 6/6, org-task-write-boundary 3/3, org-task-editor 77/77, org-task-execution 27/27); ~tspec change validate --all --strict --no-cache~ passed 32/32 with 0 warnings. Submitted to VERIFY for independent acceptance.
+*** [PASS] 2026-12-27T02:14:55.691Z Independent verifier (cross-verify-wave2) pass on d8ee328a (5369b4a4)
+:PROPERTIES:
+:ID: cc428270-5a3e-4bf7-8ce4-2667ceacd80c
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 2e768d003ca98a45d0c3dc86c903c69dafa595d591c7aecbd26c96c8ffe872c1
+:RECORDED_AT: 2026-12-27T02:14:55.691Z
+:STAGE: independent
+:RECORDER: cross-verify-wave2
+:END:
+Independently verified task-split-and-dynamic-dependencies/0844507d (commit 5369b4a4 on origin/main d8ee328a). Inspected src/cli/command-definitions/registry.ts, src/cli/commands/task.ts, src/commands/task.ts, and test/commands/org-task-dependency-tag-cli.test.ts (zero mocks). Verified: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, ~pnpm exec vitest run~ passed org-task-dependency-tag-cli (3/3) and command-definitions (10/10), and ~node bin/tspec.js change validate task-split-and-dynamic-dependencies --strict --no-cache~ valid.
+*** [PASS] 2026-12-27T02:15:07.742Z Accepted by cross-verify-wave2
+:PROPERTIES:
+:ID: 8f8308e7-f476-413d-b3d0-cdf2507299bb
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 2e768d003ca98a45d0c3dc86c903c69dafa595d591c7aecbd26c96c8ffe872c1
+:RECORDED_AT: 2026-12-27T02:15:07.742Z
+:RECORDER: cross-verify-wave2
+:END:
+Accepted by cross-verify-wave2 after independent verification.
 
 * TODO 联合验证拆分与动态依赖的完整流程
 :PROPERTIES:
