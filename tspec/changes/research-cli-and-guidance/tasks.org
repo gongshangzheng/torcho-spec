@@ -50,7 +50,7 @@ Verified at 72efecbe: src/cli/commands/research.ts and src/commands/research.ts 
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* VERIFY 分流模板、Skill 与拒绝指引
+* DONE 分流模板、Skill 与拒绝指引
 :PROPERTIES:
 :ID: 2ee7a5e3-6130-40c0-978e-58692cafed31
 :HANDLE: templates-skill-rejection-guidance
@@ -70,3 +70,22 @@ Accepted by research-batch-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:04:08.288Z
 :END:
 Added {name:query} to research.verbs in src/cli/command-definitions/scopes.ts to align with registry.ts:93, aligned HYP optional fields (ASSUMES/BY/REFUTES) in src/core/research/org-entity-model.ts so parseResearchOrgDocument matches ENTITY_FIELD_SPECS, and added HYP dangling FROM + ASSUMES-to-OBS reference diagnostics test in test/core/research/research-guidance.test.ts (17/17). Verified planned/pending audio examples, ordinary project isolation across status/instructions/schemas/Skill (research-guidance-isolation.test.ts 9/9), ~pnpm run build && pnpm exec tsc --noEmit~, targeted vitest 20/20 files (307/307 tests), and ~tspec change validate --all --strict --no-cache~ (32/32 passed).
+*** [PASS] 2026-12-27T02:05:58.209Z Independent verifier (research-wave1-verifier) pass on 5c23043b
+:PROPERTIES:
+:ID: 5902979f-5d8c-4de0-8531-ce126b819f1f
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 772d724d9ecbf71dc0466b55249a174867a8f43da1b89a444a031250435f631e
+:RECORDED_AT: 2026-12-27T02:05:58.209Z
+:END:
+Independent verification by research-wave1-verifier on origin/main 5c23043b (reviewing aea51d49). Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). Strict validation ~node bin/tspec.js change validate research-cli-and-guidance --strict --no-cache~ valid (exit 0). Targeted vitest suite passed 21/21 files (272/272 tests, zero mocks): ~test/core/research/~ (16 files) plus ~research-query.test.ts~, ~research-guidance-isolation.test.ts~ (9/9), ~research-diagnostics.test.ts~, ~research-change-workflow.test.ts~ (12/12), and ~command-definitions.test.ts~ (10/10). Verified ~src/cli/command-definitions/scopes.ts~ aligns ~research.verbs~ with ~registry.ts:93~, ~HYP~ optional fields align in ~org-entity-model.ts~, and ~test/core/research/research-guidance.test.ts~ covers dangling ~FROM~ and ~ASSUMES~-to-~OBS~ diagnostics without rewriting records.
+*** [PASS] 2026-12-27T02:05:58.359Z Accepted by research-wave1-verifier
+:PROPERTIES:
+:ID: 12064009-5eb7-4ca3-8c2f-ece924cde1b4
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 772d724d9ecbf71dc0466b55249a174867a8f43da1b89a444a031250435f631e
+:RECORDED_AT: 2026-12-27T02:05:58.359Z
+:RECORDER: research-wave1-verifier
+:END:
+Accepted by research-wave1-verifier after independent verification.

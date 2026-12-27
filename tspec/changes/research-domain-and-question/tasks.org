@@ -41,7 +41,7 @@ Verified at 72efecbe: src/core/research/org-entity-model.ts enforces file-level 
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* VERIFY DAG、竞争引用与答案合并校验
+* DONE DAG、竞争引用与答案合并校验
 :PROPERTIES:
 :ID: 8c8a5285-3e9b-4000-ae43-10cf13045fdb
 :HANDLE: dag-competing-answer-validation
@@ -61,3 +61,22 @@ Accepted by research-batch-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:04:08.745Z
 :END:
 Added PARENTS/CHILDREN on QUESTION and VERSION/SUPERSEDES/JUDGMENT on CONC in src/core/research/org-entity-model.ts and src/core/research/reasoning-records.ts, including DAG target/cycle validation, SUPERSEDES target validation, partial Answer scope narrowing check (invalid_partial_scope when JUDGMENT or VERSION is declared in validateReasoningGraph and unconditionally in deriveCurrentAnswers), and CONC JUDGMENT independence/verdict matching. Added src/core/research/domain-question.ts (projectCompetingHypotheses, deriveCurrentAnswers, reuseDomainRecord) with unmocked tests in test/core/research/domain-question.test.ts (5/5). Verified ~pnpm run build && pnpm exec tsc --noEmit~, targeted vitest 20/20 files (307/307 tests), and ~tspec change validate --all --strict --no-cache~ (32/32 passed).
+*** [PASS] 2026-12-27T02:05:58.499Z Independent verifier (research-wave1-verifier) pass on 5c23043b
+:PROPERTIES:
+:ID: 3be35d50-6f50-4990-9444-27abc7c490aa
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 9e42892e88d97603889c355d9ca17038732cfc1f9ee4d9d4973bf6b85ed06f95
+:RECORDED_AT: 2026-12-27T02:05:58.499Z
+:END:
+Independent verification by research-wave1-verifier on origin/main 5c23043b (reviewing aea51d49). Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). Strict validation ~node bin/tspec.js change validate research-domain-and-question --strict --no-cache~ valid (exit 0). Targeted vitest suite passed 21/21 files (272/272 tests, zero mocks), including ~test/core/research/domain-question.test.ts~. Reviewed ~src/core/research/domain-question.ts~ and ~src/core/research/reasoning-records.ts~: multi-parent acyclic ~QUESTION~ DAG with cycle/target validation, side-by-side competing ~HYP~ projection, ~CONC~ ~VERSION~/~SUPERSEDES~/~JUDGMENT~ derivation preserving history, partial-scope enforcement, independent judgment checks, and authorized cross-Domain UUID reuse without title/body leakage.
+*** [PASS] 2026-12-27T02:05:58.654Z Accepted by research-wave1-verifier
+:PROPERTIES:
+:ID: 4c30347b-d8ac-4ec0-872e-882ca6779367
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 9e42892e88d97603889c355d9ca17038732cfc1f9ee4d9d4973bf6b85ed06f95
+:RECORDED_AT: 2026-12-27T02:05:58.654Z
+:RECORDER: research-wave1-verifier
+:END:
+Accepted by research-wave1-verifier after independent verification.
