@@ -414,4 +414,84 @@ describe('declared fields, axiom audit and fail-closed diagnostics', () => {
     expect(invalidResp.accepted).toBe(false);
     expect(invalidResp.diagnostics[0].code).toBe('invalid_response_schema');
   });
+
+  it('rejects manifest engine_version_mismatch, duplicate axioms, and axiom_scope_mismatch', () => {
+    const base = audioPayload();
+    const mismatchReq = buildKernelRequest({
+      ...base,
+      deployment_manifest: {
+        ...base.deployment_manifest,
+        engine_version: '4.11.0',
+      },
+    });
+    const mismatchRes = validateKernelRequest(mismatchReq);
+    expect(mismatchRes.accepted).toBe(false);
+    expect(mismatchRes.diagnostics.some((d) => d.code === 'engine_version_mismatch')).toBe(true);
+
+    const dupAndScopeReq = buildKernelRequest({
+      ...base,
+      axioms: [
+        ...base.axioms,
+        { ...base.axioms[0] },
+        {
+          id: 'other_scope_axiom',
+          declared_by: 'owner',
+          source: 'repo:asr-eval:docs/evaluation-spec.org@2a0f4baa',
+          scope: ['unrelated-corpus@2026-12'],
+          content_hash: AXIOM_HASH,
+        },
+      ],
+      queries: [
+        {
+          id: 'q-scope',
+          rule_id: 'relation_types',
+          required_axioms: ['other_scope_axiom'],
+          scope: ['synthetic-noisy-speech@2026-12'],
+        },
+      ],
+    });
+    const dupAndScopeRes = validateKernelRequest(dupAndScopeReq);
+    expect(dupAndScopeRes.accepted).toBe(false);
+    expect(dupAndScopeRes.diagnostics.some((d) => d.code === 'duplicate_axiom_id')).toBe(true);
+    expect(dupAndScopeRes.diagnostics.some((d) => d.code === 'axiom_scope_mismatch')).toBe(true);
+    expect(dupAndScopeRes.axiom_audit.passed).toBe(false);
+    expect(dupAndScopeRes.axiom_audit.duplicate_axioms).toEqual(['eval_set_identifiable']);
+    expect(dupAndScopeRes.axiom_audit.scope_mismatched_axioms).toEqual(['other_scope_axiom']);
+  });
+
+  it('keeps lean and datalog candidates on identical axiom hashes and fails closed without runtimes', () => {
+    const leanPayload = audioPayload();
+    const datalogPayload = audioPayload({
+      engine: 'datalog',
+      engine_version: 'souffle-2.4',
+      deployment_manifest: {
+        manifest_id: 'souffle-2.4-pinned',
+        engine: 'datalog',
+        engine_version: 'souffle-2.4',
+        ruleset_hash: RULESET_HASH,
+        artifact_hash: ARTIFACT_HASH,
+      },
+    });
+    expect(computeAxiomListHash(leanPayload.axioms)).toBe(computeAxiomListHash(datalogPayload.axioms));
+    expect(validateKernelRequest(buildKernelRequest(leanPayload)).accepted).toBe(true);
+    expect(validateKernelRequest(buildKernelRequest(datalogPayload)).accepted).toBe(true);
+
+    const leanUnavailable = failClosedEngineResponse(
+      leanPayload.engine_version,
+      'engine_unavailable',
+      'lean missing on host',
+      { axioms: leanPayload.axioms }
+    );
+    const datalogUnavailable = failClosedEngineResponse(
+      datalogPayload.engine_version,
+      'engine_unavailable',
+      'datalog missing on host',
+      { axioms: datalogPayload.axioms }
+    );
+    expect(leanUnavailable.accepted).toBe(false);
+    expect(datalogUnavailable.accepted).toBe(false);
+    expect(leanUnavailable.diagnostics[0].code).toBe('engine_unavailable');
+    expect(datalogUnavailable.diagnostics[0].code).toBe('engine_unavailable');
+    expect(leanUnavailable.axiom_audit.axiom_list_hash).toBe(datalogUnavailable.axiom_audit.axiom_list_hash);
+  });
 });

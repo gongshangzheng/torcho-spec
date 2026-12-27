@@ -41,12 +41,23 @@ Independent verification by mantaray-verifier at 3e2d9de8 (includes ba0931da): p
 :RECORDER: mantaray-verifier
 :END:
 Accepted by mantaray-verifier after independent verification.
-* TODO 执行候选同数据选型评估
+* DOING 执行候选同数据选型评估
 :PROPERTIES:
 :ID: 2566d175-2d14-4626-8d27-8132b0979644
 :HANDLE: candidate-selection-evaluation
 :DEPENDS_ON: be28f9ec-d65a-453b-ad93-02e2e62be693
+:DRIVER: orca
 :END:
 在授权隔离环境中固定 Lean 与现成 Datalog 候选版本，使用同一快照、规则、查询和失败注入实跑比较，记录部署与维护成本。
 ** Criteria
 验证 ~Lean 与 Datalog 同数据选型验证~ 与 ~固定版本、公理审计与失败关闭~ 全部场景；报告两侧实跑证据、快照哈希、公理审计、失败关闭行为和选型未决项，不把计划当作已完成基准。
+** Evidences
+*** [PARTIAL] 2026-12-27T02:10:33.858Z Contract/fail-closed checks verified (13/13); blocked on missing Lean and Datalog runtimes on host (selection remains undecided)
+:PROPERTIES:
+:ID: 080b7d54-50fc-49d7-b52f-2fd1a98f7d9d
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 12038cab5bc11e1efea2c08d1bbeedb731f722be9e847ea4ae2823b4a6d83f6a
+:RECORDED_AT: 2026-12-27T02:10:33.858Z
+:END:
+Audited lean-inference-kernel/candidate-selection-evaluation (2566d175) on origin/main 4bc40a8a after research-org-entity-model moved to completed. Host toolchain probe via command -v found zero candidate runtimes installed: lean=missing, lake=missing, elan=missing, souffle=missing, clingo=missing, dlv=missing, duckdb=missing. Did not install runtimes, did not switch/fallback engines, and did not fabricate benchmark metrics; per spec Lean 与 Datalog 同数据选型验证, selection remains explicitly undecided. Added zero-mock fail-closed parity tests in test/core/research/lean-kernel-contract.test.ts covering deployment_manifest engine_version_mismatch, duplicate_axiom_id, axiom_scope_mismatch, identical axiom_list_hash across lean and datalog candidates, and fail-closed engine_unavailable responses when runtimes are absent. Verification: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, and ~pnpm exec vitest run test/core/research/lean-kernel-contract.test.ts~ 1/1 file 13/13 tests passed. Remaining work requires an authorized isolated host with pinned Lean and Datalog binaries to execute the same-snapshot comparative benchmark, timing, deployment size, and maintenance-cost evaluation.
