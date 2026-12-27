@@ -354,7 +354,7 @@ describe('tspec change archive for native Org workflow', () => {
     const badModelPath = path.join(badModelDir, 'fsms', 'broken-flow.mmd');
     await fs.writeFile(badModelPath, badModelContent, 'utf-8');
 
-    // Plant a simulated incremental validation pass cache entry in OPENSPEC_CACHE_DIR.
+    // Plant a simulated incremental validation pass cache entry in TSPEC_CACHE_DIR.
     const canonicalBadModelDir = FileSystemUtils.canonicalizeExistingPath(badModelDir);
     const validateCacheDir = path.join(cacheDir, 'validate');
     await fs.mkdir(validateCacheDir, { recursive: true });
@@ -377,7 +377,7 @@ describe('tspec change archive for native Org workflow', () => {
 
     const badModelRes = await runCLI(['change', 'archive', 'bad-model', '-y'], {
       cwd,
-      env: { OPENSPEC_CACHE_DIR: cacheDir },
+      env: { TSPEC_CACHE_DIR: cacheDir },
     });
     expect(badModelRes.exitCode).toBe(1);
     expect(badModelRes.stdout).toMatch(/Unclosed guard|Unreachable/i);
@@ -438,7 +438,7 @@ describe('tspec change archive for native Org workflow', () => {
     const canonicalCyclicDir = FileSystemUtils.canonicalizeExistingPath(cyclicDir);
     const cyclicScopeHash = computeOrgTaskGraphScopeHash(canonicalCyclicDir, 'tasks.org');
     const graphCacheDir = path.join(
-      resolveOrgTaskGraphCacheRoot({ env: { OPENSPEC_CACHE_DIR: cacheDir } }),
+      resolveOrgTaskGraphCacheRoot({ env: { TSPEC_CACHE_DIR: cacheDir } }),
       cyclicScopeHash
     );
     await fs.mkdir(graphCacheDir, { recursive: true });
@@ -466,7 +466,7 @@ describe('tspec change archive for native Org workflow', () => {
 
     const cyclicRes = await runCLI(['change', 'archive', 'cyclic-tasks', '-y', '--json'], {
       cwd,
-      env: { OPENSPEC_CACHE_DIR: cacheDir },
+      env: { TSPEC_CACHE_DIR: cacheDir },
     });
     expect(cyclicRes.exitCode).toBe(1);
     const cyclicJson = JSON.parse(cyclicRes.stdout);
@@ -504,7 +504,7 @@ describe('tspec change archive for native Org workflow', () => {
     const danglingDir = await scaffoldOrgChange('dangling-dep', validDelta, danglingTasks);
     const danglingRes = await runCLI(['change', 'archive', 'dangling-dep', '-y'], {
       cwd,
-      env: { OPENSPEC_CACHE_DIR: cacheDir },
+      env: { TSPEC_CACHE_DIR: cacheDir },
     });
     expect(danglingRes.exitCode).toBe(1);
     expect(danglingRes.stdout).toContain('does-not-exist');
