@@ -488,7 +488,7 @@ describe('tspec task next --runnable CLI', () => {
       XDG_DATA_HOME: path.join(cwd, 'xdg-data'),
       XDG_STATE_HOME: path.join(cwd, 'xdg-state'),
       XDG_CACHE_HOME: path.join(cwd, 'xdg-cache'),
-      OPENSPEC_TELEMETRY: '0',
+      TSPEC_TELEMETRY: '0',
     };
     await fs.mkdir(storeRoot, { recursive: true });
     await fs.mkdir(nestedCwd, { recursive: true });
@@ -1014,7 +1014,7 @@ describe('tspec task graph CLI', () => {
       XDG_DATA_HOME: path.join(cwd, 'xdg-data'),
       XDG_STATE_HOME: path.join(cwd, 'xdg-state'),
       XDG_CACHE_HOME: path.join(cwd, 'xdg-cache'),
-      OPENSPEC_TELEMETRY: '0',
+      TSPEC_TELEMETRY: '0',
     };
     await fs.mkdir(storeRoot, { recursive: true });
     await fs.mkdir(nestedCwd, { recursive: true });

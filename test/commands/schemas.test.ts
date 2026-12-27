@@ -62,7 +62,7 @@ describe('tspec schemas root selection', () => {
       XDG_DATA_HOME: path.join(tempDir, `${name}-data`),
       XDG_CONFIG_HOME: path.join(tempDir, `${name}-config`),
       OPEN_SPEC_INTERACTIVE: '0',
-      OPENSPEC_TELEMETRY: '0',
+      TSPEC_TELEMETRY: '0',
     };
   }
 

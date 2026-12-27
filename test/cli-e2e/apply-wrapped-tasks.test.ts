@@ -43,7 +43,7 @@ describe('wrapped task text (#2227)', () => {
       USERPROFILE: home,
       XDG_CONFIG_HOME: path.join(home, '.config'),
       XDG_DATA_HOME: path.join(home, '.local', 'share'),
-      OPENSPEC_NO_ANIMATION: '1',
+      TSPEC_NO_ANIMATION: '1',
     };
 
     const progressResult = await runCLI(

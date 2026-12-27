@@ -98,7 +98,7 @@ describe('graph serve CLI', () => {
   function startGraph(args: string[], env: NodeJS.ProcessEnv = {}): ChildProcess {
     return trackChild(spawn(process.execPath, [path.join(cliProjectRoot, 'dist', 'cli', 'index.js'), ...args], {
       cwd,
-      env: { ...process.env, OPENSPEC_TELEMETRY: '0', OPEN_SPEC_INTERACTIVE: '0', ...env },
+      env: { ...process.env, TSPEC_TELEMETRY: '0', OPEN_SPEC_INTERACTIVE: '0', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     }));
   }
@@ -214,7 +214,7 @@ describe('graph serve CLI', () => {
     const uniquePort = await freePort();
     const selected = trackChild(spawn(process.execPath, [path.join(cliProjectRoot, 'dist', 'cli', 'index.js'), 'graph', '--port', String(uniquePort), '--no-open'], {
       cwd: nestedCwd,
-      env: { ...process.env, OPENSPEC_TELEMETRY: '0', OPEN_SPEC_INTERACTIVE: '0' },
+      env: { ...process.env, TSPEC_TELEMETRY: '0', OPEN_SPEC_INTERACTIVE: '0' },
       stdio: ['ignore', 'pipe', 'pipe'],
     }));
     const selectedOutput = collect(selected);
