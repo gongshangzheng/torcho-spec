@@ -47,7 +47,7 @@ OpenSpec is a structured change management system for codebases. It organizes wo
 | \`tspec instructions [--json]\` | Get next-step instructions for a change |
 | \`tspec templates [--json]\` | List available templates |
 | \`tspec schemas [--json]\` | List available workflow schemas |
-| \`tspec archive <change>\` | Archive a completed change |
+| \`tspec change archive <change>\` | Archive a completed change |
 
 ### Interactive CLI Commands (use when prompted by the user)
 
@@ -183,7 +183,7 @@ describe('GitHub Copilot Cloud Agent', () => {
       expect(content).toContain('tspec change new <name>');
       expect(content).toContain('tspec status --change <name> --json');
       expect(content).toContain('tspec instructions [artifact] --change <name> --json');
-      expect(content).toContain('tspec archive <change> --json [--yes]');
+      expect(content).toContain('tspec change archive <change> --json [--yes]');
       expect(content).toContain('use `--yes` only after confirming all tasks are complete');
       expect(content).toContain('run `tspec --version`');
       expect(content).not.toContain('pre-installed in the development environment');

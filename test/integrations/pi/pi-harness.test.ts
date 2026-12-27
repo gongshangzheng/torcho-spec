@@ -367,12 +367,12 @@ describe('Pi extension lifecycle harness', () => {
     expect(verifyStage.message.content).toContain('[verify and archive]');
     expect(verifyStage.message.content).toContain(VERIFY_REMINDER);
     expect(verifyStage.message.content).toContain('tspec change validate add-auth --strict --json');
-    expect(verifyStage.message.content).toContain('tspec archive add-auth');
+    expect(verifyStage.message.content).toContain('tspec change archive add-auth');
     expect(
       await emit(harness, 'before_agent_start', { messageType: 'user', prompt: 'finish' }, ctx)
     ).toBeUndefined();
 
-    await cliJson(['archive', 'add-auth', '--yes', '--json'], projectDir);
+    await cliJson(['change', 'archive', 'add-auth', '--yes', '--json'], projectDir);
     expect(
       await emit(harness, 'before_agent_start', { messageType: 'user', prompt: 'after archive' }, ctx)
     ).toBeUndefined();

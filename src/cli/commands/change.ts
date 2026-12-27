@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { STORE_OPTION_DESCRIPTION } from './root-option.js';
+import type { ArchiveOptions } from '../../core/archive.js';
 import type { NewChangeOptions } from '../../commands/workflow/index.js';
 import { DEFAULT_SCHEMA } from '../../commands/workflow/default-schema.js';
 
@@ -291,6 +292,43 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
       } catch (error) {
         await failWithError(error, { enabled: options?.json, fallbackCode: 'validate_error' });
         process.exitCode = 1;
+      }
+    });
+
+  change
+    .command('archive [change-name]')
+    .description('Archive a completed change and update main specs')
+    .option('-y, --yes', 'Skip confirmation prompts')
+    .option('--skip-specs', 'Skip spec update operations (useful for infrastructure, tooling, or doc-only changes)')
+    .option('--no-validate', 'Skip validation (not recommended, requires confirmation)')
+    .option('--json', 'Output as JSON (non-interactive)')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (changeName?: string, options?: ArchiveOptions & { cwd?: string }) => {
+      try {
+        if (options?.cwd !== undefined) {
+          const { resolveOpenSpecRoot } = await import('../../core/root-selection.js');
+          try {
+            await resolveOpenSpecRoot({
+              startPath: options.cwd,
+              allowImplicitRoot: false,
+              ...(options.store !== undefined ? { store: options.store } : {}),
+            });
+          } catch (error) {
+            await failWithError(error, {
+              enabled: options.json,
+              payload: { archive: null },
+              fallbackCode: 'archive_error',
+            });
+            process.exitCode = 1;
+            return;
+          }
+        }
+        const { ArchiveCommand } = await import('../../core/archive.js');
+        const archiveCommand = new ArchiveCommand();
+        await archiveCommand.execute(changeName, options);
+      } catch (error) {
+        await failWithError(error);
+        process.exit(1);
       }
     });
 

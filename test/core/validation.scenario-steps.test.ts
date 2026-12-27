@@ -284,7 +284,7 @@ describe('validate and archive verdicts (e2e)', () => {
       verdicts: async () => {
         const plain = JSON.parse((await cli(['change', 'validate', 'edit', '--json'])).stdout);
         const strict = JSON.parse((await cli(['change', 'validate', 'edit', '--strict', '--json'])).stdout);
-        const archived = await cli(['archive', 'edit', '--yes']);
+        const archived = await cli(['change', 'archive', 'edit', '--yes']);
         return {
           valid: plain.items[0].valid as boolean,
           strictValid: strict.items[0].valid as boolean,

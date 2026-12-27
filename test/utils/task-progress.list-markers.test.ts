@@ -159,7 +159,7 @@ describe('ordered and plus tasks through the CLI', () => {
         status: 'in-progress',
       });
 
-      const archived = await project.cli(['archive', 'add-thing', '--yes']);
+      const archived = await project.cli(['change', 'archive', 'add-thing', '--yes']);
       const output = archived.stdout + archived.stderr;
       expect(output).toMatch(/2 incomplete task\(s\) found/);
       expect(output).not.toMatch(/Task status: ✓ Complete/);

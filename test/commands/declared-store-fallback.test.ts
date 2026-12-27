@@ -118,7 +118,7 @@ describe('declared store fallback (3.2)', () => {
     });
     expect(show.exitCode).toBe(0);
 
-    const archive = await runCLI(['archive', 'billing-rework', '--yes', '--json'], {
+    const archive = await runCLI(['change', 'archive', 'billing-rework', '--yes', '--json'], {
       cwd: pointerRepo,
       env,
     });

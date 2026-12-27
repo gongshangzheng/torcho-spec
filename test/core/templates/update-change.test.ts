@@ -323,7 +323,7 @@ describe('update-change templates', () => {
   it('ends with next-step guidance and never acts on it (3.5)', () => {
     for (const [label, body] of bodies) {
       expect(body, label).toContain('guidance only - NEVER act on it');
-      expect(body, label).toContain('tspec archive "<name>"');
+      expect(body, label).toContain('tspec change archive "<name>"');
       expect(body, label).toContain('the code may no longer match the revised plan');
     }
   });

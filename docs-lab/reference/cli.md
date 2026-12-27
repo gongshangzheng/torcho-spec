@@ -20,7 +20,7 @@
 |---|---|
 | [`tspec change`](#change) | Create, list, show, validate, quick-create, transition, and link changes (`change new`, `change list`, `change show`, `change validate`, `change quick`, `change activate`, `change abort`, `change reopen`, `change cancel`, `change dependency`). |
 | [`tspec spec`](#spec) | List, show, validate, search, and diff specifications (`spec list`, `spec show`, `spec validate`, `spec search`, `spec diff`). |
-| [`tspec archive`](#openspec-archive) | Move a completed change to the archive and update the main specs. |
+| [`tspec change archive`](#openspec-archive) | Move a completed change to the archive and update the main specs. |
 | [`tspec fsm`](#tspec-fsm) | List, inspect, and manage state machines under `fsms/`. |
 | [`tspec automation`](#tspec-automation) | List and inspect automation definitions under `automations/`. |
 
@@ -683,13 +683,13 @@ tspec spec diff <capability> --change <id> [--json] [--store <id>]
 
 `spec show <spec-id>` prints the requirement catalog by default; add `--req <name>` to expand one requirement and its scenarios. `spec diff <capability> --change <id>` compares only `<capability>` between the change delta spec and the main spec (`ADDED`, `REMOVED`, `RENAMED`, `MODIFIED`) without modifying files or echoing other capabilities or Git history. `spec validate` always checks all selected specs directly without an incremental cache: the unused `--full` option was removed, and `--no-cache` is rejected as an unknown option.
 
-## tspec archive
+## tspec change archive
 
 Moves a completed change to the archive and updates the main specs.
 
 ```bash
-tspec archive add-rate-limit -y                # archive one change, merge its deltas
-tspec archive add-rate-limit -y --skip-specs   # archive without touching the specs
+tspec change archive add-rate-limit -y                # archive one change, merge its deltas
+tspec change archive add-rate-limit -y --skip-specs   # archive without touching the specs
 ```
 
 With no name, archive prompts you to pick a change. Outside an interactive terminal it exits 1 and prints the rerun command instead.
@@ -1787,7 +1787,7 @@ openspec worktree remove feat/checkout-fix --yes
 | `switch <target>` | Resolve the target path, or hand the task to a visible agent there. |
 | `runtime <action>` | Drive remote pairing, sync, execution, observation, and closeout. |
 | `workspace` | Read-only preflight before writing a proposal. |
-| `archive-reminder` | Report whether the current checkout still needs closeout work after `tspec archive`. |
+| `archive-reminder` | Report whether the current checkout still needs closeout work after `tspec change archive`. |
 
 `switch` is the only subcommand that changes where you work, and it never moves anything by itself: without `--handoff` it prints the target path and the `cd` command, and the interactive Pi extension replaces the session instead.
 

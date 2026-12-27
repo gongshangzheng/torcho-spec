@@ -68,8 +68,8 @@ describe('unrecognized requirement-bearing delta section (#2195)', () => {
   it('refuses archive, with and without --no-validate, and changes no files', async () => {
     const { project, cli } = await probeProject();
     for (const args of [
-      ['archive', 'probe', '--yes'],
-      ['archive', 'probe', '--yes', '--no-validate'],
+      ['change', 'archive', 'probe', '--yes'],
+      ['change', 'archive', 'probe', '--yes', '--no-validate'],
     ]) {
       const result = await cli(args);
       expect(result.exitCode).toBe(1);

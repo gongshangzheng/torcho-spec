@@ -67,7 +67,7 @@ function buildVerifiedTasksOrg(eol: '\n' | '\r\n' = '\n', bom = ''): string {
   );
 }
 
-describe('tspec archive for native Org workflow', () => {
+describe('tspec change archive for native Org workflow', () => {
   let cwd: string;
 
   beforeEach(async () => {
@@ -161,7 +161,7 @@ describe('tspec archive for native Org workflow', () => {
     await expect(fs.stat(changeDir)).resolves.toBeDefined();
 
     // Then archive -> succeeds idempotently without duplicating requirements.
-    const archiveRes = await runCLI(['archive', 'sync-then-archive', '-y', '--json'], { cwd });
+    const archiveRes = await runCLI(['change', 'archive', 'sync-then-archive', '-y', '--json'], { cwd });
     expect(archiveRes.exitCode, archiveRes.stderr + archiveRes.stdout).toBe(0);
     const archivedJson = JSON.parse(archiveRes.stdout);
     expect(archivedJson.archive.change).toBe('sync-then-archive');
@@ -213,7 +213,7 @@ describe('tspec archive for native Org workflow', () => {
         '',
       ].join('\n')
     );
-    const blockedNoEv = await runCLI(['archive', 'no-evidence', '-y', '--json'], { cwd });
+    const blockedNoEv = await runCLI(['change', 'archive', 'no-evidence', '-y', '--json'], { cwd });
     expect(blockedNoEv.exitCode).toBe(1);
     expect(JSON.parse(blockedNoEv.stdout).status[0].code).toBe('archive_org_tasks_not_ready');
     await expect(fs.stat(noEvidenceDir)).resolves.toBeDefined();
@@ -231,18 +231,18 @@ describe('tspec archive for native Org workflow', () => {
         )
       ).exitCode
     ).toBe(0);
-    const blockedStale = await runCLI(['archive', 'stale-ev', '-y'], { cwd });
+    const blockedStale = await runCLI(['change', 'archive', 'stale-ev', '-y'], { cwd });
     expect(blockedStale.exitCode).toBe(1);
     expect(blockedStale.stdout).toContain('0/2 verified DONE (raw DONE: 2;');
     expect(blockedStale.stdout).toContain('stale_evidence');
     await expect(fs.stat(staleDir)).resolves.toBeDefined();
 
     // 3. --no-validate without -y in non-interactive mode -> blocked; --no-validate -y -> warns and archives.
-    const noYesBypass = await runCLI(['archive', 'stale-ev', '--no-validate'], { cwd });
+    const noYesBypass = await runCLI(['change', 'archive', 'stale-ev', '--no-validate'], { cwd });
     expect(noYesBypass.exitCode).toBe(1);
     expect(await fs.stat(staleDir)).toBeDefined();
 
-    const bypassRes = await runCLI(['archive', 'stale-ev', '--no-validate', '-y'], { cwd });
+    const bypassRes = await runCLI(['change', 'archive', 'stale-ev', '--no-validate', '-y'], { cwd });
     expect(bypassRes.exitCode, bypassRes.stderr + bypassRes.stdout).toBe(0);
     expect(bypassRes.stdout).toContain('Bypassing Org task evidence gate due to --no-validate');
     await expect(fs.stat(staleDir)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -287,7 +287,7 @@ describe('tspec archive for native Org workflow', () => {
       '',
     ].join('\n');
     const lossDir = await scaffoldOrgChange('loss-change', lossDelta, buildVerifiedTasksOrg());
-    const lossRes = await runCLI(['archive', 'loss-change', '-y', '--json'], { cwd });
+    const lossRes = await runCLI(['change', 'archive', 'loss-change', '-y', '--json'], { cwd });
     expect(lossRes.exitCode).toBe(1);
     expect(await fs.stat(lossDir)).toBeDefined();
     expect(await fs.readFile(mainSpecPath, 'utf-8')).toContain('*** Scenario: Extra scenario');
@@ -304,7 +304,7 @@ describe('tspec archive for native Org workflow', () => {
       '',
     ].join('\n');
     const crossDir = await scaffoldOrgChange('cross-change', addDelta, buildVerifiedTasksOrg());
-    const crossRes = await runCLI(['archive', 'cross-change', '-y', '--json'], { cwd });
+    const crossRes = await runCLI(['change', 'archive', 'cross-change', '-y', '--json'], { cwd });
     expect(crossRes.exitCode).toBe(1);
     expect(crossRes.stdout).toContain('Cross-format spec conflict');
     await expect(fs.stat(crossDir)).resolves.toBeDefined();
@@ -323,7 +323,7 @@ describe('tspec archive for native Org workflow', () => {
       'schema: spec-driven-org\nretire_capabilities: true\n',
       'utf-8'
     );
-    const retireRes = await runCLI(['archive', 'retire-change', '-y'], { cwd });
+    const retireRes = await runCLI(['change', 'archive', 'retire-change', '-y'], { cwd });
     expect(retireRes.exitCode, retireRes.stderr + retireRes.stdout).toBe(0);
     await expect(fs.stat(mainSpecPath)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.stat(retireDir)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -375,7 +375,7 @@ describe('tspec archive for native Org workflow', () => {
       'utf-8'
     );
 
-    const badModelRes = await runCLI(['archive', 'bad-model', '-y'], {
+    const badModelRes = await runCLI(['change', 'archive', 'bad-model', '-y'], {
       cwd,
       env: { OPENSPEC_CACHE_DIR: cacheDir },
     });
@@ -464,7 +464,7 @@ describe('tspec archive for native Org workflow', () => {
       'utf-8'
     );
 
-    const cyclicRes = await runCLI(['archive', 'cyclic-tasks', '-y', '--json'], {
+    const cyclicRes = await runCLI(['change', 'archive', 'cyclic-tasks', '-y', '--json'], {
       cwd,
       env: { OPENSPEC_CACHE_DIR: cacheDir },
     });
@@ -502,7 +502,7 @@ describe('tspec archive for native Org workflow', () => {
       '',
     ].join('\n');
     const danglingDir = await scaffoldOrgChange('dangling-dep', validDelta, danglingTasks);
-    const danglingRes = await runCLI(['archive', 'dangling-dep', '-y'], {
+    const danglingRes = await runCLI(['change', 'archive', 'dangling-dep', '-y'], {
       cwd,
       env: { OPENSPEC_CACHE_DIR: cacheDir },
     });
@@ -542,7 +542,7 @@ describe('tspec archive for native Org workflow', () => {
     await fs.mkdir(path.join(persistentDir1, 'fsms'), { recursive: true });
     await fs.writeFile(path.join(persistentDir1, 'fsms', 'change-lifecycle.mmd'), persistentModelV1, 'utf-8');
 
-    const promoteRes1 = await runCLI(['archive', 'promote-persistent-v1', '-y', '--json'], { cwd });
+    const promoteRes1 = await runCLI(['change', 'archive', 'promote-persistent-v1', '-y', '--json'], { cwd });
     expect(promoteRes1.exitCode, promoteRes1.stderr + promoteRes1.stdout).toBe(0);
     const expectedModelPath = path.join(
       FileSystemUtils.canonicalizeExistingPath(cwd),
@@ -589,7 +589,7 @@ describe('tspec archive for native Org workflow', () => {
     await fs.writeFile(path.join(persistentDir2, 'fsms', 'change-lifecycle.mmd'), deltaModelV2, 'utf-8');
 
     const promoteRes2 = await runCLI(
-      ['archive', 'promote-delta-v2', '-y', '--skip-specs', '--json'],
+      ['change', 'archive', 'promote-delta-v2', '-y', '--skip-specs', '--json'],
       { cwd }
     );
     expect(promoteRes2.exitCode, promoteRes2.stderr + promoteRes2.stdout).toBe(0);
@@ -712,7 +712,7 @@ describe('tspec archive for native Org workflow', () => {
     await fs.mkdir(path.join(escapeDir, 'fsms'), { recursive: true });
     await fs.writeFile(path.join(escapeDir, 'fsms', 'outside-escape.mmd'), escapingModel, 'utf-8');
 
-    const res = await runCLI(['archive', 'escape-model', '-y', '--no-validate', '--json'], { cwd });
+    const res = await runCLI(['change', 'archive', 'escape-model', '-y', '--no-validate', '--json'], { cwd });
     expect(res.exitCode).toBe(1);
     await expect(fs.stat(escapeDir)).resolves.toBeDefined();
     await expect(
@@ -728,7 +728,7 @@ describe('tspec archive for native Org workflow', () => {
       'stateDiagram-v2\n  [*] --> Ready\n  Ready --> [*]\n',
       'utf-8'
     );
-    const legacyRes = await runCLI(['archive', 'legacy-model', '-y', '--no-validate', '--json'], { cwd });
+    const legacyRes = await runCLI(['change', 'archive', 'legacy-model', '-y', '--no-validate', '--json'], { cwd });
     expect(legacyRes.exitCode).toBe(1);
     await expect(fs.stat(legacyDir)).resolves.toBeDefined();
   });

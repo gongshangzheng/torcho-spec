@@ -139,7 +139,7 @@ This is the foundation - specs, design, and tasks all build on this.
 
 Defines what behavior changes, with one delta spec per capability the proposal lists.
 
-Each delta spec is the `spec.md` inside its capability folder. `tspec change validate` and `tspec archive` reject delta sections written in any other file under `specs/`, such as `specs/user-auth.md`, because archive never merges them.
+Each delta spec is the `spec.md` inside its capability folder. `tspec change validate` and `tspec change archive` reject delta sections written in any other file under `specs/`, such as `specs/user-auth.md`, because archive never merges them.
 
 ### Structure
 

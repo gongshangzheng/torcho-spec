@@ -185,7 +185,7 @@ describe('capstone persona journeys (6.1)', () => {
 
     // Archive completes the lifecycle, still without --store.
     const archived = await runCLI(
-      ['archive', 'add-rate-limits', '--yes', '--skip-specs', '--json'],
+      ['change', 'archive', 'add-rate-limits', '--yes', '--skip-specs', '--json'],
       { cwd: codeRepo, env }
     );
     expect(archived.exitCode).toBe(0);

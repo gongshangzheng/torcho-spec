@@ -88,7 +88,7 @@ async function seededProject() {
   await fs.writeFile(path.join(seedDir, 'proposal.md'), PROPOSAL);
   await fs.writeFile(path.join(seedDir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
   await fs.writeFile(path.join(seedDir, 'specs', 'billing', 'spec.md'), SEED);
-  expect((await cli(['archive', 'seed', '--yes'])).exitCode).toBe(0);
+  expect((await cli(['change', 'archive', 'seed', '--yes'])).exitCode).toBe(0);
 
   expect((await cli(['change', 'new', 'edit', '--clarified'])).exitCode).toBe(0);
   const editDir = path.join(project, 'tspec', 'changes', 'edit');
@@ -113,7 +113,7 @@ describe('archive refuses requirement names that differ only in case or spacing'
   it('refuses an exact duplicate ADDED name (control)', async () => {
     const p = await seededProject();
     await p.writeDelta(addedLateFees('Late Fees'));
-    const result = await p.cli(['archive', 'edit', '--yes']);
+    const result = await p.cli(['change', 'archive', 'edit', '--yes']);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout + result.stderr).toMatch(/already exists/);
   }, TIMEOUT);
@@ -121,7 +121,7 @@ describe('archive refuses requirement names that differ only in case or spacing'
   it('refuses an ADDED name that differs only in case and leaves the spec and change untouched', async () => {
     const p = await seededProject();
     await p.writeDelta(addedLateFees('late fees'));
-    const result = await p.cli(['archive', 'edit', '--yes']);
+    const result = await p.cli(['change', 'archive', 'edit', '--yes']);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout + result.stderr).toContain(
       '"### Requirement: Late Fees" already exists and differs only in case or spacing'
@@ -133,7 +133,7 @@ describe('archive refuses requirement names that differ only in case or spacing'
   it('refuses a RENAMED target that differs only in case from another requirement', async () => {
     const p = await seededProject();
     await p.writeDelta(renamed('Invoice Generation', 'LATE FEES'));
-    const result = await p.cli(['archive', 'edit', '--yes']);
+    const result = await p.cli(['change', 'archive', 'edit', '--yes']);
     expect(result.exitCode).not.toBe(0);
     expect(await p.headers()).toEqual(['Invoice Generation', 'Late Fees']);
   }, TIMEOUT);
@@ -141,7 +141,7 @@ describe('archive refuses requirement names that differ only in case or spacing'
   it('still archives a case-only rename of a requirement to its own name', async () => {
     const p = await seededProject();
     await p.writeDelta(renamed('Late Fees', 'LATE FEES'));
-    const result = await p.cli(['archive', 'edit', '--yes']);
+    const result = await p.cli(['change', 'archive', 'edit', '--yes']);
     expect(result.exitCode).toBe(0);
     expect(await p.headers()).toEqual(['Invoice Generation', 'LATE FEES']);
   }, TIMEOUT);

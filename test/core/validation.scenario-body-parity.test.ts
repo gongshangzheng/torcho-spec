@@ -182,7 +182,7 @@ async function projectWithScenarios(scenarios: string[]) {
   return {
     verdicts: async () => {
       const validated = JSON.parse((await cli(['change', 'validate', 'edit', '--json'])).stdout);
-      const archived = await cli(['archive', 'edit', '--yes']);
+      const archived = await cli(['change', 'archive', 'edit', '--yes']);
       return { valid: validated.items[0].valid as boolean, archived: archived.exitCode === 0 };
     },
   };

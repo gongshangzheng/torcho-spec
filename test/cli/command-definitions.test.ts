@@ -238,5 +238,11 @@ describe('command definitions', () => {
     const autoFull = await runCLI(['automation', 'show', 'nightly-check', '--full', '--json']);
     expect(autoFull.exitCode).toBe(1);
     expect(JSON.parse(autoFull.stdout).status[0]?.code).toBe('unknown_option');
+
+    expect(paths.has('archive')).toBe(false);
+    expect(paths.has('change archive')).toBe(true);
+    const legacyArchive = await runCLI(['archive', 'demo', '--json']);
+    expect(legacyArchive.exitCode).toBe(1);
+    expect(JSON.parse(legacyArchive.stdout).status[0]?.code).toBe('unknown_command');
   });
 });

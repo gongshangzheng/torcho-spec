@@ -48,7 +48,7 @@ No command updates the main specs and keeps the change open. Either merge each f
 
 ## /opsx:archive, /opsx:bulk-archive
 
-First check the change is finished: \`tspec status --change "<name>" --json\` shows its artifacts, and \`tspec change list --json\` shows \`completedTasks\` of \`totalTasks\`. If anything is unfinished, tell the user and ask before you go on. Then run \`tspec archive "<name>" --yes\`, which merges the change's spec updates into the main specs and moves the change to the archive. For several changes, do one at a time.
+First check the change is finished: \`tspec status --change "<name>" --json\` shows its artifacts, and \`tspec change list --json\` shows \`completedTasks\` of \`totalTasks\`. If anything is unfinished, tell the user and ask before you go on. Then run \`tspec change archive "<name>" --yes\`, which merges the change's spec updates into the main specs and moves the change to the archive. For several changes, do one at a time.
 
 ## /opsx:onboard
 

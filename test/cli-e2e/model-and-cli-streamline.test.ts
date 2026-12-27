@@ -394,7 +394,7 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
       ].join('\n'),
       'utf-8'
     );
-    const blockedArchive = await runCLI(['archive', changeId, '-y', '--json'], {
+    const blockedArchive = await runCLI(['change', 'archive', changeId, '-y', '--json'], {
       cwd: workspaceDir,
       env: cliEnv(),
     });
@@ -405,7 +405,7 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
 
     // Restore valid fsms/order-flow.mmd and archive: FSM is promoted to tspec/fsms/order-flow.mmd.
     await fs.writeFile(changeFsmPath, savedValidModel, 'utf-8');
-    const archiveV1 = await runCLI(['archive', changeId, '-y', '--json'], {
+    const archiveV1 = await runCLI(['change', 'archive', changeId, '-y', '--json'], {
       cwd: workspaceDir,
       env: cliEnv(),
     });
@@ -429,7 +429,7 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
     // 8. Second full change updates the promoted FSM (updated: true); delta change merges and strips delta headers.
     const changeV2 = 'order-flow-v2';
     await createFiveFileChange(changeV2, { model: MODEL_PERSISTENT_V2, verified: true });
-    const archiveV2 = await runCLI(['archive', changeV2, '-y', '--skip-specs', '--json'], {
+    const archiveV2 = await runCLI(['change', 'archive', changeV2, '-y', '--skip-specs', '--json'], {
       cwd: workspaceDir,
       env: cliEnv(),
     });
@@ -445,7 +445,7 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
 
     const changeDelta = 'order-flow-delta-v3';
     await createFiveFileChange(changeDelta, { model: MODEL_DELTA_V3, verified: true, includeDesign: false });
-    const archiveDelta = await runCLI(['archive', changeDelta, '-y', '--skip-specs', '--json'], {
+    const archiveDelta = await runCLI(['change', 'archive', changeDelta, '-y', '--skip-specs', '--json'], {
       cwd: workspaceDir,
       env: cliEnv(),
     });

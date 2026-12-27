@@ -114,7 +114,7 @@ OpenSpec is a structured change management system for codebases. It organizes wo
 | \`tspec instructions [artifact] [--change <name>] [--json]\` | Get next-step instructions for a change |
 | \`tspec templates [--json]\` | List available templates |
 | \`tspec schemas [--json]\` | List available workflow schemas |
-| \`tspec archive <change> --json [--yes]\` | Archive a completed change; use \`--yes\` only after confirming all tasks are complete |
+| \`tspec change archive <change> --json [--yes]\` | Archive a completed change; use \`--yes\` only after confirming all tasks are complete |
 
 ### Interactive CLI Commands (use when prompted by the user)
 

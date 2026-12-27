@@ -280,7 +280,7 @@ async function projectWithDelta(delta: string) {
   expect((await cli(['init', '--tools', 'claude'])).exitCode).toBe(0);
   await fs.writeFile(path.join(project, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
   await writeChange('seed', SEED);
-  expect((await cli(['archive', 'seed', '--yes'])).exitCode).toBe(0);
+  expect((await cli(['change', 'archive', 'seed', '--yes'])).exitCode).toBe(0);
   await writeChange('edit', delta);
 
   const mainSpec = path.join(project, 'tspec', 'specs', 'billing', 'spec.md');
@@ -305,7 +305,7 @@ describe('spec diff --json reports what archive applies (e2e)', () => {
       ['## REMOVED Requirements', '### Requirement: Late Fees', '**Reason**: no longer charged', ''].join('\n')
     );
     expect(await project.shownOperations()).toEqual(['REMOVED']);
-    expect((await project.cli(['archive', 'edit', '--yes'])).exitCode).toBe(0);
+    expect((await project.cli(['change', 'archive', 'edit', '--yes'])).exitCode).toBe(0);
     expect(await project.mainRequirements()).toEqual(['Invoice Generation']);
   }, 120_000);
 
@@ -313,7 +313,7 @@ describe('spec diff --json reports what archive applies (e2e)', () => {
     const project = await projectWithDelta(['## REMOVED Requirements', '- `### Requirement: Late Fees`', ''].join('\n'));
     const shown = await project.shownOperations();
 
-    expect((await project.cli(['archive', 'edit', '--yes'])).exitCode).toBe(0);
+    expect((await project.cli(['change', 'archive', 'edit', '--yes'])).exitCode).toBe(0);
     expect(await project.mainRequirements()).toEqual(['Invoice Generation']);
     expect(shown).toEqual(['REMOVED']);
   }, 120_000);

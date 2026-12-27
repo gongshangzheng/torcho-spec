@@ -4,7 +4,6 @@ import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, promises as fs } from 'fs';
-import type { ArchiveOptions } from '../core/archive.js';
 import type { FsmCreateOptions, FsmEditOptions, FsmListOptions, FsmRemoveOptions, FsmRenameOptions, FsmShowOptions } from '../commands/fsm.js';
 import { registerSpecCommand } from './commands/spec.js';
 import { registerChangeCommand } from './commands/change.js';
@@ -417,49 +416,6 @@ program
         fallbackCode: 'sync_error',
       });
       process.exitCode = 1;
-    }
-  });
-
-program
-  .command('archive [change-name]')
-  .description('Archive a completed change and update main specs')
-  .option('-y, --yes', 'Skip confirmation prompts')
-  .option('--skip-specs', 'Skip spec update operations (useful for infrastructure, tooling, or doc-only changes)')
-  .option('--no-validate', 'Skip validation (not recommended, requires confirmation)')
-  .option('--json', 'Output as JSON (non-interactive)')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .action(async (changeName?: string, options?: ArchiveOptions & { cwd?: string }) => {
-    try {
-      // ArchiveCommand resolves the root itself and never sees the selector, so
-      // `-C` cannot suppress its implicit-root fallback from inside it. Check
-      // the same contract here first: with `-C`, a start directory that holds
-      // no root fails by name instead of becoming an implicit root. The
-      // command then resolves that same root again from the working directory
-      // the `-C` option handler already entered.
-      if (options?.cwd !== undefined) {
-        const { resolveOpenSpecRoot } = await import('../core/root-selection.js');
-        try {
-          await resolveOpenSpecRoot({
-            startPath: options.cwd,
-            allowImplicitRoot: false,
-            ...(options.store !== undefined ? { store: options.store } : {}),
-          });
-        } catch (error) {
-          await failWithError(error, {
-            enabled: options.json,
-            payload: { archive: null },
-            fallbackCode: 'archive_error',
-          });
-          process.exitCode = 1;
-          return;
-        }
-      }
-      const { ArchiveCommand } = await import('../core/archive.js');
-      const archiveCommand = new ArchiveCommand();
-      await archiveCommand.execute(changeName, options);
-    } catch (error) {
-      await failWithError(error);
-      process.exit(1);
     }
   });
 

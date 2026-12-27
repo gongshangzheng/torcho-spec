@@ -734,7 +734,7 @@ describe('tspec change validate Model/Graph dual checkers and incremental cache'
       graph: 'skipped',
     });
 
-    const archiveResult = await runCLI(['archive', changeId, '-y'], {
+    const archiveResult = await runCLI(['change', 'archive', changeId, '-y'], {
       cwd: workspaceDir,
       env: cliEnv(),
     });

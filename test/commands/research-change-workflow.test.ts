@@ -192,7 +192,7 @@ describe('research change workflow CLI enforcement', () => {
     const report = JSON.parse(validate.stdout) as { items: Array<{ valid: boolean; issues: unknown[] }> };
     expect(report.items[0]).toMatchObject({ valid: true, issues: [] });
 
-    const archive = await runCLI(['archive', 'audio-study', '--yes', '--json'], { cwd: root });
+    const archive = await runCLI(['change', 'archive', 'audio-study', '--yes', '--json'], { cwd: root });
     expect(archive.exitCode, archive.stdout + archive.stderr).toBe(0);
   });
 
@@ -211,7 +211,7 @@ describe('research change workflow CLI enforcement', () => {
     expect(validate.stdout).toContain('proposal_mismatch');
     expect(validate.stdout).toContain('invalid_plan_mode');
 
-    const archive = await runCLI(['archive', 'bad-research', '--yes', '--json'], { cwd: root });
+    const archive = await runCLI(['change', 'archive', 'bad-research', '--yes', '--json'], { cwd: root });
     expect(archive.exitCode).toBe(1);
     expect(archive.stdout).toContain('proposal_mismatch');
     expect(archive.stdout).toContain('invalid_plan_mode');
@@ -239,7 +239,7 @@ describe('research change workflow CLI enforcement', () => {
     expect(leaky.exitCode).toBe(1);
     expect(leaky.stdout).toContain('research_mode_mismatch');
 
-    const leakyArchive = await runCLI(['archive', 'leaky-spec', '--yes', '--json'], { cwd: root });
+    const leakyArchive = await runCLI(['change', 'archive', 'leaky-spec', '--yes', '--json'], { cwd: root });
     expect(leakyArchive.exitCode).toBe(1);
     expect(leakyArchive.stdout).toContain('research_mode_mismatch');
   });
@@ -289,7 +289,7 @@ describe('research change workflow CLI enforcement', () => {
     expect(badMode.exitCode).toBe(1);
     expect(badMode.stdout).toContain('invalid_plan_mode');
 
-    const noModeArchive = await runCLI(['archive', 'no-mode', '--yes', '--json'], { cwd: root });
+    const noModeArchive = await runCLI(['change', 'archive', 'no-mode', '--yes', '--json'], { cwd: root });
     expect(noModeArchive.exitCode).toBe(1);
     expect(noModeArchive.stdout).toContain('missing_plan_mode');
 
@@ -340,7 +340,7 @@ describe('research change workflow CLI enforcement', () => {
     expect(disabled.exitCode).toBe(1);
     expect(disabled.stdout).toContain('research_disabled');
 
-    const disabledArchive = await runCLI(['archive', 'explicit-mode', '--yes', '--json'], { cwd: root });
+    const disabledArchive = await runCLI(['change', 'archive', 'explicit-mode', '--yes', '--json'], { cwd: root });
     expect(disabledArchive.exitCode).toBe(1);
     expect(disabledArchive.stdout).toContain('research_disabled');
   });
@@ -529,7 +529,7 @@ describe('research change workflow CLI enforcement', () => {
     );
     const refutedValidate = await runCLI(['change', 'validate', 'audio-refuted', '--strict', '--json'], { cwd: root });
     expect(refutedValidate.exitCode, refutedValidate.stdout + refutedValidate.stderr).toBe(0);
-    const refutedArchive = await runCLI(['archive', 'audio-refuted', '--yes', '--json'], { cwd: root });
+    const refutedArchive = await runCLI(['change', 'archive', 'audio-refuted', '--yes', '--json'], { cwd: root });
     expect(refutedArchive.exitCode, refutedArchive.stdout + refutedArchive.stderr).toBe(0);
     const archivedInfo = (JSON.parse(refutedArchive.stdout) as { archive: { path: string } }).archive;
     const archivedStudy = fs.readFileSync(path.join(archivedInfo.path, 'research', 'audio', 'question.org'), 'utf-8');
@@ -550,7 +550,7 @@ describe('research change workflow CLI enforcement', () => {
       audioStudyEvents('inconclusive'),
       'utf-8'
     );
-    const incArchive = await runCLI(['archive', 'audio-inconclusive', '--yes', '--json'], { cwd: incRoot });
+    const incArchive = await runCLI(['change', 'archive', 'audio-inconclusive', '--yes', '--json'], { cwd: incRoot });
     expect(incArchive.exitCode, incArchive.stdout + incArchive.stderr).toBe(0);
     const incArchivedInfo = (JSON.parse(incArchive.stdout) as { archive: { path: string } }).archive;
     const incStudy = fs.readFileSync(path.join(incArchivedInfo.path, 'research', 'audio', 'question.org'), 'utf-8');
@@ -605,7 +605,7 @@ describe('research change workflow CLI enforcement', () => {
     expect(validate.stdout).toContain('ACCEPTANCE_DEPENDS_ON');
     expect(validate.stdout).toContain('REASONING_REFS');
 
-    const archive = await runCLI(['archive', 'legacy-bridge-change', '--yes', '--json'], { cwd: root });
+    const archive = await runCLI(['change', 'archive', 'legacy-bridge-change', '--yes', '--json'], { cwd: root });
     expect(archive.exitCode).toBe(1);
     expect(archive.stdout).toContain('SPEC_SCENARIOS');
   });
@@ -757,7 +757,7 @@ describe('research change workflow CLI enforcement', () => {
       'utf-8'
     );
 
-    const archived = await runCLI(['archive', 'mixed-clean', '--yes', '--json'], { cwd: root });
+    const archived = await runCLI(['change', 'archive', 'mixed-clean', '--yes', '--json'], { cwd: root });
     expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
     expect(fs.existsSync(path.join(root, 'tspec', 'specs', 'audio-behavior', 'spec.org'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'tspec', 'publication'))).toBe(false);
