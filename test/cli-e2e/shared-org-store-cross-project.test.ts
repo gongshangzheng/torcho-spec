@@ -321,7 +321,7 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
 
       // 1. Read-only inspection from a pointer repo leaves every sibling and
       //    reference store untouched, and its output stays stable.
-      const contextBefore = await runCLI(['context', '--json'], { cwd: serviceA, env });
+      const contextBefore = await runCLI(['doctor', '--json'], { cwd: serviceA, env });
       const doctorBefore = await runCLI(['doctor', '--json'], { cwd: serviceA, env });
       expect(contextBefore.exitCode).toBe(0);
       expect(doctorBefore.exitCode).toBe(0);

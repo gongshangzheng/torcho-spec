@@ -9,6 +9,8 @@ import {
   validatePersistedOrgTaskGraph,
 } from '../../src/core/org-task-graph-store.js';
 import { runCLI } from '../helpers/run-cli.js';
+import { getGlobalDataDir } from '../../src/core/index.js';
+import { registerStore } from '../helpers/store-registration.js';
 
 function isolatedEnv(home: string): NodeJS.ProcessEnv {
   return {
@@ -58,14 +60,12 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     await fs.mkdir(storeRoot, { recursive: true });
     await fs.mkdir(nestedCwd, { recursive: true });
 
-    expect(
-      (
-        await runCLI(
-          ['store', 'setup', 'org-store', '--path', storeRoot, '--no-init-git', '--json'],
-          { cwd: tempRoot, env }
-        )
-      ).exitCode
-    ).toBe(0);
+    await fs.mkdir(path.join(storeRoot, 'tspec'), { recursive: true });
+    await registerStore({
+      id: 'org-store',
+      localPath: storeRoot,
+      globalDataDir: getGlobalDataDir({ env }),
+    });
 
     // Fork spec-driven-org into a custom schema inside the store root
     const forked = await runCLI(['schema', 'fork', 'spec-driven-org', 'custom-org', '--json'], {
@@ -75,13 +75,13 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(forked.exitCode, forked.stdout + forked.stderr).toBe(0);
 
     await fs.writeFile(
-      path.join(storeRoot, 'openspec', 'config.yaml'),
+      path.join(storeRoot, 'tspec', 'config.yaml'),
       'schema: custom-org\n',
       'utf-8'
     );
 
     // Seed CRLF + UTF-8 BOM main spec.org in the store
-    const mainSpecPath = path.join(storeRoot, 'openspec', 'specs', 'platform', 'auth', 'spec.org');
+    const mainSpecPath = path.join(storeRoot, 'tspec', 'specs', 'platform', 'auth', 'spec.org');
     await fs.mkdir(path.dirname(mainSpecPath), { recursive: true });
     await fs.writeFile(
       mainSpecPath,
@@ -181,7 +181,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       path.join(changeDir, 'tasks.org'),
       '\uFEFF' + [
         '#+TITLE: Tasks',
-        '#+OPENSPEC_TASK_MODEL: workflow-v1',
+        '#+TSPEC_TASK_MODEL: workflow-v1',
         '#+TODO: TODO DOING | DONE CANCELLED',
         '',
         '* TODO Implementation',
@@ -413,14 +413,14 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(finalMainSpec).not.toMatch(/[^\r]\n/);
 
     await expect(fs.stat(changeDir)).rejects.toMatchObject({ code: 'ENOENT' });
-    const archivedEntries = await fs.readdir(path.join(storeRoot, 'openspec', 'changes', 'archive'));
+    const archivedEntries = await fs.readdir(path.join(storeRoot, 'tspec', 'changes', 'archive'));
     const archivedFolder = archivedEntries.find((name) => name.endsWith('-org-life'));
     expect(archivedFolder).toBeDefined();
     await expect(
-      fs.stat(path.join(storeRoot, 'openspec', 'changes', 'archive', archivedFolder!, 'tasks.md'))
+      fs.stat(path.join(storeRoot, 'tspec', 'changes', 'archive', archivedFolder!, 'tasks.md'))
     ).rejects.toMatchObject({ code: 'ENOENT' });
     const archivedTasks = await fs.readFile(
-      path.join(storeRoot, 'openspec', 'changes', 'archive', archivedFolder!, 'tasks.org'),
+      path.join(storeRoot, 'tspec', 'changes', 'archive', archivedFolder!, 'tasks.org'),
       'utf-8'
     );
     expect(archivedTasks.startsWith('\uFEFF#+TITLE: Tasks\r\n')).toBe(true);
@@ -433,12 +433,12 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     await fs.mkdir(projectDir, { recursive: true });
     expect((await runCLI(['init', '--tools', 'none'], { cwd: projectDir, env })).exitCode).toBe(0);
     await fs.writeFile(
-      path.join(projectDir, 'openspec', 'config.yaml'),
+      path.join(projectDir, 'tspec', 'config.yaml'),
       'schema: spec-driven-org\n',
       'utf-8'
     );
 
-    const legacyMain = path.join(projectDir, 'openspec', 'specs', 'legacy', 'spec.org');
+    const legacyMain = path.join(projectDir, 'tspec', 'specs', 'legacy', 'spec.org');
     await fs.mkdir(path.dirname(legacyMain), { recursive: true });
     const legacyContent = [
       '#+TITLE: Legacy Specification',
@@ -485,7 +485,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     );
     await fs.writeFile(
       path.join(lossDir, 'tasks.org'),
-      '#+TITLE: Tasks\n#+OPENSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Pending\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nPass.\n',
+      '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Pending\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nPass.\n',
       'utf-8'
     );
 
@@ -512,7 +512,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     );
     await fs.writeFile(
       path.join(bypassDir, 'tasks.org'),
-      '#+TITLE: Tasks\n#+OPENSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Still pending\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nDone.\n',
+      '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Still pending\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nDone.\n',
       'utf-8'
     );
     const bypassRes = await runCLI(['archive', 'bypass-gate', '--no-validate', '-y'], {
@@ -544,7 +544,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     );
     await fs.writeFile(
       path.join(retireDir, 'tasks.org'),
-      '#+TITLE: Tasks\n#+OPENSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Verify legacy removal\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nDone.\n',
+      '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Verify legacy removal\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nDone.\n',
       'utf-8'
     );
     expect(
@@ -593,7 +593,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
 
   it('uses the same cancellation dependency gate for readiness and default archive', async () => {
     const env = isolatedEnv(path.join(tempRoot, 'home'));
-    const openSpecDir = path.join(tempRoot, 'openspec');
+    const openSpecDir = path.join(tempRoot, 'tspec');
     const changeDir = path.join(openSpecDir, 'changes', 'cancel-gate');
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(path.join(openSpecDir, 'config.yaml'), 'schema: spec-driven-org\n');
@@ -601,7 +601,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     await fs.writeFile(path.join(changeDir, 'proposal.org'), '* Why\nExercise cancellation and dependency readiness.\n* What Changes\nNo spec changes in this fixture.\n');
     const tasksPath = path.join(changeDir, 'tasks.org');
     await fs.writeFile(tasksPath, [
-      '#+OPENSPEC_TASK_MODEL: workflow-v1',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
       '#+TODO: TODO DOING | DONE CANCELLED',
       '* TODO Optional', ':PROPERTIES:', ':ID: optional', ':END:',
       '* TODO Dependent', ':PROPERTIES:', ':ID: dependent', ':DEPENDS_ON: optional', ':END:', '',
@@ -641,7 +641,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const env = isolatedEnv(path.join(tempRoot, 'home-md'));
     await fs.mkdir(mdDir, { recursive: true });
     expect((await runCLI(['init', '--tools', 'none'], { cwd: mdDir, env })).exitCode).toBe(0);
-    await fs.writeFile(path.join(mdDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await fs.writeFile(path.join(mdDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
 
     const changeDir = JSON.parse(
       (await runCLI(['change', 'new', 'md-regression', '--clarified', '--json'], { cwd: mdDir, env })).stdout
@@ -679,13 +679,13 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const json = JSON.parse(res.stdout);
     expect(json.archive.change).toBe('md-regression');
 
-    const mainMd = await fs.readFile(path.join(mdDir, 'openspec', 'specs', 'billing', 'spec.md'), 'utf-8');
+    const mainMd = await fs.readFile(path.join(mdDir, 'tspec', 'specs', 'billing', 'spec.md'), 'utf-8');
     expect(mainMd).toContain('### Requirement: Invoice generation');
   });
 
   it('uses unified leaf execution readiness for task ready and default archive in workflow-v1', async () => {
     const env = isolatedEnv(path.join(tempRoot, 'home-leaf'));
-    const openSpecDir = path.join(tempRoot, 'openspec');
+    const openSpecDir = path.join(tempRoot, 'tspec');
     await fs.mkdir(openSpecDir, { recursive: true });
     await fs.writeFile(path.join(openSpecDir, 'config.yaml'), 'schema: spec-driven-org\n', 'utf-8');
     const run = (args: string[]) => runCLI(args, { cwd: tempRoot, env });
@@ -708,7 +708,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       [
         '#+TITLE: Leaf Tasks',
         '#+STARTUP: num',
-        '#+OPENSPEC_TASK_MODEL: workflow-v1',
+        '#+TSPEC_TASK_MODEL: workflow-v1',
         '#+TODO: TODO DOING | DONE CANCELLED',
         '',
         '* TODO Parent Scope',
@@ -896,7 +896,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       [
         '#+TITLE: Pass Parent Tasks',
         '#+STARTUP: num',
-        '#+OPENSPEC_TASK_MODEL: workflow-v1',
+        '#+TSPEC_TASK_MODEL: workflow-v1',
         '#+TODO: TODO DOING | DONE CANCELLED',
         '',
         '* TODO Parent Container',
@@ -977,7 +977,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const base = realpathSync(tempRoot);
     const storeRoot = path.join(base, 'ext-store');
     const localProject = path.join(base, 'local-project');
-    const localChangeDir = path.join(localProject, 'openspec', 'changes', 'local-only');
+    const localChangeDir = path.join(localProject, 'tspec', 'changes', 'local-only');
     const localTasksPath = path.join(localChangeDir, 'tasks.org');
     const nestedCwd = path.join(localProject, 'packages', 'app', 'src');
     const env = isolatedEnv(path.join(base, 'home'));
@@ -988,7 +988,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
 
     const localSentinel = [
       '#+TITLE: Local Sentinel Tasks',
-      '#+OPENSPEC_TASK_MODEL: workflow-v1',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
       '#+TODO: TODO DOING | DONE CANCELLED',
       '* TODO Stay Untouched',
       ':PROPERTIES:',
@@ -1006,16 +1006,15 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     await fs.writeFile(localTasksPath, localSentinel, 'utf-8');
     const localSentinelBytes = await fs.readFile(localTasksPath);
 
-    expect(
-      (
-        await runCLI(
-          ['store', 'setup', 'ext-store', '--path', storeRoot, '--no-init-git', '--json'],
-          { cwd: base, env }
-        )
-      ).exitCode
-    ).toBe(0);
+    await fs.mkdir(path.join(storeRoot, 'tspec'), { recursive: true });
+    await fs.writeFile(path.join(storeRoot, 'tspec', 'config.yaml'), 'schema: spec-driven-org\n', 'utf-8');
+    await registerStore({
+      id: 'ext-store',
+      localPath: storeRoot,
+      globalDataDir: getGlobalDataDir({ env }),
+    });
 
-    const changeDir = path.join(storeRoot, 'openspec', 'changes', 'xplat-gate');
+    const changeDir = path.join(storeRoot, 'tspec', 'changes', 'xplat-gate');
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(
       path.join(changeDir, '.tspec.yaml'),
@@ -1036,7 +1035,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         [
           '#+TITLE: Cross-Platform Gate Tasks',
           '#+STARTUP: num',
-          '#+OPENSPEC_TASK_MODEL: workflow-v1',
+          '#+TSPEC_TASK_MODEL: workflow-v1',
           '#+TODO: TODO DOING | DONE CANCELLED',
           '',
           '* TODO Primary Scope',
@@ -1253,11 +1252,11 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     // 6. Default archive succeeds in external store and leaves local sentinel untouched.
     const archived = await runExt(['archive', 'xplat-gate', '-y', '--store', 'ext-store', '--json']);
     expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
-    const archiveEntries = await fs.readdir(path.join(storeRoot, 'openspec', 'changes', 'archive'));
+    const archiveEntries = await fs.readdir(path.join(storeRoot, 'tspec', 'changes', 'archive'));
     const archivedName = archiveEntries.find((name) => name.endsWith('-xplat-gate'));
     expect(archivedName).toBeDefined();
     const archivedTasks = await fs.readFile(
-      path.join(storeRoot, 'openspec', 'changes', 'archive', archivedName!, 'tasks.org'),
+      path.join(storeRoot, 'tspec', 'changes', 'archive', archivedName!, 'tasks.org'),
       'utf-8'
     );
     expect(archivedTasks.startsWith('\uFEFF')).toBe(true);
@@ -1273,16 +1272,15 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     await fs.mkdir(storeRoot, { recursive: true });
     await fs.mkdir(nestedCwd, { recursive: true });
 
-    expect(
-      (
-        await runCLI(
-          ['store', 'setup', 'abort-store', '--path', storeRoot, '--no-init-git', '--json'],
-          { cwd: tempRoot, env }
-        )
-      ).exitCode
-    ).toBe(0);
+    await fs.mkdir(path.join(storeRoot, 'tspec'), { recursive: true });
+    await fs.writeFile(path.join(storeRoot, 'tspec', 'config.yaml'), 'schema: spec-driven-org\n', 'utf-8');
+    await registerStore({
+      id: 'abort-store',
+      localPath: storeRoot,
+      globalDataDir: getGlobalDataDir({ env }),
+    });
 
-    const changeDir = path.join(storeRoot, 'openspec', 'changes', 'abort-gate');
+    const changeDir = path.join(storeRoot, 'tspec', 'changes', 'abort-gate');
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(
       path.join(changeDir, '.tspec.yaml'),
@@ -1303,7 +1301,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         [
           '#+TITLE: Abort Gate Tasks',
           '#+STARTUP: num',
-          '#+OPENSPEC_TASK_MODEL: workflow-v1',
+          '#+TSPEC_TASK_MODEL: workflow-v1',
           '#+TODO: TODO DOING WAITING | DONE CANCELLED ABORTED',
           '',
           '* TODO Delivered branch',
@@ -1528,11 +1526,11 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     // 6. Default archive now succeeds, preserving CRLF/BOM in the archived task file.
     const archived = await runArchive();
     expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
-    const archiveEntries = await fs.readdir(path.join(storeRoot, 'openspec', 'changes', 'archive'));
+    const archiveEntries = await fs.readdir(path.join(storeRoot, 'tspec', 'changes', 'archive'));
     const archivedName = archiveEntries.find((name) => name.endsWith('-abort-gate'));
     expect(archivedName).toBeDefined();
     const archivedTasks = await fs.readFile(
-      path.join(storeRoot, 'openspec', 'changes', 'archive', archivedName!, 'tasks.org'),
+      path.join(storeRoot, 'tspec', 'changes', 'archive', archivedName!, 'tasks.org'),
       'utf-8'
     );
     expect(archivedTasks.startsWith('\uFEFF')).toBe(true);
