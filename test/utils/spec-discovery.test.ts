@@ -155,7 +155,7 @@ describe('discoverSpecFiles', () => {
       await withTempDir(async (dir) => {
         // The project keeps its specs beside the product documentation and
         // links openspec/specs/<capability>/spec.md to them.
-        const specsRoot = path.join(dir, 'repo', 'openspec', 'specs');
+        const specsRoot = path.join(dir, 'repo', 'tspec', 'specs');
         const docsSpec = path.join(dir, 'repo', 'docs', 'auth', 'specs', 'login.md');
         await fs.mkdir(path.join(specsRoot, 'login'), { recursive: true });
         await fs.mkdir(path.dirname(docsSpec), { recursive: true });
@@ -174,7 +174,7 @@ describe('discoverSpecFiles', () => {
     'rejects a spec.md symlink that leaves the project (#2100)',
     async () => {
       await withTempDir(async (dir) => {
-        const specsRoot = path.join(dir, 'repo', 'openspec', 'specs');
+        const specsRoot = path.join(dir, 'repo', 'tspec', 'specs');
         const outside = path.join(dir, 'outside.md');
         await fs.mkdir(path.join(specsRoot, 'login'), { recursive: true });
         await fs.writeFile(outside, '# Outside\n', 'utf8');

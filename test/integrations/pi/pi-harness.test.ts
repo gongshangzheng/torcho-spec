@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.setConfig({ testTimeout: 60_000 });
 
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -109,7 +110,18 @@ function createProject(name: string): string {
 function createChange(projectDir: string, name: string): string {
   const changeDir = path.join(projectDir, 'openspec', 'changes', name);
   fs.mkdirSync(changeDir, { recursive: true });
-  fs.writeFileSync(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven-org\n', 'utf-8');
+  fs.writeFileSync(
+    path.join(changeDir, '.tspec.yaml'),
+    [
+      'schema: spec-driven-org',
+      `id: ${randomUUID()}`,
+      `slug: ${name}`,
+      'state: active',
+      'created: 2026-12-27',
+      '',
+    ].join('\n'),
+    'utf-8'
+  );
   return changeDir;
 }
 

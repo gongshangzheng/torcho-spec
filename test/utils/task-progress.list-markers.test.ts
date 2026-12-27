@@ -120,14 +120,14 @@ describe('ordered and plus tasks through the CLI', () => {
       USERPROFILE: home,
       XDG_CONFIG_HOME: path.join(home, '.config'),
       XDG_DATA_HOME: path.join(home, '.local', 'share'),
-      OPENSPEC_NO_ANIMATION: '1',
+      TSPEC_NO_ANIMATION: '1',
     };
     const cli = (args: string[]) => runCLI(args, { cwd: project, env, timeoutMs: 60_000 });
 
     expect((await cli(['init', '--tools', 'claude'])).exitCode).toBe(0);
-    await fs.writeFile(path.join(project, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await fs.writeFile(path.join(project, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
     expect((await cli(['change', 'new', 'add-thing', '--clarified'])).exitCode).toBe(0);
-    const changeDir = path.join(project, 'openspec', 'changes', 'add-thing');
+    const changeDir = path.join(project, 'tspec', 'changes', 'add-thing');
     await fs.mkdir(path.join(changeDir, 'specs', 'billing'), { recursive: true });
     await fs.writeFile(
       path.join(changeDir, 'proposal.md'),
@@ -150,7 +150,7 @@ describe('ordered and plus tasks through the CLI', () => {
     async (_label, unchecked) => {
       const project = await projectWithTasks(`## 1. Work\n- [x] 1.1 Done\n${unchecked}`);
 
-      const listed = await project.cli(['list', '--json']);
+      const listed = await project.cli(['change', 'list', '--all', '--json']);
       expect(listed.exitCode).toBe(0);
       expect(JSON.parse(listed.stdout).changes[0]).toMatchObject({
         name: 'add-thing',
