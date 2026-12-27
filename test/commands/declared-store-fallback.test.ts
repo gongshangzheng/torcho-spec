@@ -70,7 +70,7 @@ describe('declared store fallback (3.2)', () => {
       env,
     });
     expect(statusHuman.exitCode).toBe(0);
-    expect(statusHuman.stderr).toContain('Using OpenSpec root: team-context');
+    expect(statusHuman.stderr).toContain('Using tspec root: team-context');
 
     // Hint continuity: follow-ups carry --store on BOTH surfaces. A text
     // `Next:` line that dropped the flag would resolve against the pointer

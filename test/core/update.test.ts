@@ -170,7 +170,7 @@ describe('UpdateCommand', () => {
     });
     await updateCommand.execute(testDir);
     expect(selectMock).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Where should OpenSpec keep this project’s skills?', default: 'project',
+      message: 'Where should torcho-spec keep this project’s skills?', default: 'project',
     }));
     const skill = path.join(testDir, '.agents/skills/tspec/SKILL.md');
     expect(await FileSystemUtils.fileExists(skill)).toBe(true);
@@ -530,7 +530,7 @@ Outside content
         );
 
         await expect(updateCommand.execute(testDir)).rejects.toThrow(
-          'OpenSpec update failed for: Claude Code'
+          'torcho-spec update failed for: Claude Code'
         );
 
         expect(await fs.readFile(skillFile, 'utf-8')).toBe(oldSkillContent);
@@ -571,7 +571,7 @@ metadata:
         );
 
         await expect(updateCommand.execute(testDir)).rejects.toThrow(
-          'OpenSpec update failed for: Claude Code'
+          'torcho-spec update failed for: Claude Code'
         );
 
         await expect(fs.stat(skillFile)).resolves.toBeDefined();
@@ -815,7 +815,7 @@ metadata:
       const consoleSpy = vi.spyOn(console, 'log');
 
       await expect(updateCommand.execute(testDir)).rejects.toThrow(
-        'OpenSpec update failed for: Claude Code'
+        'torcho-spec update failed for: Claude Code'
       );
 
       // Should report failure
@@ -851,7 +851,7 @@ metadata:
       const consoleSpy = vi.spyOn(console, 'log');
 
       try {
-        await expect(updateCommand.execute(testDir)).rejects.toThrow('OpenSpec update failed for: Kiro');
+        await expect(updateCommand.execute(testDir)).rejects.toThrow('torcho-spec update failed for: Kiro');
       } finally {
         await unlock();
       }

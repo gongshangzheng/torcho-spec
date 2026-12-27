@@ -339,7 +339,7 @@ async function fetchLatestVersion(): Promise<string | null> {
  * Where `tspec install` gets the standalone binary: install.sh and
  * install.ps1 default to this releases page.
  */
-const RELEASES_URL = 'https://github.com/Fission-AI/OpenSpec/releases';
+const RELEASES_URL = 'https://github.com/gongshangzheng/torcho-spec/releases';
 
 /**
  * The release `tspec install` would install, found the way install.sh and
@@ -1049,7 +1049,7 @@ export async function rerunUpdateWithUpgradedCli(
         TSPEC_NO_UPDATE_CHECK: '1',
         // This is a continuation of the command the user already ran, and the
         // parent recorded it; counting it twice would overstate usage.
-        OPENSPEC_TELEMETRY: '0',
+        TSPEC_TELEMETRY: '0',
       },
     });
     child.on('error', () => {
