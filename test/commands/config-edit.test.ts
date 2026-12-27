@@ -58,9 +58,18 @@ function makeFixture() {
   };
 }
 
+const MANAGED_ENV_KEYS = [
+  'XDG_CONFIG_HOME',
+  'OPENSPEC_TEST_EDITOR_LOG',
+  'EDITOR',
+  'VISUAL',
+  'OPENSPEC_TEST_EDITOR_EXIT',
+  'OPENSPEC_TEST_EDITOR_WRITE',
+] as const;
+
 describe('config edit', () => {
   let fixture: ReturnType<typeof makeFixture>;
-  let originalEnv: NodeJS.ProcessEnv;
+  let savedEnv: Record<(typeof MANAGED_ENV_KEYS)[number], string | undefined>;
   let originalExitCode: typeof process.exitCode;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
   let consoleLogSpy: ReturnType<typeof vi.spyOn>;
@@ -74,7 +83,9 @@ describe('config edit', () => {
 
   beforeEach(() => {
     fixture = makeFixture();
-    originalEnv = { ...process.env };
+    savedEnv = Object.fromEntries(
+      MANAGED_ENV_KEYS.map((key) => [key, process.env[key]])
+    ) as Record<(typeof MANAGED_ENV_KEYS)[number], string | undefined>;
     originalExitCode = process.exitCode;
     process.exitCode = undefined;
 
@@ -90,7 +101,14 @@ describe('config edit', () => {
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    for (const key of MANAGED_ENV_KEYS) {
+      const value = savedEnv[key];
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
     process.exitCode = originalExitCode;
     fs.rmSync(fixture.tempDir, { recursive: true, force: true });
     consoleErrorSpy.mockRestore();

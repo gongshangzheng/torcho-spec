@@ -419,8 +419,15 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
 
       const viewFromA = await runCLI(['spec', 'list', '--long'], { cwd: serviceA, env });
       expect(viewFromA.exitCode, viewFromA.stderr).toBe(0);
-      expect(viewFromA.stdout).toContain('platform-auth');
-      expect(viewFromA.stdout).toContain('2');
+      expect(viewFromA.stdout).toContain('platform-auth: Platform Auth');
+      expect(viewFromA.stdout).toContain('spec.org');
+
+      const showFromA = await runCLI(['spec', 'show', 'platform-auth', '--json'], {
+        cwd: serviceA,
+        env,
+      });
+      expect(showFromA.exitCode, showFromA.stderr).toBe(0);
+      expect(JSON.parse(showFromA.stdout).requirementCount).toBe(2);
 
       const archiveFromA = await runCLI(['change', 'archive', 'cross-repo-auth', '--yes'], {
         cwd: serviceA,
