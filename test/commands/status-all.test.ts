@@ -9,10 +9,10 @@ describe('status --all', () => {
   let changesDir: string;
 
   beforeEach(async () => {
-    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-status-all-'));
-    changesDir = path.join(tempDir, 'openspec', 'changes');
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-status-all-'));
+    changesDir = path.join(tempDir, 'tspec', 'changes');
     await fs.mkdir(changesDir, { recursive: true });
-    await fs.writeFile(path.join(tempDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await fs.writeFile(path.join(tempDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
   });
 
   afterEach(async () => {
@@ -298,7 +298,7 @@ describe('status --all', () => {
   describe('--schema interaction', () => {
     /** Writes a minimal project-local schema so an override is distinguishable from the default. */
     async function createProjectSchema(schemaName: string): Promise<void> {
-      const schemaDir = path.join(tempDir, 'openspec', 'schemas', schemaName);
+      const schemaDir = path.join(tempDir, 'tspec', 'schemas', schemaName);
       await fs.mkdir(schemaDir, { recursive: true });
       await fs.writeFile(
         path.join(schemaDir, 'schema.yaml'),
@@ -398,7 +398,7 @@ describe('status --all', () => {
       await fs.writeFile(path.join(validDir, 'proposal.org'), '#+TITLE: Valid Proposal\n');
       await fs.writeFile(
         path.join(validDir, 'tasks.org'),
-        '#+OPENSPEC_TASK_MODEL: workflow-v1\n* TODO Task 1\n:PROPERTIES:\n:ID: 1.1\n:END:\n'
+        '#+TSPEC_TASK_MODEL: workflow-v1\n* TODO Task 1\n:PROPERTIES:\n:ID: 1.1\n:END:\n'
       );
 
       await fs.writeFile(path.join(legacyDir, '.tspec.yaml'), 'schema: spec-driven-org\n');
@@ -418,7 +418,7 @@ describe('status --all', () => {
         expect.objectContaining({
           code: 'change_error',
           severity: 'error',
-          message: expect.stringContaining('missing #+OPENSPEC_TASK_MODEL: workflow-v1 declaration'),
+          message: expect.stringContaining('missing #+TSPEC_TASK_MODEL: workflow-v1 declaration'),
         }),
       ]);
       const valid = payload.changes.find((c: { changeName: string }) => c.changeName === 'valid-org');
@@ -429,7 +429,7 @@ describe('status --all', () => {
       expect(allText.exitCode).toBe(1);
       expect(allText.stdout).toContain('✗ legacy-org:');
       expect(allText.stdout).toContain(path.join('legacy-org', 'tasks.org'));
-      expect(allText.stdout).toContain('missing #+OPENSPEC_TASK_MODEL: workflow-v1 declaration');
+      expect(allText.stdout).toContain('missing #+TSPEC_TASK_MODEL: workflow-v1 declaration');
       expect(allText.stdout).toContain('Change: valid-org');
       expect(allText.stdout).not.toContain('--change "legacy-org"');
 
@@ -439,7 +439,7 @@ describe('status --all', () => {
       const singleBroken = await runCLI(['status', '--change', 'legacy-org'], { cwd: tempDir });
       expect(singleBroken.exitCode).toBe(1);
       expect(getOutput(singleBroken)).toContain(path.join('legacy-org', 'tasks.org'));
-      expect(getOutput(singleBroken)).toContain('missing #+OPENSPEC_TASK_MODEL: workflow-v1 declaration');
+      expect(getOutput(singleBroken)).toContain('missing #+TSPEC_TASK_MODEL: workflow-v1 declaration');
     }, 60_000);
   });
 });

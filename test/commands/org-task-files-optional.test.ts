@@ -28,6 +28,7 @@ function tasksSource(filesLine?: string): string {
     '* TODO Ship the change',
     ':PROPERTIES:',
     ':ID: ship-change',
+    ':HANDLE: ship-change',
     ...(filesLine !== undefined ? [`:FILES: ${filesLine}`] : []),
     ':DRIVER: orca',
     ':END:',
@@ -60,15 +61,14 @@ describe('optional :FILES: task scope', () => {
     expect(validated.items[0].valid).toBe(true);
     expect(validated.items[0].issues.filter((issue: { level: string }) => issue.level === 'ERROR')).toEqual([]);
 
-    const graph = await runCLI(['task', 'graph', '--change', 'demo', '--json'], { cwd });
+    const graph = await runCLI(['task', 'tree', '--change', 'demo', '--json'], { cwd });
     expect(graph.exitCode, graph.stderr + graph.stdout).toBe(0);
     const payload = JSON.parse(graph.stdout);
-    expect(payload.graph.diagnostics).toEqual([]);
-    expect(payload.graph.nodes).toEqual([
-      expect.objectContaining({ id: 'ship-change', state: 'TODO' }),
+    expect(payload.nodes).toEqual([
+      expect.objectContaining({ handle: 'ship-change', state: 'TODO' }),
     ]);
 
-    const graphText = await runCLI(['task', 'graph', '--change', 'demo'], { cwd });
+    const graphText = await runCLI(['task', 'tree', '--change', 'demo'], { cwd });
     expect(graphText.exitCode, graphText.stderr + graphText.stdout).toBe(0);
   });
 
