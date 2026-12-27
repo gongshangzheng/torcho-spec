@@ -149,9 +149,10 @@ describe('Org references, tspec view, and completion discovery', () => {
     );
     expect(instructionsRes.exitCode, instructionsRes.stderr).toBe(0);
     const instructionsHandle = JSON.parse(instructionsRes.stdout) as {
-      details: string[];
+      key: string;
+      description: string;
     };
-    expect(instructionsHandle.details).toContain('references');
+    expect(instructionsHandle.key).toBe('proposal');
 
     const referencesRes = await runCLI(
       [

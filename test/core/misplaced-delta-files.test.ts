@@ -402,8 +402,8 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
 
     const applyHandle = JSON.parse(
       (await c.cli(['instructions', 'apply', '--change', 'add-login', '--json'])).stdout
-    ) as { details: string[] };
-    expect(applyHandle.details).toContain('warnings');
+    ) as { key: string; description: string };
+    expect(applyHandle.key).toBe('apply');
 
     const warningsDetail = JSON.parse(
       (
@@ -436,8 +436,19 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
 
     const applyHandle = JSON.parse(
       (await c.cli(['instructions', 'apply', '--change', 'add-login', '--json'])).stdout
-    ) as { details: string[] };
-    expect(applyHandle.details).not.toContain('warnings');
+    ) as { key: string; description: string };
+    expect(applyHandle.key).toBe('apply');
+    const warningsRes = await c.cli([
+      'instructions',
+      'apply',
+      '--change',
+      'add-login',
+      '--detail',
+      'warnings',
+      '--json',
+    ]);
+    expect(warningsRes.exitCode).toBe(1);
+    expect(JSON.parse(warningsRes.stdout).status[0].message).toContain('Unknown apply detail key');
     expect((await c.cli(['change', 'validate', 'add-login'])).exitCode).toBe(0);
     expect((await c.cli(['archive', 'add-login', '--yes'])).exitCode).toBe(0);
     expect(await fs.readFile(c.mainSpec, 'utf-8')).toContain('Password Login');

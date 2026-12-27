@@ -188,7 +188,7 @@ describe('org schema resolution and forked schema generalization', () => {
       (await runCLI(['task', 'ready', '--change', 'forked-change'], { cwd })).exitCode
     ).toBe(0);
 
-    const listJson = JSON.parse((await runCLI(['change', 'list', '--json'], { cwd })).stdout);
+    const listJson = JSON.parse((await runCLI(['change', 'list', '--all', '--json'], { cwd })).stdout);
     expect(listJson.changes[0]).toMatchObject({
       name: 'forked-change',
       completedTasks: 1,
@@ -283,7 +283,18 @@ apply:
 
     const changeDir = path.join(cwd, 'tspec', 'changes', 'mixed-change');
     await fs.mkdir(changeDir, { recursive: true });
-    await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: mixed-org-md\n', 'utf-8');
+    await fs.writeFile(
+      path.join(changeDir, '.tspec.yaml'),
+      [
+        'schema: mixed-org-md',
+        'id: 22222222-2222-4222-8222-222222222222',
+        'slug: mixed-change',
+        'state: active',
+        'created: 2026-12-27',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
 
     const taskRes = await runCLI(['task', 'tree', '--change', 'mixed-change'], { cwd });
     expect(taskRes.exitCode).toBe(1);
