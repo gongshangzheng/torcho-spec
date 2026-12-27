@@ -126,6 +126,12 @@ export const ProjectConfigSchema = z.object({
   research: z
     .object({
       enabled: z.boolean().optional(),
+      sources: z
+        .object({
+          repos: z.record(z.string(), z.string()).optional(),
+          artifacts: z.record(z.string(), z.string()).optional(),
+        })
+        .optional(),
     })
     .optional()
     .describe('Explicit Research capability switch'),

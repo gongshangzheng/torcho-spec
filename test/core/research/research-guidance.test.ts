@@ -273,6 +273,56 @@ describe('research reference diagnostics', () => {
     expect(report.diagnostics[0]?.next).toContain(`replace the target UUID ${missingTarget}`);
     expect(formatReferenceDiagnostic(report.diagnostics[0]!)).toContain('dangling_reference');
   });
+
+  it('reports both dangling FROM and ASSUMES-to-OBS on a HYP without rewriting records', () => {
+    const missingTarget = '00000000-0000-4000-8000-000000000000';
+    const document = parseResearchOrgDocument(
+      [
+        docHeader(),
+        node('OBS', 'Observed baseline', [
+          `:ID: ${OBS_ID}`,
+          ':ATTR: expected',
+          ':SOURCE: artifact:acceptance-plan@2026-12',
+          ':OBSERVED_AT: 2026-12-23T00:00:00Z',
+          ':SCOPE: synthetic-noisy-speech@2026-12',
+          ':READERS: owner,research-agent',
+        ]),
+        node('HYP', 'Hypothesis with illegal FROM and ASSUMES', [
+          `:ID: ${HYP_ID}`,
+          ':STATE: researching',
+          `:QUESTION: ${DOMAIN_ID}`,
+          `:FROM: ${missingTarget}`,
+          `:ASSUMES: ${OBS_ID}`,
+          ':SCOPE: synthetic-noisy-speech@2026-12',
+          ':READERS: owner,research-agent',
+        ]),
+      ].join('\n\n'),
+      'hyp-refs.org'
+    );
+    const before = JSON.stringify(document);
+    const report = researchReferenceReport([document]);
+    expect(JSON.stringify(document)).toBe(before);
+    expect(report.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'dangling_reference',
+          entity_uuid: HYP_ID,
+          source_type: 'HYP',
+          relation_kind: 'FROM',
+          target_uuid: missingTarget,
+        }),
+        expect.objectContaining({
+          code: 'invalid_relation_target',
+          entity_uuid: HYP_ID,
+          source_type: 'HYP',
+          relation_kind: 'ASSUMES',
+          target_uuid: OBS_ID,
+          target_type: 'OBS',
+          allowed_target_types: ['AXIOM', 'DEF'],
+        }),
+      ])
+    );
+  });
 });
 
 describe('research transition rejection', () => {

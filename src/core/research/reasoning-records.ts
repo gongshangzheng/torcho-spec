@@ -56,6 +56,7 @@ export type ReasoningDiagnosticCode =
   | 'missing_property_drawer'
   | 'duplicate_property'
   | 'duplicate_state'
+  | 'duplicate_author_id'
   | 'unknown_property'
   | 'missing_required_property'
   | 'invalid_uuid'
@@ -65,11 +66,13 @@ export type ReasoningDiagnosticCode =
   | 'duplicate_relation_item'
   | 'source_empty'
   | 'invalid_source'
+  | 'source_unreachable'
   | 'invalid_attr'
   | 'invalid_observed_at'
   | 'invalid_judge_kind'
   | 'invalid_verdict'
   | 'invalid_answer_kind'
+  | 'invalid_partial_scope'
   | 'missing_author_id'
   | 'judge_not_independent'
   | 'invalid_relation_source'
@@ -209,7 +212,7 @@ export interface EntityFieldSpec {
 export const ENTITY_FIELD_SPECS: Record<ResearchEntityType, EntityFieldSpec> = {
   QUESTION: {
     required: ['ID', 'SCOPE', 'DOMAIN_ID', 'QUESTION', 'METRIC_REF', 'STOP_CONDITION', 'VERSION'],
-    optional: ['SOURCE', 'AUTHOR_ID', 'READERS'],
+    optional: ['SOURCE', 'AUTHOR_ID', 'READERS', 'PARENTS', 'CHILDREN'],
   },
   DEF: {
     required: ['ID', 'SCOPE'],
@@ -237,7 +240,7 @@ export const ENTITY_FIELD_SPECS: Record<ResearchEntityType, EntityFieldSpec> = {
   },
   CONC: {
     required: ['ID', 'SCOPE'],
-    optional: ['SOURCE', 'AUTHOR_ID', 'READERS', 'HYP', 'FROM', 'ASSUMES', 'ANSWER_FOR', 'ANSWER_KIND'],
+    optional: ['SOURCE', 'AUTHOR_ID', 'READERS', 'HYP', 'FROM', 'ASSUMES', 'ANSWER_FOR', 'ANSWER_KIND', 'VERSION', 'SUPERSEDES', 'JUDGMENT'],
   },
   JUDGMENT: {
     required: ['ID', 'SCOPE', 'JUDGE_KIND', 'JUDGE_ID', 'TARGET'],
@@ -540,14 +543,14 @@ function validateRecordShape(
     }
   }
 
-  for (const key of ['FROM', 'ASSUMES', 'BY', 'REFUTES', 'EVIDENCE'] as const) {
+  for (const key of ['FROM', 'ASSUMES', 'BY', 'REFUTES', 'EVIDENCE', 'PARENTS', 'CHILDREN', 'SUPERSEDES'] as const) {
     if (!allowed.has(key) || !Object.prototype.hasOwnProperty.call(record.properties, key)) continue;
     diagnostics.push(
       ...parseUuidList(key, record.properties[key], sourcePath, record.line, entityId).diagnostics
     );
   }
 
-  for (const key of ['QUESTION', 'HYP', 'EXP', 'ANSWER_FOR', 'TARGET', 'REVIEW_OF'] as const) {
+  for (const key of ['QUESTION', 'HYP', 'EXP', 'ANSWER_FOR', 'TARGET', 'REVIEW_OF', 'JUDGMENT'] as const) {
     if (key === 'QUESTION' && record.type === 'QUESTION') continue;
     if (!allowed.has(key) || !Object.prototype.hasOwnProperty.call(record.properties, key)) continue;
     const value = record.properties[key];
@@ -665,9 +668,13 @@ export function parseReasoningDocument(content: string, sourcePath: string): Res
         const { title } = parseOrgHeadlineTags(match[2] ?? '', sourcePath, heading.index + 1);
         const drawer = readOrgPropertyDrawer(doc, heading);
         if (drawer?.duplicates.length) {
-          const hasStateDup = drawer.duplicates.includes('STATE');
+          const duplicateCode: ReasoningDiagnosticCode = drawer.duplicates.includes('STATE')
+            ? 'duplicate_state'
+            : drawer.duplicates.includes('AUTHOR_ID')
+              ? 'duplicate_author_id'
+              : 'duplicate_property';
           throw new ReasoningValidationError(
-            hasStateDup ? 'duplicate_state' : 'duplicate_property',
+            duplicateCode,
             sourcePath,
             heading.index + 1,
             `duplicate property keys on ${type} record: ${drawer.duplicates.join(', ')}`
@@ -1533,6 +1540,7 @@ export function validateReasoningGraph(
   }
 
   const anomalyReviews = evaluateAnomalyReviews(entities, diagnostics, recordSourcePath);
+  const questionDagEdges: { from: string; to: string; kind: 'PARENTS' | 'CHILDREN' }[] = [];
 
   const checkSingleRef = (
     owner: ResearchRecord,
@@ -1625,7 +1633,41 @@ export function validateReasoningGraph(
       }
     }
 
-    if (record.type === 'HYP') {
+    if (record.type === 'QUESTION') {
+      for (const key of ['PARENTS', 'CHILDREN'] as const) {
+        if (!Object.prototype.hasOwnProperty.call(record.properties, key)) continue;
+        const parsed = parseUuidList(key, record.properties[key], sourcePath ?? '<memory>', record.line, id);
+        if (parsed.diagnostics.length > 0) continue;
+        for (const targetId of parsed.items) {
+          const target = entities.get(targetId);
+          if (!target) {
+            diagnostics.push({
+              code: 'dangling_reference',
+              message: `QUESTION '${id}' :${key}: target '${targetId}' does not exist`,
+              sourcePath,
+              line: record.line,
+              entityId: id,
+            });
+            continue;
+          }
+          if (target.type !== 'QUESTION') {
+            diagnostics.push({
+              code: 'invalid_relation_target',
+              message: `QUESTION '${id}' :${key}: target '${targetId}' has type ${target.type}`,
+              sourcePath,
+              line: record.line,
+              entityId: id,
+            });
+            continue;
+          }
+          questionDagEdges.push(
+            key === 'PARENTS'
+              ? { from: targetId, to: id, kind: 'PARENTS' }
+              : { from: id, to: targetId, kind: 'CHILDREN' }
+          );
+        }
+      }
+    } else if (record.type === 'HYP') {
       checkSingleRef(record, id, 'QUESTION', new Set(['QUESTION']));
     } else if (record.type === 'EXP') {
       checkSingleRef(record, id, 'HYP', new Set(['HYP']));
@@ -1634,6 +1676,110 @@ export function validateReasoningGraph(
     } else if (record.type === 'CONC') {
       checkSingleRef(record, id, 'HYP', new Set(['HYP']));
       checkSingleRef(record, id, 'ANSWER_FOR', new Set(['QUESTION']));
+      if (Object.prototype.hasOwnProperty.call(record.properties, 'SUPERSEDES')) {
+        const parsed = parseUuidList('SUPERSEDES', record.properties.SUPERSEDES, sourcePath ?? '<memory>', record.line, id);
+        if (parsed.diagnostics.length === 0) {
+          for (const targetId of parsed.items) {
+            const target = entities.get(targetId);
+            if (!target) {
+              diagnostics.push({
+                code: 'dangling_reference',
+                message: `CONC '${id}' :SUPERSEDES: target '${targetId}' does not exist`,
+                sourcePath,
+                line: record.line,
+                entityId: id,
+              });
+            } else if (target.type !== 'CONC') {
+              diagnostics.push({
+                code: 'invalid_relation_target',
+                message: `CONC '${id}' :SUPERSEDES: target '${targetId}' has type ${target.type}`,
+                sourcePath,
+                line: record.line,
+                entityId: id,
+              });
+            }
+          }
+        }
+      }
+      if (
+        record.properties.ANSWER_KIND === 'partial' &&
+        (record.properties.JUDGMENT !== undefined || record.properties.VERSION !== undefined) &&
+        record.properties.ANSWER_FOR &&
+        UUID_REGEX.test(record.properties.ANSWER_FOR)
+      ) {
+        const question = entities.get(normalizeUuid(record.properties.ANSWER_FOR));
+        if (question?.type === 'QUESTION') {
+          const questionScopeSet = new Set(question.scope);
+          const partialScopeSet = new Set(record.scope);
+          const matchesFullScope =
+            partialScopeSet.size === questionScopeSet.size &&
+            [...questionScopeSet].every((scope) => partialScopeSet.has(scope));
+          if (matchesFullScope) {
+            diagnostics.push({
+              code: 'invalid_partial_scope',
+              message: `partial Answer CONC '${id}' must declare a narrower conditional scope than QUESTION '${question.uuid}'`,
+              sourcePath,
+              line: record.line,
+              entityId: id,
+            });
+          }
+        }
+      }
+      const judgmentRaw = record.properties.JUDGMENT;
+      if (judgmentRaw && UUID_REGEX.test(judgmentRaw)) {
+        const judgmentId = normalizeUuid(judgmentRaw);
+        const judgment = entities.get(judgmentId);
+        if (!judgment) {
+          diagnostics.push({
+            code: 'dangling_reference',
+            message: `CONC '${id}' :JUDGMENT: target '${judgmentId}' does not exist`,
+            sourcePath,
+            line: record.line,
+            entityId: id,
+          });
+        } else if (judgment.type !== 'JUDGMENT') {
+          diagnostics.push({
+            code: 'invalid_relation_target',
+            message: `CONC '${id}' :JUDGMENT: target '${judgmentId}' has type ${judgment.type}`,
+            sourcePath,
+            line: record.line,
+            entityId: id,
+          });
+        } else {
+          const concAuthor = record.properties.AUTHOR_ID;
+          if (!concAuthor) {
+            diagnostics.push({
+              code: 'missing_author_id',
+              message: `Answer CONC '${id}' with :JUDGMENT: '${judgmentId}' is missing :AUTHOR_ID:`,
+              sourcePath,
+              line: record.line,
+              entityId: id,
+            });
+          } else if (judgment.properties.JUDGE_ID === concAuthor) {
+            diagnostics.push({
+              code: 'judge_not_independent',
+              message: `JUDGMENT '${judgmentId}' :JUDGE_ID: '${judgment.properties.JUDGE_ID}' matches CONC '${id}' :AUTHOR_ID:`,
+              sourcePath,
+              line: record.line,
+              entityId: judgmentId,
+            });
+          }
+          const answerKind = record.properties.ANSWER_KIND;
+          const verdict = judgment.properties.VERDICT;
+          if (answerKind !== undefined && verdict !== undefined) {
+            const expectedVerdict = answerKind === 'inconclusive' ? 'inconclusive' : 'support';
+            if (verdict !== expectedVerdict) {
+              diagnostics.push({
+                code: 'invalid_verdict',
+                message: `Answer CONC '${id}' (${answerKind}) requires JUDGMENT '${judgmentId}' with :VERDICT: '${expectedVerdict}', got '${verdict}'`,
+                sourcePath,
+                line: record.line,
+                entityId: id,
+              });
+            }
+          }
+        }
+      }
     } else if (record.type === 'JUDGMENT') {
       const targetRaw = record.properties.TARGET;
       if (targetRaw && UUID_REGEX.test(targetRaw)) {
@@ -1690,6 +1836,21 @@ export function validateReasoningGraph(
   }
 
   diagnostics.push(...detectRelationCycles([...entities.keys()], relations));
+  if (questionDagEdges.length > 0) {
+    const questionIds = [...entities.values()]
+      .filter((record) => record.type === 'QUESTION')
+      .map((record) => normalizeUuid(record.uuid));
+    diagnostics.push(
+      ...detectRelationCycles(
+        questionIds,
+        questionDagEdges.map((edge) => ({
+          from: edge.from,
+          to: edge.to,
+          kind: edge.kind as unknown as ReasoningRelationKind,
+        }))
+      )
+    );
+  }
 
   const { worldState, supersededByObsId } = deriveObsWorldState(entities, eventsByEntity);
   const derivedStatuses = deriveRecordStatuses(entities, relations, anomalyReviews, supersededByObsId);
