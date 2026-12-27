@@ -153,6 +153,9 @@ describe('spec-driven-org human review template guidance', () => {
     expect(getTspecSkillTemplate().instructions).toContain('requirement_refs');
     expect(getTspecSkillTemplate().instructions).toContain('tspec/requirements/requirements.org');
     expect(getTspecSkillTemplate().instructions).toContain('review_contract: true');
+    expect(getTspecSkillTemplate().instructions).toContain('not machine-enforced');
+    expect(getTspecSkillTemplate().instructions).toContain('MyConf');
+    expect(getTspecSkillTemplate().instructions).not.toMatch(/personality|preference survey/i);
     expect(getOpsxProposeCommandTemplate().content).toContain('requirement_refs');
     expect(getOpsxProposeCommandTemplate().content).toContain('tspec/requirements/requirements.org');
     expect(getOpsxVerifyCommandTemplate().content).toContain('Approach');
@@ -162,6 +165,8 @@ describe('spec-driven-org human review template guidance', () => {
     expect(publishedSkill).toContain('Permissions Requested');
     expect(publishedSkill).toContain('requirement_refs');
     expect(publishedSkill).toContain('tspec/requirements/requirements.org');
+    expect(publishedSkill).toContain('not machine-enforced');
+    expect(publishedSkill).toContain('MyConf');
   });
 
   describe('filled package templates', () => {

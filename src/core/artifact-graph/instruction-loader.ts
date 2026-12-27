@@ -405,7 +405,7 @@ export function loadChangeContext(
   };
 }
 
-function readReviewBlocker(
+export function readReviewBlocker(
   changeDir: string,
   metadata: ChangeMetadata | null | undefined
 ): ReviewConfirmationBlocker | undefined {
@@ -449,7 +449,7 @@ const DECISIONS_FILENAME = 'decisions.yaml';
  * escape, non-ENOENT read errors, invalid YAML, or malformed pending shape so
  * a broken suspension record cannot silently unblock task advancement.
  */
-function readPendingDecision(changeDir: string): PendingDecision | undefined {
+export function readPendingDecision(changeDir: string): PendingDecision | undefined {
   const decisionsPath = path.join(changeDir, DECISIONS_FILENAME);
   FileSystemUtils.assertPathWithin(changeDir, decisionsPath);
 

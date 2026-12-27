@@ -16,6 +16,7 @@ import {
   specFilenameFor,
 } from '../utils/change-utils.js';
 import { Validator } from './validation/validator.js';
+import { readPendingDecision, readReviewBlocker } from './artifact-graph/instruction-loader.js';
 import { VALIDATION_MESSAGES } from './validation/constants.js';
 import type { ValidationIssue } from './validation/types.js';
 import { checkForbiddenModelViewSidecar } from './model/index.js';
@@ -65,6 +66,7 @@ import {
 } from './specs-apply.js';
 import { discoverSpecFiles, findUnreadDeltaFiles, hasAnyFileUnder } from '../utils/spec-discovery.js';
 import {
+  ChangeMetadataError,
   METADATA_FILENAME,
   formatUnknownChangeMetadataKeysMessage,
   readChangeMetadata,
@@ -2014,6 +2016,38 @@ export class ArchiveCommand {
             mode: planModeResult.mode,
             result: researchResult,
           };
+        }
+      }
+
+      const pendingDecision = readPendingDecision(changeDir);
+      if (pendingDecision) {
+        hasValidationErrors = true;
+        const message = `Pending decision blocks archive: "${pendingDecision.question}". Run ${withStoreFlag(root, `tspec decide --change ${changeName} --pending`)} to inspect options and resolve it.`;
+        validationErrorSummaries.push(message);
+        if (!json) {
+          console.log(chalk.red(`\n${message}`));
+        }
+      }
+
+      let changeMetadata: ReturnType<typeof readChangeMetadata> | undefined;
+      try {
+        changeMetadata = readChangeMetadata(changeDir, projectRoot);
+      } catch (err) {
+        if (!(err instanceof ChangeMetadataError)) throw err;
+        // Let archive's downstream metadata marker checks report malformed .tspec.yaml.
+        changeMetadata = null;
+      }
+      const reviewBlocker = readReviewBlocker(changeDir, changeMetadata);
+      if (reviewBlocker) {
+        hasValidationErrors = true;
+        const detail =
+          reviewBlocker.status === 'expired'
+            ? `Review confirmation for ${reviewBlocker.subject} is expired (${reviewBlocker.previousHash ?? 'previous'} -> ${reviewBlocker.currentHash})`
+            : `Review confirmation is required for ${reviewBlocker.subject} (${reviewBlocker.currentHash})`;
+        const message = `${detail}; process records do not grant execution authorization (torcho-core or a trusted channel checks runtime permission). Run ${withStoreFlag(root, `tspec decide --change ${changeName} --pending`)} to record a confirmation before archiving.`;
+        validationErrorSummaries.push(message);
+        if (!json) {
+          console.log(chalk.red(`\n${message}`));
         }
       }
 
