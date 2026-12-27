@@ -231,6 +231,15 @@ Re-verified fda1f57d on origin/main 0f82c63f after merged ~fsm create/edit/remov
 :RECORDED_AT: 2026-12-27T04:02:30.326Z
 :END:
 Audit update on origin/main 0a7b4fcd (following record-5). Newly merged and verified areas: (a) ~schemas/~ stale CLI references and ~docs-lab/reference/schemas/spec-driven/index.md~ aligned (14b18853 / 7ac2c6ed; 44/44 pass per merge commit); (b) ~flake.nix~ and ~.github/workflows/ci.yml~ retired completion generation removed (c6b03c62 / 72d9169c; 15/15 pass per merge commit); (c) ~packages/spec-viz~ verified 6/6 files 54/54 tests and path-filtered ~spec-viz~ CI job added with FlakeHub auth disabled (79ad8c1b / b13d571b); (d) ~test/core/templates~ 33/33 files green (402df65c / 24a4d6bc; 384/384 pass per merge commit); (e) ~basic.test.ts~ aligned to ~change archive~ (3c28d844 / 0a7b4fcd; 44/44 cli-e2e per merge commit). Kept fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) honestly pending: (1) cross-change lock-time verification for ~entry-13~; (2) non-preempted Windows and Linux CI filename/relative-path verification for ~entry-15~. Validation run in this update checks ~spec validate --all --strict~ and ~change validate --all --strict --no-cache~.
+*** [PARTIAL] 2026-12-27T06:54:56.201Z Re-verified on origin/main 9ade1619 (following record-6): composed global checkCrossMachineCalls() in planFsmPromotions (7e4a0bad, 26/26 pass) and entry-13 sha256/edit tests (220b2d57); kept DOING pending non-preempted Win/Linux CI
+:PROPERTIES:
+:ID: 411efcb4-4d26-46d9-b42c-a519cbb90d80
+:SLUG: record-7
+:RESULT: partial
+:CRITERIA_SHA256: b9fe54f8632e2642ffcb67225eab24d3292bd62e2074f788542e8ff9dfde922f
+:RECORDED_AT: 2026-12-27T06:54:56.201Z
+:END:
+Audit update on origin/main 9ade1619 (following record-6). Newly merged for ~entry-13~: (a) ~entry-13~ sha256 preservation and ~edit --force~ confirmation invalidation tests (220b2d57 / c591fe3a; 20/20 pass); (b) composed global ~checkCrossMachineCalls()~ validation in ~src/core/models-apply.ts~ ~planFsmPromotions()~ accounting for UUID rename rewrites, plus two unmocked regression tests in ~test/core/model/fsm-archive-rename.test.ts~ (7e4a0bad / 6d93bdf4; 26/26 pass across ~fsm-archive-rename~, ~fsm-write~, and ~models-apply~). Keeping fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) honestly pending final non-preempted Windows and Linux CI confirmation (~entry-15~) and noting no cross-change lock file exists yet in ~fsm.ts~ or ~models-apply.ts~. Validation run in this update checks ~change validate --all --strict --no-cache~.
 * DONE 将 tester 角色统一改名为 verifier
 :PROPERTIES:
 :ID: 2e6124d5-ff8b-46a4-8a45-0db234132646
