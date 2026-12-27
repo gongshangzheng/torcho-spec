@@ -21,7 +21,7 @@
 | [`tspec change`](#change) | Create, list, show, validate, and quick-create changes (`change new`, `change list`, `change show`, `change validate`, `change quick`). |
 | [`tspec spec`](#spec) | List, show, validate, search, and diff specifications (`spec list`, `spec show`, `spec validate`, `spec search`, `spec diff`). |
 | [`tspec archive`](#openspec-archive) | Move a completed change to the archive and update the main specs. |
-| [`tspec fsm`](#tspec-fsm) | List and inspect state machines under `fsms/`. |
+| [`tspec fsm`](#tspec-fsm) | List, inspect, and manage state machines under `fsms/`. |
 | [`tspec automation`](#tspec-automation) | List and inspect automation definitions under `automations/`. |
 
 **Workflows and schemas**
@@ -653,6 +653,8 @@ tspec change quick <name> [--summary <text>] [--spec <capability>] [--fsm <name>
 
 `change show <slug...>` prints state, leaf progress, startable count, visible upstream dependencies (`DEPENDENCIES`), and visible task issues (`TASK ISSUES`) in input order without proposal summaries, section headings, artifact bodies, or default next-step hints. Add `--actions` to list legal lifecycle actions on demand, or `--artifacts` / `--artifact <id,...>` (mutually exclusive) to inspect visible artifact statuses and capability/FSM names without file paths or contents. Use READ to inspect proposal or artifact bodies. Retired `--section`, `--full`, and `--diff` flags are rejected as unknown options (`--diff` prints a migration hint to `tspec spec diff <capability> --change <slug>`). `change validate --no-cache` replaces the removed `change validate --full` option: it bypasses the incremental validation cache and re-runs all applicable checkers while keeping default cached runs and `--report full|findings` unchanged.
 
+`tspec change validate` also validates `depends_on` entries in `.tspec.yaml` across active, archived, and completed changes, reporting `ERROR` diagnostics for self-dependencies, dangling references, conflicted duplicate change identities, and cyclic `depends_on` chains.
+
 ## spec
 
 Manage specifications.
@@ -872,9 +874,10 @@ tspec task create --change add-rate-limit \
 | `--after <selector>` | Insert as the next sibling after the selector, past the end of its subtree. |
 | `--before <selector>` | Insert as the previous sibling before the selector. |
 | `--title <text>` | Task title. Required. |
-| `--description <text>` | Description body. |
-| `--criteria <text>` | Acceptance criteria body. |
+| `--description <org>` | Task description body. |
+| `--criteria <org>` | Acceptance criteria body (required before recording evidence or marking DONE). |
 | `--depends-on <ids>` | Comma-separated dependency task selectors. |
+| `--tags <slugs>` | Comma-separated explicit Org task tags. |
 | `--files <patterns>` | Optional comma-separated coarse write scope (repository-relative directory or module range; exact files are not required). |
 | `--resources <names>` | Comma-separated exclusive resource names. |
 | `--driver <name>` | Preferred dispatch driver. |
@@ -1596,7 +1599,9 @@ tspec task batch --action start --task id:0d1f… --task id:5c2a…
 | `next` | Find the next leaf task, or list every candidate with `--runnable`. |
 | `check-id <position>` | Check whether a position is free without writing. |
 | `create`, `edit` | Change titles, bodies, criteria, dependencies, write scope, resources, driver, and the `:ROLE:` / `:EFFORT:` hints. |
-| `remove`, `reorder`, `move`, `split` | Restructure the tree. |
+| `remove`, `reorder`, `move`, `split` | Restructure the tree (including in-place `task split`). |
+| `dependency` | List, add, remove, or set direct and `tag:<slug>` dependencies on one task. |
+| `tag` | List, add, remove, or set explicit Org headline tags on one task. |
 | `start <selector>` | Start a task and print its scope before implementation. |
 | `evidence <task-id>` | Append verification evidence without changing state. |
 | `batch` | Apply one gate to several leaves in one atomic write. |
@@ -1708,7 +1713,7 @@ tspec task batch --change add-rate-limit --action start \
 
 ### tspec task create and tspec task edit
 
-Besides the structural fields, both accept the two optional hints:
+Both `task create` and `task edit` accept `--description <org>` and `--criteria <org>` for Org body sections, `--depends-on <ids>` for direct dependency selectors, and `--tags <slugs>` on `task create` for explicit Org headline tags. Besides the structural fields, both accept the two optional hints:
 
 | Flag | Effect |
 |---|---|
@@ -1718,6 +1723,50 @@ Besides the structural fields, both accept the two optional hints:
 Both take a free-form single-line value without commas; it is kept verbatim, with no case folding or alias mapping, and is never checked against a known role or effort list. Only leaf tasks may declare them. They describe execution constraints only: they never create or override a role contract, never select a driver, and never block or unlock delivery. `--task-role ""` or `--effort ""` clears the property.
 
 Both commands also accept `--priority <level>` for leaf tasks only. Unlike `--task-role` and `--effort`, `:PRIORITY:` is a closed vocabulary (`high`, `normal`, or `low`; omitted defaults to `normal`): invalid values and parent-task declarations are rejected, omitted `--priority` keeps the existing value, `task edit --priority ""` clears the property, and `task split` does not inherit `:PRIORITY:`. `task next`, `--runnable`, and `--waves` order eligible leaves by priority, then position, then `orgId`, keep `blocked` in document order, and reject out-of-vocabulary `:PRIORITY:` values before sorting with task ID, line number, and allowed values; `tspec change validate` reports out-of-vocabulary `:PRIORITY:` as an `ERROR`. JSON output emits `priority` only when declared on a leaf task (`task next --runnable --json`, `--waves --json`, `task show --dispatch --json`, and `task tree --dispatch --json`); `task tree` keeps document order, parent tasks omit `priority`, and the task-graph cache does not store `priority`. Minimum CLI version for priority support: `0.1.0`; older CLI versions were not tested and may silently ignore `:PRIORITY:` declarations without error.
+
+### tspec task dependency
+
+Lists and explicitly manages direct and `tag:<slug>` dependencies on a single task:
+
+```bash
+tspec task dependency list <task-id> --change add-rate-limit [--expand] [--reverse]
+tspec task dependency add <task-id> <values...> --change add-rate-limit [--force] [--preview | --preview-hash <hash>]
+tspec task dependency remove <task-id> <values...> --change add-rate-limit [--force] [--preview | --preview-hash <hash>]
+tspec task dependency set <task-id> [values...] --change add-rate-limit [--clear] [--force] [--preview | --preview-hash <hash>]
+```
+
+- `dependency list` shows declared dependencies; add `--expand` to show current members and satisfaction status, or `--reverse` to show tasks currently referencing `<task-id>` (distinguishing direct and tag sources).
+- `dependency add` and `dependency remove` mutate explicit direct or `tag:<slug>` dependencies; `--force` accepts new execution conflicts without altering task state or evidence.
+- `dependency set` replaces the entire dependency set; pass `--clear` alone (cannot be combined with values) to empty it.
+- On an acceptance leaf created by `task split` (`:ACCEPTANCE_FOR:`), required work-child prerequisites cannot be removed or cleared even with `--force` (`acceptance_prerequisite_violation`).
+
+### tspec task tag
+
+Lists and explicitly manages Org headline tags on a single task (tags contain only letters, digits, `_`, or `-`; invalid tags fail with `invalid_task_tag`):
+
+```bash
+tspec task tag list <task-id> --change add-rate-limit
+tspec task tag add <task-id> <tags...> --change add-rate-limit [--force] [--preview | --preview-hash <hash>]
+tspec task tag remove <task-id> <tags...> --change add-rate-limit [--force] [--preview | --preview-hash <hash>]
+tspec task tag set <task-id> [tags...] --change add-rate-limit [--clear] [--force] [--preview | --preview-hash <hash>]
+```
+
+- `tag set` replaces the entire explicit tag set; pass `--clear` alone (cannot be combined with values) to empty it.
+- Use `task create --tags <slugs>` to attach explicit tags when creating a task, and `task tree --tag <slug>` to filter visible tasks explicitly holding a tag.
+
+### tspec task split
+
+Splits a `TODO` leaf task in place into at least two child work items. Both `--preview` and a matching `--preview-hash <hash>` are required:
+
+```bash
+tspec task split <task-id> --change add-rate-limit --input '<json-array>' --preview
+tspec task split <task-id> --change add-rate-limit --input-file ./split-parts.json --preview-hash <hash> [--force]
+```
+
+- Pass exactly one of `--input <json>` (inline JSON array) or `--input-file <path>` (path to a JSON file; spaces in paths are supported). The two flags are mutually exclusive.
+- Each work item declares `slug`, `title`, and `criteria`, with optional `dependsOn` (group-local slugs) and `tags`.
+- Dispatch properties (`:FILES:`, `:RESOURCES:`, `:DRIVER:`, `:PRIORITY:`) are cleared from the parent container and are not inherited by child items; existing parent description, dependencies, and tags remain on the parent, and external tasks depending on the parent stay bound to the parent.
+- When the split leaf carries `Criteria` entries, `task split` creates an acceptance leaf marked with `:ACCEPTANCE_FOR: <parent-id>` holding the original Criteria (preserving IDs, slugs, verifiers, and bodies) while historical `Evidences` stay on the parent. Re-splitting a child keeps ancestor acceptance leaves waiting for the entire nested subtree.
 
 ## openspec worktree
 
@@ -1916,7 +1965,7 @@ Afterwards it says which copy `openspec` now runs, since a package-manager copy 
 
 ## tspec fsm
 
-List and inspect published machines under `tspec/fsms/`. With `--change <id>`, read only `tspec/changes/<id>/fsms/`. The returned path identifies the source. A missing local machine never selects a published one.
+List, inspect, and manage state machines under `tspec/fsms/`. Published global machines are split into four files (replacing the retired single `tspec-workflow.mmd`): `tspec/fsms/change.mmd`, `tspec/fsms/criterion-settlement.mmd`, `tspec/fsms/decision.mmd`, and `tspec/fsms/task.mmd` (all `mode=full`, `lifecycle=terminating`). With `--change <id>`, commands operate strictly on `tspec/changes/<id>/fsms/`. The returned path identifies the source; a missing local machine never selects a published one.
 
 ```bash
 tspec fsm list
@@ -1925,9 +1974,20 @@ tspec fsm list --change global-fsm --json
 tspec fsm show node --change global-fsm --state N_Verifying
 tspec fsm show <slug> --event <name>
 tspec fsm show <slug> --json
+tspec fsm create <slug> --change <id> --lifecycle <terminating|persistent> [--body <mermaid>] [--json]
+tspec fsm edit <slug> --change <id> --body <mermaid> [--force] [--json]
+tspec fsm remove <slug> --change <id> [--force] [--json]
+tspec fsm rename <old-slug> <new-slug> --change <id> [--json]
 ```
 
 By default `fsm show <slug>` prints the lifecycle, state list and state/transition counts. Add `--state <id>` or `--event <name>` to expand matching transitions and their referenced states (intersected when both are set).
+
+Write subcommands require `--change <id>`, mutate only change-local FSM files (`published: false`), and validate the full Mermaid `stateDiagram-v2` model before writing atomically:
+
+- `fsm create <slug>` writes `%% tspec-fsm: mode=full slug=<slug> lifecycle=<lifecycle>` plus `--body` (or a default body for the chosen lifecycle); fails with `fsm_exists` if the file already exists.
+- `fsm edit <slug>` preserves the header line and replaces the full body; fails with `fsm_references_exist` (returning `references` in JSON) if the edit removes referenced events unless `--force` is passed. Invalid models are rejected even with `--force`.
+- `fsm remove <slug>` deletes a change-local FSM; fails with `fsm_references_exist` if referenced unless `--force` is passed. Callers and the global baseline are not modified.
+- `fsm rename <old-slug> <new-slug>` renames a change-local FSM, updates `slug=<new-slug>` in its header line, and reports unmodified cross-change references.
 
 ## tspec automation
 
@@ -1937,7 +1997,6 @@ Lists and inspects `automation-v1` definitions stored under `tspec/automations/<
 tspec automation list
 tspec automation list --json
 tspec automation show <auto-id>
-tspec automation show <auto-id> --full
 tspec automation show <auto-id> --json
 tspec automation list -C <dir>
 ```
@@ -1946,7 +2005,7 @@ Both commands resolve the planning root the same way as other root-scoped comman
 
 Each automation lives in `tspec/automations/<auto-id>/` with a lowercase kebab-case `<auto-id>` and an `auto.org` file. The root heading declares `:ID:`, `:TRIGGER:` (`cron <5 fields>` or `event <event-name>`), and `:ENABLED:` (`true` or `false`); child headings declare node properties and must not declare `:TRIGGER:` or `:ENABLED:`.
 
-By default `automation show <auto-id>` prints the root trigger and switch with node ids and titles; add `--full` to expand root and node properties. Errors exit non-zero and report the relative path plus a line number and property name for schema errors, or just the relative entry path and reason for directory and missing-file errors.
+`automation show <auto-id>` prints the root trigger and switch with node ids and titles; the former `--full` option has been removed and is rejected as an unknown option. Errors exit non-zero and report the relative path plus a line number and property name for schema errors, or just the relative entry path and reason for directory and missing-file errors.
 
 Both lifecycle types require reachable states, unambiguous transitions and no deadlocks. Multiple initial states must belong to the same connected graph, excluding the `[*]` markers. Only `terminating` machines require a path from every reachable state to a local terminal. A `persistent` machine may run indefinitely.
 
