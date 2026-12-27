@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       nix: ${{ steps.filter.outputs.nix }}
+      spec_viz: ${{ steps.spec-viz-filter.outputs.spec_viz }}
       # 'false' when a pull request or merge group changes documentation only.
       # Pushes to main and manual runs always test the CLI.
       code: ${{ steps.code.outputs.code || 'true' }}
@@ -49,6 +50,14 @@ jobs:
               # the generator can break packaging without touching flake.nix.
               - 'src/commands/completion.ts'
               - 'src/core/completions/**'
+
+      - name: Check for spec-viz changes
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        id: spec-viz-filter
+        with:
+          filters: |
+            spec_viz:
+              - 'packages/spec-viz/**'
 
       # A file counts as code unless it matches one of these documentation
       # paths. Keep this list identical to the one in binaries.yml
@@ -329,10 +338,8 @@ jobs:
       - name: Setup Nix cache
         uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
         with:
-          # Dependabot runs cannot access the FlakeHub credentials available to
-          # regular CI, so keep those runs on the GitHub Actions cache.
-          use-flakehub: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'disabled' || 'no-preference' }}
-          use-gha-cache: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'enabled' || 'no-preference' }}
+          use-flakehub: 'disabled'
+          use-gha-cache: 'enabled'
 
       # Run the update script before `nix build`, not after. The script recomputes
       # the pnpmDeps hash from pnpm-lock.yaml and rewrites flake.nix in place, so a
@@ -488,10 +495,35 @@ jobs:
           printf '%s\n' "$CHANGESET_FILES"
           pnpm exec changeset status --since=origin/main
 
+  spec-viz:
+    name: spec-viz (typecheck & test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: changes
+    if: needs.changes.outputs.spec_viz == 'true'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.20.0'
+          cache: 'pnpm'
+          cache-dependency-path: packages/spec-viz/pnpm-lock.yaml
+
+      - name: Install, typecheck, and test spec-viz
+        run: pnpm --dir packages/spec-viz install --frozen-lockfile && pnpm --dir packages/spec-viz run typecheck && pnpm --dir packages/spec-viz test
+
   required-checks-pr:
     name: All checks passed
     runs-on: ubuntu-latest
-    needs: [changes, test_matrix, lint, emacs, nix-flake-validate, docs]
+    needs: [changes, test_matrix, lint, emacs, nix-flake-validate, spec-viz, docs]
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     steps:
       - name: Verify Emacs ERT passed
@@ -531,12 +563,19 @@ jobs:
           if [[ "${{ needs.nix-flake-validate.result }}" == "skipped" ]]; then
             echo "Nix flake validation skipped (no Nix-related changes)"
           fi
+          if [[ "${{ needs.spec-viz.result }}" != "success" && "${{ needs.spec-viz.result }}" != "skipped" ]]; then
+            echo "spec-viz job failed"
+            exit 1
+          fi
+          if [[ "${{ needs.spec-viz.result }}" == "skipped" ]]; then
+            echo "spec-viz skipped (no packages/spec-viz changes)"
+          fi
           echo "All required checks passed!"
 
   required-checks-main:
     name: All checks passed
     runs-on: ubuntu-latest
-    needs: [test_matrix, lint, emacs, nix-flake-validate]
+    needs: [test_matrix, lint, emacs, nix-flake-validate, spec-viz]
     if: always() && github.event_name == 'push'
     steps:
       - name: Verify Emacs ERT passed
@@ -563,5 +602,12 @@ jobs:
           fi
           if [[ "${{ needs.nix-flake-validate.result }}" == "skipped" ]]; then
             echo "Nix flake validation skipped (no Nix-related changes)"
+          fi
+          if [[ "${{ needs.spec-viz.result }}" != "success" && "${{ needs.spec-viz.result }}" != "skipped" ]]; then
+            echo "spec-viz job failed"
+            exit 1
+          fi
+          if [[ "${{ needs.spec-viz.result }}" == "skipped" ]]; then
+            echo "spec-viz skipped (no packages/spec-viz changes)"
           fi
           echo "All required checks passed!"
