@@ -186,6 +186,7 @@ it('completes the cross-platform Org evidence gate, criteria invalidation, and r
       'org-change',
       '--criteria',
       'Unit checks + Windows CRLF checks pass.',
+      '--force',
     ]);
     const staleReady = await runCLI(['task', 'ready', '--change', 'org-change', '--json'], {
       cwd: nested,

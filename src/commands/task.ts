@@ -200,6 +200,7 @@ export interface TaskEditOptions extends TaskMutationBaseOptions, TaskWorkflowOp
   resources?: string;
   driver?: string;
   priority?: string;
+  force?: boolean;
 }
 
 export type TaskRemoveOptions = TaskMutationBaseOptions;
@@ -1556,6 +1557,7 @@ export async function taskEditCommand(taskId: string, options: TaskEditOptions):
       ...(options.resources !== undefined ? { resources: options.resources } : {}),
       ...(options.driver !== undefined ? { driver: options.driver } : {}),
       ...(options.priority !== undefined ? { priority: options.priority } : {}),
+      ...(options.force ? { force: true } : {}),
       ...workflow,
     },
     options
