@@ -12,7 +12,7 @@
 |---|---|
 | [`tspec init`](#openspec-init) | Initialize OpenSpec in a project. |
 | [`tspec update`](#openspec-update) | Update OpenSpec's installed instruction files. |
-| [`openspec config`](#openspec-config) | View and change global configuration. |
+| [`tspec config`](#tspec-config) | View and change global configuration. |
 
 **Changes and specs**
 
@@ -35,13 +35,13 @@ Your agent runs most of these during the workflow.
 | [`tspec instructions`](#openspec-instructions) | Instructions for creating an artifact, applying, or archiving. |
 | [`tspec templates`](#openspec-templates) | Resolved template paths for a schema's artifacts. |
 | [`tspec schemas`](#openspec-schemas) | List available workflow schemas. |
-| [`openspec schema`](#openspec-schema) | Inspect, fork, or create a schema (experimental). |
+| [`tspec schema`](#tspec-schema) | Inspect, fork, or create a schema (experimental). |
 
 **Org tasks**
 
 | Command | What it does |
 |---|---|
-| [`openspec task`](#openspec-task) | Read, start, edit, evidence, and batch-close the leaf tasks of an Org change. |
+| [`tspec task`](#tspec-task) | Read, start, edit, evidence, and batch-close the leaf tasks of an Org change. |
 
 **Multi-repo (beta)**
 
@@ -95,7 +95,7 @@ Initializes OpenSpec in a project.
 ```bash
 tspec init                        # current directory, interactive tool picker
 tspec init --tools claude,cursor  # set up specific tools, no prompts
-tspec init --tools none           # openspec/ structure only, no tool files
+tspec init --tools none           # tspec/ structure only, no tool files
 ```
 
 With no `--tools`, init prompts you to pick tools in an interactive terminal. Outside one, it sets up the tools it detects in the project. With none detected it exits 1 and lists the valid ids, unless the [global skills](../start/setup.md#install-the-skills-once-for-every-project) are installed: then the project uses those.
@@ -263,7 +263,7 @@ In a directory without OpenSpec, update refuses:
 - `0`: files updated, or everything already up to date.
 - `1`: no OpenSpec directory at the path, or the update failed.
 
-## openspec config
+## tspec config
 
 Views and changes global configuration.
 
@@ -772,7 +772,7 @@ tspec change new add-caching                                # metadata only
 tspec change new add-search --goal "Users can search docs"  # record a goal
 ```
 
-`change new <name>` creates `tspec/changes/<name>/` containing a single [`.openspec.yaml` metadata file](configuration/change-metadata.md):
+`change new <name>` creates `tspec/changes/<name>/` containing a single [`.tspec.yaml` metadata file](configuration/change-metadata.md):
 
 ```yaml
 schema: spec-driven
@@ -792,7 +792,7 @@ Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write the
 | Flag | Effect |
 |---|---|
 | `--description <text>` | Also create a `README.md` in the change directory with this text. |
-| `--goal <text>` | Store a `goal:` line in `.openspec.yaml`. |
+| `--goal <text>` | Store a `goal:` line in `.tspec.yaml`. |
 | `--schema <name>` | Workflow schema for the change. Default: `spec-driven-org` (built-in default; `spec-driven` also ships for Markdown artifacts). |
 | `--json` | Print the created change as JSON instead of text. |
 | `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
@@ -814,7 +814,7 @@ Created change 'add-caching' at tspec/changes/add-caching/
 Schema: spec-driven
 Next: tspec status --change add-caching
 
-Note: no OpenSpec root was found here, so one was created at openspec/.
+Note: no OpenSpec root was found here, so one was created at tspec/.
 Run `tspec init` to finish setting this project up, or delete that directory if you meant a different project.
 ```
 
@@ -827,7 +827,7 @@ With `--json`, in a project that already has `tspec/`:
   "change": {
     "id": "add-caching",
     "path": "/Users/you/projects/my-app/tspec/changes/add-caching",
-    "metadataPath": "/Users/you/projects/my-app/tspec/changes/add-caching/.openspec.yaml",
+    "metadataPath": "/Users/you/projects/my-app/tspec/changes/add-caching/.tspec.yaml",
     "schema": "spec-driven"
   },
   "root": {
@@ -1281,7 +1281,7 @@ Schemas from your project are labeled `(project)`, and global overrides are labe
 - `0`: schemas listed.
 - `1`: the schema list couldn't be read.
 
-## openspec schema
+## tspec schema
 
 Inspects, forks, or creates a schema (experimental). Every subcommand first prints `Note: Schema commands are experimental and may change.` on stderr.
 
@@ -1483,7 +1483,7 @@ tspec/schemas/my-schema/
 Reports relationship health for the resolved OpenSpec root.
 
 ```bash
-tspec doctor                       # nearest openspec/ root above your cwd
+tspec doctor                       # nearest tspec/ root above your cwd
 tspec doctor --store team-context  # a registered store as the root
 tspec doctor --change my-change    # diagnose that Change's task model declaration
 ```
@@ -1546,7 +1546,7 @@ References
 }
 ```
 
-With `--change`, the report contains a `change` object. When the Org task file declares `#+OPENSPEC_TASK_MODEL:`, each diagnostic carries the root-relative file path, line, declared value, and a fix that names the current `#+TSPEC_TASK_MODEL:` directive. The run exits 1 for that finding and leaves the task file unchanged. A `workflow-v1` finding also requires matching `task_model: workflow-v1` in `.openspec.yaml`:
+With `--change`, the report contains a `change` object. When the Org task file declares `#+OPENSPEC_TASK_MODEL:`, each diagnostic carries the root-relative file path, line, declared value, and a fix that names the current `#+TSPEC_TASK_MODEL:` directive. The run exits 1 for that finding and leaves the task file unchanged. A `workflow-v1` finding also requires matching `task_model: workflow-v1` in `.tspec.yaml`:
 
 ```json
 {
@@ -1562,7 +1562,7 @@ With `--change`, the report contains a `change` object. When the Org task file d
         "path": "tspec/changes/my-change/tasks.org",
         "line": 2,
         "declaredValue": "workflow-v1",
-        "fix": "Replace #+OPENSPEC_TASK_MODEL with #+TSPEC_TASK_MODEL: workflow-v1, and set or keep task_model: workflow-v1 in .openspec.yaml."
+        "fix": "Replace #+OPENSPEC_TASK_MODEL with #+TSPEC_TASK_MODEL: workflow-v1, and set or keep task_model: workflow-v1 in .tspec.yaml."
       }
     ]
   }
@@ -1574,7 +1574,7 @@ With `--change`, the report contains a `change` object. When the Org task file d
 - `0`: the report printed without a `--change` legacy task model finding, including when relationship health lists issues.
 - `1`: no root resolved (no `tspec/` above your cwd and no `--store`), an unknown `--store` id, or `--change` found `#+OPENSPEC_TASK_MODEL:`.
 
-## openspec task
+## tspec task
 
 Reads and advances the work inside an Org change. Org-format changes keep the task tree in `tasks.org`; every task has a stable org id that selectors accept as `id:<org-id>`, and a document position such as `4.2` works wherever it is unambiguous.
 
@@ -1768,16 +1768,16 @@ tspec task split <task-id> --change add-rate-limit --input-file ./split-parts.js
 - Dispatch properties (`:FILES:`, `:RESOURCES:`, `:DRIVER:`, `:PRIORITY:`) are cleared from the parent container and are not inherited by child items; existing parent description, dependencies, and tags remain on the parent, and external tasks depending on the parent stay bound to the parent.
 - When the split leaf carries `Criteria` entries, `task split` creates an acceptance leaf marked with `:ACCEPTANCE_FOR: <parent-id>` holding the original Criteria (preserving IDs, slugs, verifiers, and bodies) while historical `Evidences` stay on the parent. Re-splitting a child keeps ancestor acceptance leaves waiting for the entire nested subtree.
 
-## openspec worktree
+## tspec worktree
 
 [311 more lines in file. Use offset=2401 to continue.]
 
 Manages Git worktrees for parallel tasks, the remote servers they pair with, and the handoff of work from one checkout to another.
 
 ```bash
-openspec worktree list
-openspec worktree add checkout-fix
-openspec worktree switch feat/checkout-fix --handoff
+tspec worktree list
+tspec worktree add checkout-fix
+tspec worktree switch feat/checkout-fix --handoff
 openspec worktree agents --brief
 openspec worktree remove feat/checkout-fix --yes
 

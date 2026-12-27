@@ -9,7 +9,7 @@ After a one-time setup on each machine, commands like `status`, `change new`, an
 ```
          team-plans  (a store: OpenSpec in its own repo)
          ├── .openspec-store/store.yaml   the store's name
-         └── openspec/
+         └── tspec/
              ├── specs/
              └── changes/
                    ▲
