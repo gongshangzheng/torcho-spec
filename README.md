@@ -63,7 +63,7 @@ AI:  Implementing tasks...
      ✓ 2.2 Wire up localStorage
      All tasks complete!
 
-You: /tspec archive add-dark-mode
+You: /tspec change archive add-dark-mode
 AI:  Archived to tspec/changes/archive/2025-01-23-add-dark-mode/
      Specs updated. Ready for the next feature.
 ```

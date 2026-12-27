@@ -154,7 +154,7 @@ No active changes. Create one with: tspec change new <name> --store team-plans
 ```
 
 - **Without the line**: run a plain command in a store-only project and OpenSpec stops with an error listing your registered stores.
-- **Commit it**: teammates who clone your project get the line too. They still need the store registered on their machine ([step 3 of Set up a store](#set-up-a-store)), or OpenSpec errors and tells them to register it.
+- **Commit it**: teammates who clone your project get the line too. They still need the store registered on their machine ([Store registration](#store-registration)), or OpenSpec errors and tells them to register it.
 - **Next to real folders**: if your project also has `specs/` or `changes/` folders, OpenSpec uses those and ignores the line, with a warning.
 
 ### Install integrations in a store-only repo
