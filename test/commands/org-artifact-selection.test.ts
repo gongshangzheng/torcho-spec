@@ -16,7 +16,7 @@ const orgRequirement = '** Requirement: Org session\nThe system SHALL preserve ~
 const mdRequirement = '### Requirement: Markdown session\nThe system SHALL retain state.\n#### Scenario: Resume\n- **WHEN** reopening\n- **THEN** the previous state returns';
 
 async function write(relativePath: string[], content: string) {
-  const file = path.join(root, 'openspec', ...relativePath);
+  const file = path.join(root, 'tspec', ...relativePath);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, content);
   return file;
@@ -28,7 +28,7 @@ async function json(args: string[]) {
   return JSON.parse(result.stdout);
 }
 
-beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-org-cli-')); });
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-org-cli-')); });
 afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 
 it('lists, shows and validates only the configured main spec format', async () => {
@@ -36,47 +36,64 @@ it('lists, shows and validates only the configured main spec format', async () =
   const orgFile = await write(['specs', 'platform', 'session', 'spec.org'], `* Purpose\n${purpose}\n* Requirements\n${orgRequirement}`);
   await write(['specs', 'platform', 'session', 'spec.md'], `## Purpose\n${purpose}\n## Requirements\n${mdRequirement}`);
   await write(['specs', 'only-org', 'spec.org'], `* Purpose\n${purpose}\n* Requirements\n${orgRequirement}`);
-  const defaultList = await json(['list', '--specs']);
-  expect(defaultList.specs).toEqual([{ id: capability, requirementCount: 1 }]);
-  expect((await json(['show', capability])).requirements[0].name).toBe('Markdown session');
-  await json(['validate', capability, '--strict']);
+  const listed = await json(['spec', 'list']);
+  expect(listed.map(({ id }: { id: string }) => id).sort()).toEqual(['only-org', capability]);
+  expect((await json(['spec', 'show', capability])).requirements).toEqual(['Markdown session']);
+  await json(['spec', 'validate', capability, '--strict']);
 
   await write(['config.yaml'], 'schema: spec-driven-org\n');
-  const selected = await json(['list', '--specs']);
-  expect(selected.specs).toEqual([{ id: 'only-org', requirementCount: 1 }, { id: capability, requirementCount: 1 }]);
-  expect((await json(['show', capability])).requirements[0]).toMatchObject({ name: 'Org session', text: 'The system SHALL preserve ~state~.' });
-  await json(['validate', capability, '--strict']);
-  await json(['validate', '--specs', '--strict']);
+  const selected = await json(['spec', 'list']);
+  expect(selected.map(({ id }: { id: string }) => id).sort()).toEqual(['only-org', capability]);
+  expect((await json(['spec', 'show', capability])).requirements).toEqual(['Org session']);
+  expect((await json(['spec', 'show', capability, '--req', 'Org session'])).requirements[0]).toMatchObject({
+    name: 'Org session',
+    text: 'The system SHALL preserve ~state~.',
+  });
+  await json(['spec', 'validate', capability, '--strict']);
+  await json(['spec', 'validate', '--all', '--strict']);
 
   await fs.rm(orgFile);
-  const absent = await runCLI(['show', capability, '--type', 'spec'], { cwd: root });
+  const absent = await runCLI(['spec', 'show', capability], { cwd: root });
   expect(absent.exitCode).toBe(1);
   expect(absent.stderr).toContain('spec.org');
-  const invalid = await runCLI(['validate', capability, '--type', 'spec', '--strict'], { cwd: root });
+  const invalid = await runCLI(['spec', 'validate', capability, '--strict'], { cwd: root });
   expect(invalid.exitCode).toBe(1);
-  expect(invalid.stderr + invalid.stdout).toContain('spec.org');
-  expect((await json(['list', '--specs'])).specs).toEqual([{ id: 'only-org', requirementCount: 1 }]);
+  expect(invalid.stderr + invalid.stdout).toContain(`Unknown item '${capability}'`);
+  expect((await json(['spec', 'list'])).map(({ id }: { id: string }) => id)).toEqual(['only-org']);
 });
 
 it('uses the change schema for proposal and delta even when the project defaults to Markdown', async () => {
+  await write(['config.yaml'], 'schema: spec-driven\n');
   const change = ['changes', 'org-change'];
-  await write([...change, '.tspec.yaml'], 'schema: spec-driven-org\n');
+  await write(
+    [...change, '.tspec.yaml'],
+    [
+      'schema: spec-driven-org',
+      'id: 33333333-3333-4333-8333-333333333301',
+      'slug: org-change',
+      'state: active',
+      'created: 2026-12-27',
+      '',
+    ].join('\n')
+  );
   const orgProposal = await write([...change, 'proposal.org'], '#+TITLE: Org change\n* Why\nUse Org.\n* What Changes\nRead native artifacts.\n');
   await write([...change, 'proposal.md'], '# Other title\n');
   const orgDelta = await write([...change, 'specs', 'platform', 'session', 'spec.org'], `* ADDED Requirements\n${orgRequirement}`);
   await write([...change, 'specs', 'platform', 'session', 'spec.md'], `## ADDED Requirements\n${mdRequirement}`);
-  const shown = await json(['show', 'org-change']);
-  expect(shown.title).toBe('Org change');
-  expect(shown.deltas).toMatchObject([{ spec: capability, requirement: { name: 'Org session' } }]);
-  expect((await json(['list'])).changes.map(({ name }: { name: string }) => name)).toContain('org-change');
-  await json(['validate', 'org-change', '--strict']);
+  const shown = await json(['change', 'show', 'org-change']);
+  expect(shown.changes[0]).toMatchObject({ change: 'org-change', state: 'active' });
+  const diff = await json(['spec', 'diff', capability, '--change', 'org-change']);
+  expect(diff.changes).toMatchObject([{ operation: 'ADDED', requirementName: 'Org session' }]);
+  expect((await json(['change', 'list'])).changes.map(({ name }: { name: string }) => name)).toContain('org-change');
+  await json(['change', 'validate', 'org-change', '--strict']);
   await fs.rm(orgDelta);
-  expect((await json(['show', 'org-change'])).deltas).toEqual([]);
-  const noDeltas = await runCLI(['validate', 'org-change', '--strict'], { cwd: root });
+  const noDeltas = await runCLI(['change', 'validate', 'org-change', '--strict'], { cwd: root });
   expect(noDeltas.exitCode).toBe(1);
   expect(noDeltas.stderr + noDeltas.stdout).toMatch(/at least one delta/i);
   await fs.rm(orgProposal);
-  const noProposal = await runCLI(['show', 'org-change'], { cwd: root });
-  expect(noProposal.exitCode).toBe(1);
-  expect(noProposal.stderr).toContain('proposal.org');
+  const proposalStatus = await json(['status', '--change', 'org-change']);
+  expect(proposalStatus.artifacts.find((artifact: { id: string }) => artifact.id === 'proposal')).toMatchObject({
+    outputPath: 'proposal.org',
+    status: 'ready',
+  });
 });
