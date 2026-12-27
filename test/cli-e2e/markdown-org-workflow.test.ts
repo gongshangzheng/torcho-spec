@@ -24,9 +24,9 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
     const created = await json(['change', 'new', name, '--clarified']);
     expect(created.change.schema).toBe(org ? 'spec-driven-org' : 'spec-driven');
     const changeDir = created.change.path;
-    const status = () => json(['status', '--change', name]);
-    expect((await status()).artifacts.map(({ status }: { status: string }) => status)).toEqual(
-      org ? ['done', 'ready', 'ready', 'blocked', 'blocked'] : ['done', 'ready', 'ready', 'blocked']
+    const showArtifacts = async () => (await json(['change', 'show', name, '--artifacts'])).changes[0];
+    expect((await showArtifacts()).artifacts.map(({ status }: { status: string }) => status)).toEqual(
+      org ? ['created', 'ready', 'ready', 'blocked', 'blocked'] : ['created', 'ready', 'ready', 'blocked']
     );
 
     const heading = (level: number) => org ? '*'.repeat(level) : '#'.repeat(level + 1);
@@ -54,9 +54,13 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
       `${heading(1)} Requirements`, ...requirement,
     ].join(eol));
 
-    const planned = await status();
-    expect(planned.artifactPaths.specs.existingOutputPaths).toEqual([deltaPath]);
-    expect(planned.artifactPaths.tasks.outputPath).toBe(`tasks.${extension}`);
+    const planned = await showArtifacts();
+    expect(planned.artifacts.find((entry: { id: string }) => entry.id === 'specs')).toMatchObject({
+      status: 'created',
+    });
+    expect(planned.artifacts.find((entry: { id: string }) => entry.id === 'tasks')).toMatchObject({
+      status: org ? 'ready' : 'blocked',
+    });
     const listed = (await json(['spec', 'list'])) as Array<{ id: string; title: string }>;
     expect(listed.map(({ id }) => id)).toEqual([capability]);
     expect((await json(['spec', 'show', capability, '--req', 'Retain session'])).requirements[0].text).toBe(body);

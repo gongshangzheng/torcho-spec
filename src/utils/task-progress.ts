@@ -308,7 +308,7 @@ async function countTaskFile(file: string, unreadable: string[]): Promise<TaskPr
 /**
  * Computes a change's task progress by resolving its tracked-tasks artifact and
  * counting checkboxes across every file matched by that artifact's `generates`
- * glob — the same file-resolution `tspec status` uses to detect the tasks
+ * glob — the same file-resolution `tspec change show --artifacts` uses to detect the tasks
  * artifact (`resolveArtifactOutputs`) — so progress is no longer blind to nested
  * `tasks.md` files (#1202). Falls back to a single top-level `tasks.md` (exactly
  * as before) when the schema is unresolvable, no tracked-tasks artifact is found,
@@ -347,7 +347,7 @@ export async function getTaskProgressDetailForChange(
 }
 
 /**
- * The task-completion counter `status`, `list`, and `archive` share. Delegates
+ * The task-completion counter `change show`, `change list`, and `archive` share. Delegates
  * to `getTaskProgressDetailForChange` and drops the `unreadable` detail, so its
  * returned totals are unchanged. Throws only on the same malformed/unsafe-schema
  * glob-resolution path as that function (existing behavior; callers guard it as

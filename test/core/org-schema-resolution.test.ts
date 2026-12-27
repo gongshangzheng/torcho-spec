@@ -73,12 +73,12 @@ describe('org schema resolution and forked schema generalization', () => {
     expect(created.change.schema).toBe('custom-org');
 
     const changeDir = created.change.path;
-    const statusJson = JSON.parse(
-      (await runCLI(['status', '--change', 'forked-change', '--json'], { cwd })).stdout
+    const showJson = JSON.parse(
+      (await runCLI(['change', 'show', 'forked-change', '--artifacts', '--json'], { cwd })).stdout
     );
-    expect(statusJson.artifactPaths.proposal.outputPath).toBe('proposal.org');
-    expect(statusJson.artifactPaths.specs.outputPath).toBe('specs/**/spec.org');
-    expect(statusJson.artifactPaths.tasks.outputPath).toBe('tasks.org');
+    expect(showJson.changes[0].artifacts.map((a: { id: string }) => a.id)).toEqual(
+      expect.arrayContaining(['proposal', 'specs', 'tasks'])
+    );
 
     await fs.writeFile(
       path.join(changeDir, 'proposal.org'),

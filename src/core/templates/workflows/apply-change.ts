@@ -51,7 +51,7 @@ ${PROJECT_ROOT_GUARD}
 
 2. **Check status to understand the schema**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to understand:
    - \`schemaName\`: The workflow being used (e.g., "spec-driven", "spec-driven-org", or a custom fork)

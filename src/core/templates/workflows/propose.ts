@@ -106,7 +106,7 @@ ${PROJECT_ROOT_GUARD}
 
 5. **Get the artifact build order**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to get:
    - \`applyRequires\`: array of artifact IDs needed before implementation (e.g., \`["tasks"]\`)
@@ -145,7 +145,7 @@ ${PROJECT_ROOT_GUARD}
       - Show brief progress: "Created <artifact-id>"
 
    b. **Continue until every artifact in the required set exists (not just \`apply.requires\`)**
-      - After creating each artifact, re-run \`tspec status --change "<name>" --json\`
+      - After creating each artifact, re-run \`tspec change show "<name>" --artifacts --json\`
       - The required set is \`applyRequires\` plus every artifact reachable from those by following the \`requires\` edges in \`status --json\` - walk them transitively (spec-driven closes over proposal, specs, design, tasks). Leave artifacts outside that set alone
       - \`status\` is file-existence only, so an \`applyRequires\` artifact reading \`done\` does NOT mean its dependencies exist - writing \`tasks.md\` early marks \`tasks\` done while \`specs\` was never written. Use each artifact's \`requires\` edges, not its \`status\`, to build the required set: a \`done\` artifact still lists what it depends on
       - An artifact already reading \`status: "skipped"\` is satisfied: the change declares \`skip_specs\` in \`.tspec.yaml\`, so its files must NOT exist. Never try to create one
@@ -160,7 +160,7 @@ ${PROJECT_ROOT_GUARD}
 
 7. **Show final status**
    \`\`\`bash
-   tspec status --change "<name>"
+   tspec change show "<name>" --artifacts
    \`\`\`
 
 **Output**
@@ -289,7 +289,7 @@ ${PROJECT_ROOT_GUARD}
 
 5. **Get the artifact build order**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to get:
    - \`applyRequires\`: array of artifact IDs needed before implementation (e.g., \`["tasks"]\`)
@@ -328,7 +328,7 @@ ${PROJECT_ROOT_GUARD}
       - Show brief progress: "Created <artifact-id>"
 
    b. **Continue until every artifact in the required set exists (not just \`apply.requires\`)**
-      - After creating each artifact, re-run \`tspec status --change "<name>" --json\`
+      - After creating each artifact, re-run \`tspec change show "<name>" --artifacts --json\`
       - The required set is \`applyRequires\` plus every artifact reachable from those by following the \`requires\` edges in \`status --json\` - walk them transitively (spec-driven closes over proposal, specs, design, tasks). Leave artifacts outside that set alone
       - \`status\` is file-existence only, so an \`applyRequires\` artifact reading \`done\` does NOT mean its dependencies exist - writing \`tasks.md\` early marks \`tasks\` done while \`specs\` was never written. Use each artifact's \`requires\` edges, not its \`status\`, to build the required set: a \`done\` artifact still lists what it depends on
       - An artifact already reading \`status: "skipped"\` is satisfied: the change declares \`skip_specs\` in \`.tspec.yaml\`, so its files must NOT exist. Never try to create one
@@ -343,7 +343,7 @@ ${PROJECT_ROOT_GUARD}
 
 7. **Show final status**
    \`\`\`bash
-   tspec status --change "<name>"
+   tspec change show "<name>" --artifacts
    \`\`\`
 
 **Output**

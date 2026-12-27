@@ -88,8 +88,8 @@ const COMMENT_CLOSE = '-->';
  * instead of checkboxes (#354).
  *
  * Progress counts checkboxes and nothing else, so a tasks file written as a
- * bare list is worse than an empty one: `tspec change list` prints "No tasks",
- * `tspec status` treats the change as having no work left, and
+ * bare list is worse than an empty one: `tspec change list` prints "0/0",
+ * `tspec change show --artifacts` treats the change as having no work left, and
  * `tspec archive` has no incomplete task to warn about. The file looks
  * finished to the tool and unfinished to the reader.
  *
@@ -121,7 +121,7 @@ export function findMissingTaskCheckboxIssues(
       line,
       message:
         'This change counts as 0 tasks: no line in its tracked task files is a checkbox, ' +
-        'so "tspec change list" and "tspec status" report no work and "tspec archive" ' +
+        'so "tspec change list" and "tspec change show" report no work and "tspec archive" ' +
         'has nothing to flag as incomplete. Write each task as "- [ ] 1.1 Description".',
     });
   }

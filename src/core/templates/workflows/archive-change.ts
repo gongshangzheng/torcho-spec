@@ -91,7 +91,7 @@ ${PROJECT_ROOT_GUARD}
 
 2. **Check artifact completion status**
 
-   Run \`tspec status --change "<name>" --json\` to check artifact completion.
+   Run \`tspec change show "<name>" --artifacts --json\` to check artifact completion.
 
    Parse the JSON to understand:
    - \`schemaName\`: The workflow being used
@@ -238,7 +238,7 @@ ${PROJECT_ROOT_GUARD}
 
 **Guardrails**
 - Announce the selected change; prompt for selection when it is ambiguous
-- Use artifact graph (tspec status --json) for completion checking
+- Use artifact graph (tspec change show "<name>" --artifacts --json) for completion checking
 - Don't block archive on warnings - just inform and confirm
 - Preserve .tspec.yaml when moving to archive (it moves with the directory)
 - Show clear summary of what happened
@@ -321,7 +321,7 @@ ${PROJECT_ROOT_GUARD}
 
 2. **Check artifact completion status**
 
-   Run \`tspec status --change "<name>" --json\` to check artifact completion.
+   Run \`tspec change show "<name>" --artifacts --json\` to check artifact completion.
 
    Parse the JSON to understand:
    - \`schemaName\`: The workflow being used
@@ -515,7 +515,7 @@ Target archive directory already exists.
 
 **Guardrails**
 - Announce the selected change; prompt for selection when it is ambiguous
-- Use artifact graph (tspec status --json) for completion checking
+- Use artifact graph (tspec change show "<name>" --artifacts --json) for completion checking
 - Don't block archive on warnings - just inform and confirm
 - Preserve .tspec.yaml when moving to archive (it moves with the directory)
 - Show clear summary of what happened

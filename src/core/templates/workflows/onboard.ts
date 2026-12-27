@@ -202,7 +202,7 @@ Now let's create a change to hold our work.
 \`\`\`
 ## Creating a Change
 
-A "change" in tspec is a container for all the thinking and planning around a piece of work. It lives at the \`changeRoot\` reported by \`tspec status --change "<name>" --json\` and holds your artifacts—proposal, specs, design, tasks.
+A "change" in tspec is a container for all the thinking and planning around a piece of work. It lives at the \`changeRoot\` reported by \`tspec change show "<name>" --artifacts --json\` and holds your artifacts—proposal, specs, design, tasks.
 
 Let me create one for our task.
 \`\`\`
@@ -547,9 +547,9 @@ ${NEXT_STEP_INVITE}
 If the user says they need to stop, want to pause, or seem disengaged:
 
 \`\`\`
-No problem! Your change is saved at the \`changeRoot\` reported by \`tspec status --change "<name>" --json\`.
+No problem! Your change is saved at the \`changeRoot\` reported by \`tspec change show "<name>" --artifacts --json\`.
 
-To pick up where we left off later, \`tspec status --change "<name>" --json\` shows exactly where the change stands.
+To pick up where we left off later, \`tspec change show "<name>" --artifacts --json\` shows exactly where the change stands.
 Offer one next step from the workflows available to you.
 
 The work won't be lost. Come back whenever you're ready.

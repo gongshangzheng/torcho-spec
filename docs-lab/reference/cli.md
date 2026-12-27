@@ -31,7 +31,7 @@ Your agent runs most of these during the workflow.
 | Command | What it does |
 |---|---|
 | [`tspec change new`](#tspec-change-new) | Create a new change directory. |
-| [`tspec status`](#openspec-status) | Artifact completion status for one or every active change. |
+| [`tspec change show`](#tspec-change) | Change state, leaf progress, blockers, and artifacts (`--artifacts`). |
 | [`tspec instructions`](#openspec-instructions) | Instructions for creating an artifact, applying, or archiving. |
 | [`tspec templates`](#openspec-templates) | Resolved template paths for a schema's artifacts. |
 | [`tspec schemas`](#openspec-schemas) | List available workflow schemas. |
@@ -630,7 +630,7 @@ Each active change also shows its schema and artifact states below its task prog
 | No marker | It is blocked by a missing dependency. |
 | `(skipped)` | The change skips it. |
 
-If a workflow cannot be loaded, view prints a warning and keeps that change's task progress visible. Run `tspec status --change <name>` to inspect the workflow separately. After `tspec graph --store <id>`, pass the same `--store <id>` to status.
+If a workflow cannot be loaded, view prints a warning and keeps that change's task progress visible. Run `tspec change show <name> --artifacts` to inspect the workflow separately. After `tspec graph --store <id>`, pass the same `--store <id>` to `change show`.
 
 **Exit codes**
 
@@ -779,7 +779,7 @@ schema: spec-driven
 created: 2026-08-11
 ```
 
-Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write them later, and `tspec status` tells you which one is next.
+Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write them later, and `tspec change show <name> --artifacts` tells you which one is next.
 
 **Arguments**
 
@@ -802,7 +802,7 @@ Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write the
 ```
 Created change 'add-caching' at tspec/changes/add-caching/
 Schema: spec-driven
-Next: tspec status --change add-caching
+Next: tspec change show add-caching --artifacts
 
 [1511 more lines in file. Use offset=1201 to continue.]
 ```
@@ -812,7 +812,7 @@ When no `tspec/` directory was found, `change new` creates one where you are and
 ```
 Created change 'add-caching' at tspec/changes/add-caching/
 Schema: spec-driven
-Next: tspec status --change add-caching
+Next: tspec change show add-caching --artifacts
 
 Note: no OpenSpec root was found here, so one was created at tspec/.
 Run `tspec init` to finish setting this project up, or delete that directory if you meant a different project.
@@ -988,134 +988,6 @@ Only the parent's title line changes. Its acceptance criteria, evidence, and oth
 
 - `0`: the task was created, or a preview printed.
 - `1`: a placement, anchor, hash, or dependency rule refused the write.
-
-## tspec status
-
-Reports artifact completion status for one change or every active change.
-
-```bash
-tspec status --change add-rate-limit          # checklist view
-tspec status --change add-rate-limit --json   # structured report
-tspec status --all                            # every active change
-tspec status --all --json                     # one batch report
-```
-
-When active changes exist, use exactly one of `--change` or `--all`. Without either, status exits 1 and lists the available changes, even when only one exists:
-
-```text
-✖ Error: Missing required option --change (or --all for every active change). Available changes:
-  add-rate-limit
-```
-
-When the project has no active changes, status prints `No active changes. Create one with: tspec change new <name>` and exits 0 even without either flag. With `--all --json`, the same empty state is `{ "changes": [], "message": "No active changes.", "root": ... }`.
-
-**Options**
-
-| Flag | Effect |
-|---|---|
-| `--change <id>` | The change to report on, by folder name. |
-| `--all` | Report every active change, sorted by name. Can't be combined with `--change`. |
-| `--schema <name>` | Override the schema auto-detected from `tspec/config.yaml`. An unknown name is an error. |
-| `--json` | Print a structured report instead of text. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
-
-**Output**
-
-A checklist of the schema's artifacts: `[x]` done, `[ ]` ready to write, `[-]` blocked until the artifacts it depends on exist.
-
-```
-Change: add-rate-limit
-Schema: spec-driven
-Change root: /Users/you/projects/my-app/tspec/changes/add-rate-limit
-Progress: 2/4 artifacts complete
-
-[x] proposal
-[x] specs
-[ ] design
-[-] tasks (blocked by: design)
-
-Next: tspec instructions design --change "add-rate-limit" --json
-```
-
-The `Next:` line names the one command that moves the change forward, so `tspec status` is enough to pick a change back up in a fresh session. It names the next ready artifact while planning is unfinished, and `tspec instructions apply` once every planning artifact exists:
-
-```
-[x] proposal
-[x] specs
-[x] design
-[x] tasks
-
-All planning artifacts complete!
-Next: tspec instructions apply --change "add-rate-limit" --json
-```
-
-It carries `--store <id>` whenever the resolved root is a store, and names the same command as the JSON `nextSteps` sentence.
-
-`--json` adds per-artifact dependencies, resolved file paths, and a suggested next step. Trimmed:
-
-```json
-{
-  "changeName": "add-rate-limit",
-  "schemaName": "spec-driven",
-  "isComplete": false,
-  "nextSteps": [
-    "Run tspec instructions design --change \"add-rate-limit\" --json before writing that artifact."
-  ],
-  "artifacts": [
-    {
-      "id": "proposal",
-      "outputPath": "proposal.md",
-      "status": "done",
-      "requires": []
-    },
-    {
-      "id": "design",
-      "outputPath": "design.md",
-      "status": "ready",
-      "requires": [
-        "proposal"
-      ]
-    },
-    {
-      "id": "tasks",
-      "outputPath": "tasks.md",
-      "status": "blocked",
-      "requires": [
-        "specs",
-        "design"
-      ],
-      "missingDeps": [
-        "design"
-      ]
-    }
-  ]
-}
-```
-
-With `--all --json`, `changes` contains the same status object for each change, without a per-change `root`. The selected root appears once on the envelope. This example trims the per-change status fields shown above:
-
-```json
-{
-  "changes": [
-    {
-      "changeName": "add-rate-limit",
-      "schemaName": "spec-driven",
-      "artifacts": []
-    }
-  ],
-  "root": {
-    "path": "/Users/you/projects/my-app",
-    "source": "nearest"
-  }
-}
-```
-
-If one change can't load, the batch continues. Its entry contains `changeName` and a `status` diagnostic while the other entries remain available. The command exits 1, including in JSON mode, so CI doesn't accept an incomplete report as successful. JSON output remains one parseable document.
-
-**Exit codes**
-
-- `0`: every requested status printed; an empty `--all` report also exits 0.
-- `1`: a requested change failed to load, `--change` or `--all` is missing, the two flags were combined, the change doesn't exist, or the schema override is unknown.
 
 ## tspec instructions
 

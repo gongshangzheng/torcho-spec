@@ -29,7 +29,6 @@ import {
 } from './commands/root-option.js';
 import { DEFAULT_SCHEMA } from '../commands/workflow/default-schema.js';
 import type {
-  StatusOptions,
   TemplatesOptions,
   SchemasOptions,
 } from '../commands/workflow/index.js';
@@ -109,7 +108,7 @@ export function getCommandPath(command: Command): string {
  *
  * `--json` reaches commands two ways, so a single parsed option is not enough:
  * - declared on the command (or an ancestor group), so globals see it
- *   (`tspec status --json`) → `optsWithGlobals().json`
+ *   (`tspec doctor --json`) → `optsWithGlobals().json`
  * - a residual arg on a permissive group that never declares the option
  *   (`tspec change list --json`, which detects it from `command.args`) → `args`
  *
@@ -592,33 +591,6 @@ registerDoctorCommand(program);
 // ═══════════════════════════════════════════════════════════
 // Workflow Commands (formerly experimental)
 // ═══════════════════════════════════════════════════════════
-
-// Status command
-program
-  .command('status')
-  .description('Display artifact completion status for a change')
-  .option('--change <id>', 'Change name to show status for')
-  .option('--all', 'Show status for all active changes')
-  .option('--schema <name>', 'Schema override (auto-detected from config.yaml)')
-  .option('--json', 'Output as JSON')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .action(async (options: StatusOptions) => {
-    try {
-      const { statusCommand } = await import('../commands/workflow/status.js');
-      await statusCommand(options);
-    } catch (error) {
-      await failWithError(error, {
-        enabled: options.json,
-        // The batch null-shape; the single-change failure shape is
-        // pre-existing contract and stays payload-free.
-        payload: options.all
-          ? (await import('../commands/workflow/status.js')).BATCH_STATUS_FAILURE_PAYLOAD
-          : undefined,
-        fallbackCode: 'change_error',
-      });
-      process.exit(1);
-    }
-  });
 
 registerInstructionCommand(program, { failWithError });
 

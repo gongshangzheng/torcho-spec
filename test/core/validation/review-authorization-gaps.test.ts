@@ -198,11 +198,9 @@ describe('undefined policy, authorization gaps, and decision recovery', () => {
     const { changeDir, proposal, spec } = await createReviewChange(root, auth);
 
     // 1. Unconfirmed review_contract change blocks next step with non-authorization note
-    const unconfirmedStatus = await runCLI(['status', '--change', 'auth-gap-check', '--json'], { cwd: root });
+    const unconfirmedStatus = await runCLI(['decide', '--change', 'auth-gap-check', '--json'], { cwd: root });
     expect(unconfirmedStatus.exitCode).toBe(0);
     const unconfirmed = JSON.parse(unconfirmedStatus.stdout);
-    expect(unconfirmed.reviewBlocker).toMatchObject({ subject: 'proposal', status: 'unconfirmed' });
-    expect(unconfirmed.nextSteps).toHaveLength(1);
     expect(unconfirmed.next).toContain('process records do not grant execution authorization');
     expect(unconfirmed.next).toContain('tspec decide --change "auth-gap-check" --pending');
 
@@ -237,10 +235,10 @@ describe('undefined policy, authorization gaps, and decision recovery', () => {
       })
     );
 
-    const pendingStatus = await runCLI(['status', '--change', 'auth-gap-check', '--json'], { cwd: root });
+    const pendingStatus = await runCLI(['decide', '--change', 'auth-gap-check', '--json'], { cwd: root });
     expect(pendingStatus.exitCode).toBe(0);
     const pendingJson = JSON.parse(pendingStatus.stdout);
-    expect(pendingJson.pendingDecision?.question).toBe('Pause unknown prod deploy?');
+    expect(pendingJson.pending?.question).toBe('Pause unknown prod deploy?');
     expect(pendingJson.next).toContain('A decision is pending:');
     expect(pendingJson.next).toContain('pause-prod');
     expect(pendingJson.next).not.toContain('instructions apply');
@@ -269,11 +267,9 @@ describe('undefined policy, authorization gaps, and decision recovery', () => {
         ],
       })
     );
-    const clearStatus = await runCLI(['status', '--change', 'auth-gap-check', '--json'], { cwd: root });
+    const clearStatus = await runCLI(['decide', '--change', 'auth-gap-check', '--json'], { cwd: root });
     expect(clearStatus.exitCode).toBe(0);
     const clearJson = JSON.parse(clearStatus.stdout);
-    expect(clearJson.reviewBlocker).toBeUndefined();
-    expect(clearJson.nextSteps).toHaveLength(1);
     expect(clearJson.next).not.toContain('expired');
   });
 
@@ -281,7 +277,7 @@ describe('undefined policy, authorization gaps, and decision recovery', () => {
     const auth =
       'action=deploy; resource=cluster; scope=staging; approver=release-owner; authorization_source=torcho-core; version=req-v1; adjudicator=maintainer; policy=pause';
     await createReviewChange(root, auth, { reviewContract: false });
-    const status = await runCLI(['status', '--change', 'auth-gap-check', '--json'], { cwd: root });
+    const status = await runCLI(['decide', '--change', 'auth-gap-check', '--json'], { cwd: root });
     expect(status.exitCode).toBe(0);
     const json = JSON.parse(status.stdout);
     expect(json.reviewBlocker).toBeUndefined();

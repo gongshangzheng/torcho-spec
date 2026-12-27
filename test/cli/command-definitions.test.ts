@@ -199,7 +199,7 @@ describe('command definitions', () => {
 
   it('accepts positional operands on leaf commands before --help', async () => {
     for (const argv of [
-      ['status', 'some-change', '--help'],
+      ['change', 'show', 'some-change', '--help'],
       ['instructions', 'proposal', '--help'],
       ['task', 'show', 'fix-tests', '--help'],
     ]) {
@@ -210,8 +210,10 @@ describe('command definitions', () => {
     }
   });
 
-  it('registers task submit/accept/reject, retires task done, and omits --attempt everywhere', async () => {
+  it('registers task submit/accept/reject, retires task done and top-level status, and omits --attempt everywhere', async () => {
     const paths = new Set(COMMAND_REGISTRY.commands.map((definition) => definition.path.join(' ')));
+    expect(paths.has('status')).toBe(false);
+    expect(paths.has('change status')).toBe(false);
     expect(paths.has('task done')).toBe(false);
     expect(paths.has('task submit')).toBe(true);
     expect(paths.has('task accept')).toBe(true);

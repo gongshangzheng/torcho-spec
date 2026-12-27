@@ -44,7 +44,7 @@ ${PROJECT_ROOT_GUARD}
 
    Run:
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
 
    The JSON includes \`planningHome.root\`. Main specs live under \`<planningHome.root>/tspec/specs/\` — use that (store-aware) root for every main-spec path below, not a hardcoded repo path. When a store is selected it points at the store, not the current repository.
@@ -336,7 +336,7 @@ ${PROJECT_ROOT_GUARD}
 
    Run:
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
 
    The JSON includes \`planningHome.root\`. Main specs live under \`<planningHome.root>/tspec/specs/\` — use that (store-aware) root for every main-spec path below, not a hardcoded repo path. When a store is selected it points at the store, not the current repository.

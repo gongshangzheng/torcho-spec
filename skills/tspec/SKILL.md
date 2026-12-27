@@ -19,7 +19,7 @@ Use this skill whenever the user asks to start, inspect, revise, execute, valida
 
 - `tspec change list --json` — list active changes
 - `tspec change new "<name>"` — print clarification prompt; add `--clarified` to create (and `--artifacts proposal,specs,design,tasks` to generate schema templates)
-- `tspec status --change "<name>" --json` — inspect artifact status and next step
+- `tspec change show "<name>" --artifacts --json` — inspect artifact status and next step
 - `tspec instructions <artifact-id|apply|archive> --change "<name>" --json` — one-line description (`{ key, description }` in JSON); read semantic instruction pages with `tspec instructions <key> --content`, or one workflow field with `--detail <key>`
 - `tspec change show "<slug...>" [--actions] [--artifacts|--artifact <id,...>] --json` — state, leaf progress, startable count, visible upstream dependencies, and task issues; read proposal or artifact source text with READ
 - `tspec spec show "<spec-id>" --json` — requirement catalog; add `--req <name>` for one requirement and its scenarios

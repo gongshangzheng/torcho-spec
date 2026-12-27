@@ -23,7 +23,7 @@ Exploring is a conversation, not a command. Read \`tspec change list --json\`, t
 ## /opsx:propose, /opsx:new, /opsx:continue, /opsx:ff
 
 1. Start the change: \`tspec change new "<name>"\`, using a short kebab-case name.
-2. Run \`tspec status --change "<name>" --json\` to see which artifacts are ready.
+2. Run \`tspec change show "<name>" --artifacts --json\` to see which artifacts are ready.
 3. For each artifact you write, run \`tspec instructions <artifact-id> --change "<name>" --detail instruction --json\` and \`tspec instructions <artifact-id> --change "<name>" --detail template --json\`; follow both returned \`detail.value\` fields. Write the file at its \`outputPath\`.
    For \`.org\` artifacts, follow the returned \`syntaxHint\` and write Org syntax only (never Markdown syntax).
 4. Repeat steps 2 and 3. Stop after one artifact for a step-by-step change; keep going until planning is complete when the user wants the whole plan.
@@ -48,7 +48,7 @@ No command updates the main specs and keeps the change open. Either merge each f
 
 ## /opsx:archive, /opsx:bulk-archive
 
-First check the change is finished: \`tspec status --change "<name>" --json\` shows its artifacts, and \`tspec change list --json\` shows \`completedTasks\` of \`totalTasks\`. If anything is unfinished, tell the user and ask before you go on. Then run \`tspec archive "<name>" --yes\`, which merges the change's spec updates into the main specs and moves the change to the archive. For several changes, do one at a time.
+First check the change is finished: \`tspec change show "<name>" --artifacts --json\` shows its artifacts, and \`tspec change list --json\` shows \`completedTasks\` of \`totalTasks\`. If anything is unfinished, tell the user and ask before you go on. Then run \`tspec archive "<name>" --yes\`, which merges the change's spec updates into the main specs and moves the change to the archive. For several changes, do one at a time.
 
 ## /opsx:onboard
 
@@ -62,7 +62,7 @@ ${LIVING_CHANGE_GUIDANCE}
 Use this when the user asks where things stand or what to do next. Look before you answer:
 
 - \`tspec change list --json\` lists the changes in progress.
-- \`tspec status --change "<name>" --json\` shows which parts of a change's plan exist and what comes next. \`tspec status --all --json\` does this for every change.
+- \`tspec change show "<name>" --artifacts --json\` shows which parts of a change's plan exist and what comes next. \`tspec change list --json\` does this for every change.
 - \`tspec change show "<slug...>" [--actions] [--artifacts|--artifact <id,...>]\` prints state, leaf progress, startable count, visible upstream dependencies, and task issues (read proposal or artifact bodies with READ); \`tspec spec show "<spec-id>"\` prints a requirement catalog (\`--req <name>\` expands one requirement); \`tspec spec diff <capability> --change "<slug>"\` diffs one capability between delta and main specs.
 - Dependencies and waves (波次) for one change: \`tspec graph --change "<name>"\` opens the live read-only wave page, backed by the internal read-only task graph interface. Use it when the user asks which task blocks which, what can start now, or how the work groups into waves.
 - If the user names a store, add \`--store <id>\` to each of these.
@@ -88,7 +88,7 @@ Use this when the user asks how tspec works or how to set it up. Check an answer
 ## Checking things
 
 - What is in progress: \`tspec change list\`. The specs: \`tspec spec list\`.
-- Where one change stands: \`tspec status --change "<name>"\`.
+- Where one change stands: \`tspec change show "<name>" --artifacts\`.
 - Read a change or a spec: \`tspec change show "<name>"\` / \`tspec spec show "<spec-id>"\`.
 - Check the files are well formed: \`tspec change validate "<name>"\`, or \`tspec change validate --all\`.
 - A dashboard of everything: \`tspec graph\`.

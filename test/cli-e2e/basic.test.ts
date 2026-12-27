@@ -336,9 +336,11 @@ describe('openspec CLI e2e basics', () => {
     expect(change).not.toHaveProperty('schema');
     expect(change).not.toHaveProperty('schemaName');
 
-    const statusResult = await runCLI(['status', '--change', 'custom-change', '--json'], { cwd: projectDir });
-    expectJsonOnlyOutput(statusResult);
-    expect(JSON.parse(statusResult.stdout).schemaName).toBe('custom-workflow');
+    const showResult = await runCLI(['change', 'show', 'custom-change', '--artifacts', '--json'], { cwd: projectDir });
+    expectJsonOnlyOutput(showResult);
+    expect(JSON.parse(showResult.stdout).changes[0].artifacts).toEqual([
+      expect.objectContaining({ id: 'work' }),
+    ]);
   });
 
   it('keeps schemas --json free of spinner output', async () => {
@@ -347,9 +349,20 @@ describe('openspec CLI e2e basics', () => {
     expectJsonOnlyOutput(result);
   });
 
-  it('keeps status --json free of spinner output', async () => {
+  it('keeps change show --artifacts --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['status', '--change', 'c1', '--json'], { cwd: projectDir });
+    await fs.writeFile(
+      path.join(projectDir, 'tspec', 'changes', 'c1', '.tspec.yaml'),
+      [
+        'schema: spec-driven',
+        'id: 01950000-0000-7000-8000-0000000000c1',
+        'slug: c1',
+        'state: active',
+        'created: "2026-01-01"',
+        '',
+      ].join('\n')
+    );
+    const result = await runCLI(['change', 'show', 'c1', '--artifacts', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(result);
   });
 

@@ -479,7 +479,7 @@ describe('InitCommand', () => {
       expect(content).toContain('name: tspec');
       expect(content).toContain('Use the `tspec` CLI as the single source of truth for change workflow state.');
       expect(content).toContain('tspec change list --json');
-      expect(content).toContain('tspec status --change "<name>" --json');
+      expect(content).toContain('tspec change show "<name>" --artifacts --json');
       expect(content).toContain('tspec decide <slug> --change "<name>" --reason "<why>"');
       expect(content).toContain('Next / Decide Discipline');
       expect(content).not.toContain('/opsx:');

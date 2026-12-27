@@ -59,7 +59,7 @@ ${PROJECT_ROOT_GUARD}
 
 2. **Check current status**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to understand current state. The response includes:
    - \`schemaName\`: The workflow schema being used (e.g., "spec-driven-org", "spec-driven")
@@ -91,7 +91,7 @@ ${PROJECT_ROOT_GUARD}
      \`\`\`
    - Read each remaining field with its own command: \`--detail template\`, \`--detail syntaxHint\`, \`--detail context\`, \`--detail rules\`, \`--detail resolvedOutputPath\`, and \`--detail dependencies\`.
      - The instruction detail is the schema-specific guidance. Follow it even when the artifact has a familiar name.
-     - Read skipped and warning state from \`tspec status --change "<name>" --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - pick another artifact.
+     - Read skipped and warning state from \`tspec change show "<name>" --artifacts --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - pick another artifact.
    - **Create the artifact file**:
      - Read any completed dependency files for context - always re-read them from disk, even if you saw them earlier in the conversation (the user may have edited them)
      - Choose the output path before creating anything. If the \`resolvedOutputPath\` specified in instructions is a glob pattern, choose a concrete path inside \`changeRoot\` using the schema instruction and the change's context, and verify it remains inside \`changeRoot\` after resolving symlinks, both in its parent directories and in the file itself if it already exists; if it does not, stop and tell the user. Otherwise the output path is \`resolvedOutputPath\`
@@ -112,7 +112,7 @@ ${PROJECT_ROOT_GUARD}
 
 4. **After creating an artifact, show progress**
    \`\`\`bash
-   tspec status --change "<name>"
+   tspec change show "<name>" --artifacts
    \`\`\`
 
 **Output**
@@ -186,7 +186,7 @@ ${PROJECT_ROOT_GUARD}
 
 2. **Check current status**
    \`\`\`bash
-   tspec status --change "<name>" --json
+   tspec change show "<name>" --artifacts --json
    \`\`\`
    Parse the JSON to understand current state. The response includes:
    - \`schemaName\`: The workflow schema being used (e.g., "spec-driven-org", "spec-driven")
@@ -218,7 +218,7 @@ ${PROJECT_ROOT_GUARD}
      \`\`\`
    - Read each remaining field with its own command: \`--detail template\`, \`--detail syntaxHint\`, \`--detail context\`, \`--detail rules\`, \`--detail resolvedOutputPath\`, and \`--detail dependencies\`.
      - The instruction detail is the schema-specific guidance. Follow it even when the artifact has a familiar name.
-     - Read skipped and warning state from \`tspec status --change "<name>" --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - pick another artifact.
+     - Read skipped and warning state from \`tspec change show "<name>" --artifacts --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - pick another artifact.
    - **Create the artifact file**:
      - Read any completed dependency files for context - always re-read them from disk, even if you saw them earlier in the conversation (the user may have edited them)
      - Choose the output path before creating anything. If the \`resolvedOutputPath\` specified in instructions is a glob pattern, choose a concrete path inside \`changeRoot\` using the schema instruction and the change's context, and verify it remains inside \`changeRoot\` after resolving symlinks, both in its parent directories and in the file itself if it already exists; if it does not, stop and tell the user. Otherwise the output path is \`resolvedOutputPath\`
@@ -239,7 +239,7 @@ ${PROJECT_ROOT_GUARD}
 
 4. **After creating an artifact, show progress**
    \`\`\`bash
-   tspec status --change "<name>"
+   tspec change show "<name>" --artifacts
    \`\`\`
 
 **Output**

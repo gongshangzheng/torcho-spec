@@ -51,18 +51,18 @@ describe('global defaultStore fallback (#1359)', () => {
     );
   }
 
-  it('reports global_default provenance in status JSON and the root banner', async () => {
+  it('reports global_default provenance in change list JSON and the root banner', async () => {
     setDefaultStore('team-context');
 
-    const status = await runCLI(['status', '--json'], { cwd: scratch, env });
-    expect(status.exitCode).toBe(0);
-    expect(parseJson(status).root).toEqual({
+    const list = await runCLI(['change', 'list', '--json'], { cwd: scratch, env });
+    expect(list.exitCode).toBe(0);
+    expect(parseJson(list).root).toEqual({
       path: fs.realpathSync.native(storeRoot),
       source: 'global_default',
       store_id: 'team-context',
     });
 
-    const human = await runCLI(['status'], { cwd: scratch, env });
+    const human = await runCLI(['change', 'list'], { cwd: scratch, env });
     expect(human.exitCode).toBe(0);
     expect(human.stderr).toContain('Using tspec root: team-context');
   }, 30_000);
@@ -70,9 +70,9 @@ describe('global defaultStore fallback (#1359)', () => {
   it('reports a stale default in the JSON failure payload with the clearing fix', async () => {
     setDefaultStore('ghost-plans');
 
-    const status = await runCLI(['status', '--json'], { cwd: scratch, env });
-    expect(status.exitCode).toBe(1);
-    const [diagnostic] = parseJson(status).status;
+    const list = await runCLI(['change', 'list', '--json'], { cwd: scratch, env });
+    expect(list.exitCode).toBe(1);
+    const [diagnostic] = parseJson(list).status;
     expect(diagnostic.code).toBe('unknown_store');
     expect(diagnostic.message).toContain("Global defaultStore 'ghost-plans'");
     expect(diagnostic.fix).toContain('tspec config unset defaultStore');

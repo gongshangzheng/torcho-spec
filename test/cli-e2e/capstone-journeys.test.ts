@@ -143,12 +143,12 @@ describe('capstone persona journeys (6.1)', () => {
     const changeDir = path.join(storeRoot, 'tspec', 'changes', 'add-rate-limits');
     expect(fs.existsSync(changeDir)).toBe(true);
 
-    const status = await runCLI(['status', '--change', 'add-rate-limits', '--json'], {
+    const shown = await runCLI(['change', 'show', 'add-rate-limits', '--artifacts', '--json'], {
       cwd: codeRepo,
       env,
     });
-    expect(status.exitCode).toBe(0);
-    expect(JSON.parse(status.stdout).changeName).toBe('add-rate-limits');
+    expect(shown.exitCode).toBe(0);
+    expect(JSON.parse(shown.stdout).changes[0].change).toBe('add-rate-limits');
 
     const instructions = await runCLI(
       ['instructions', 'proposal', '--change', 'add-rate-limits', '--json'],
@@ -159,7 +159,7 @@ describe('capstone persona journeys (6.1)', () => {
     // Work the change: write every artifact the schema requires. The
     // instructions outputPath is change-relative (specs is a glob), so
     // resolve concretely under the change dir.
-    const artifacts = JSON.parse(status.stdout).artifacts as Array<{ id: string }>;
+    const artifacts = JSON.parse(shown.stdout).changes[0].artifacts as Array<{ id: string }>;
     for (const artifact of artifacts) {
       const artifactStatus = await runCLI(
         ['instructions', artifact.id, '--change', 'add-rate-limits', '--json'],

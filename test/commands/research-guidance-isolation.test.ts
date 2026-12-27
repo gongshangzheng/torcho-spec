@@ -364,7 +364,6 @@ describe('ordinary project Research isolation', () => {
     const expectedHint = `tspec research diagnostics --viewer "<viewer>" --closure-root ${concId} --json`;
     let emittedNext = '';
     for (const args of [
-      ['status', '--change', 'audio-project', '--json'],
       ['change', 'list', '--json'],
       ['instructions', 'apply', '--change', 'audio-project', '--json'],
       ['instructions', 'specs', '--change', 'audio-project', '--json'],
@@ -438,9 +437,9 @@ describe('ordinary project Research isolation', () => {
     );
     expect(probePayload.diagnostics.some((entry) => entry.code === 'unknown_entity')).toBe(false);
 
-    const statusText = await runCLI(['status', '--change', 'audio-project'], { cwd: fixture.root, env });
-    expect(statusText.exitCode, statusText.stderr).toBe(0);
-    expect(statusText.stdout).toContain(`Next: Research support chain requires reverification for ${concId}`);
+    const listText = await runCLI(['change', 'list'], { cwd: fixture.root, env });
+    expect(listText.exitCode, listText.stderr).toBe(0);
+    expect(listText.stdout).toContain(`Next: Research support chain requires reverification for ${concId}`);
 
     const decisionsPath = path.join(fixture.changeDir, 'decisions.yaml');
     fs.writeFileSync(
@@ -463,7 +462,7 @@ describe('ordinary project Research isolation', () => {
       ].join('\n'),
       'utf-8'
     );
-    const pendingStatus = await runCLI(['status', '--change', 'audio-project', '--json'], { cwd: fixture.root, env });
+    const pendingStatus = await runCLI(['decide', '--change', 'audio-project', '--json'], { cwd: fixture.root, env });
     expect(pendingStatus.exitCode, pendingStatus.stderr).toBe(0);
     const pendingParsed = JSON.parse(pendingStatus.stdout) as { next?: string };
     expect(pendingParsed.next).toContain('tspec decide continue-scope');
@@ -471,7 +470,7 @@ describe('ordinary project Research isolation', () => {
 
     fs.rmSync(decisionsPath);
     fs.writeFileSync(researchFile, validGraph, 'utf-8');
-    const clearedStatus = await runCLI(['status', '--change', 'audio-project', '--json'], { cwd: fixture.root, env });
+    const clearedStatus = await runCLI(['decide', '--change', 'audio-project', '--json'], { cwd: fixture.root, env });
     expect(clearedStatus.exitCode, clearedStatus.stderr).toBe(0);
     const clearedParsed = JSON.parse(clearedStatus.stdout) as { next?: string };
     expect(clearedParsed.next).toContain('tspec instructions specs --change "audio-project" --json');
@@ -510,9 +509,9 @@ describe('ordinary project Research isolation', () => {
     const beforeDomain = fs.readFileSync(domainPath, 'utf-8');
     const beforeTasks = fs.readFileSync(tasksPath, 'utf-8');
 
-    const status = await runCLI(['status', '--change', 'audio-project', '--json'], { cwd: fixture.root, env });
-    expect(status.exitCode, status.stderr).toBe(0);
-    expect(JSON.parse(status.stdout).next).toContain('tspec instructions apply --change "audio-project" --json');
+    const nextDetail = await runCLI(['instructions', 'apply', '--change', 'audio-project', '--detail', 'next', '--json'], { cwd: fixture.root, env });
+    expect(nextDetail.exitCode, nextDetail.stderr).toBe(0);
+    expect(JSON.parse(nextDetail.stdout).detail.value).toBeDefined();
 
     const query = await runCLI(
       ['research', 'query', '--domain', DOMAIN_ID, '--viewer', 'research-agent', '--entity', HYP_ID, '--expand', 'linked', '--json'],

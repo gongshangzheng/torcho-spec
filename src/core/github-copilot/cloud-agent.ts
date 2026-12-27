@@ -110,7 +110,7 @@ OpenSpec is a structured change management system for codebases. It organizes wo
 | \`tspec change list [--json]\` | List all changes and specs |
 | \`tspec change show <name> [--json]\` | View a specific change or spec |
 | \`tspec change validate [--all] [--json]\` | Validate changes and specs for issues |
-| \`tspec status [--change <name>] [--json]\` | Show artifact progress for a change |
+| \`tspec change show <name> --artifacts [--json]\` | Show artifact progress for a change |
 | \`tspec instructions [artifact] [--change <name>] [--json]\` | Get next-step instructions for a change |
 | \`tspec templates [--json]\` | List available templates |
 | \`tspec schemas [--json]\` | List available workflow schemas |
@@ -130,7 +130,7 @@ OpenSpec is a structured change management system for codebases. It organizes wo
 When asked to work with OpenSpec, follow this pattern:
 
 1. **Find the change**: Run \`tspec change list --json\` to see active changes.
-2. **Check progress**: Run \`tspec status --change <name> --json\` for the selected change.
+2. **Check progress**: Run \`tspec change show <name> --artifacts --json\` for the selected change.
 3. **Follow instructions**: Run \`tspec instructions [artifact] --change <name> --json\` for the next artifact.
 4. **Validate before completing**: Run \`tspec change validate <name> --json\`.
 
@@ -139,7 +139,7 @@ When asked to work with OpenSpec, follow this pattern:
 When the user wants to propose a new change:
 
 1. Run \`tspec change new <name>\`.
-2. Run \`tspec status --change <name> --json\` to see the artifact sequence.
+2. Run \`tspec change show <name> --artifacts --json\` to see the artifact sequence.
 3. Use \`tspec instructions [artifact] --change <name> --json\` before creating each artifact.
 4. Run \`tspec change validate <name> --json\` when the artifacts are complete.
 
@@ -153,7 +153,7 @@ When the user wants to propose a new change:
 
 - Always use \`--json\` flag when you need to parse output programmatically
 - Run \`tspec change validate\` after creating or modifying artifacts
-- Check \`tspec status\` before starting work to understand the current state
+- Check \`tspec change show <name> --artifacts\` before starting work to understand the current state
 - When archiving, ensure all tasks are completed and validated first
 `;
 }

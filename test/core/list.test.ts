@@ -851,7 +851,6 @@ Regular text that should be ignored
 
       for (const args of [
         ['task', 'tree', '--change', 'beta-legacy-org'],
-        ['status', '--change', 'beta-legacy-org'],
         ['archive', 'beta-legacy-org', '-y', '--json'],
       ]) {
         const res = await runCLI(args, { cwd: tempDir });
