@@ -287,9 +287,9 @@ async function projectWithDelta(delta: string) {
   return {
     cli,
     shownOperations: async () => {
-      const result = await cli(['change', 'show', 'edit', '--json']);
+      const result = await cli(['spec', 'diff', 'billing', '--change', 'edit', '--json']);
       expect(result.exitCode).toBe(0);
-      return (JSON.parse(result.stdout).deltas as Array<{ operation: string }>).map((d) => d.operation);
+      return (JSON.parse(result.stdout).changes as Array<{ operation: string }>).map((d) => d.operation);
     },
     mainRequirements: async () =>
       (await fs.readFile(mainSpec, 'utf-8'))
@@ -299,7 +299,7 @@ async function projectWithDelta(delta: string) {
   };
 }
 
-describe('change show --json reports what archive applies (e2e)', () => {
+describe('spec diff --json reports what archive applies (e2e)', () => {
   it('control: a header-form REMOVED is shown as REMOVED and archived as a removal', async () => {
     const project = await projectWithDelta(
       ['## REMOVED Requirements', '### Requirement: Late Fees', '**Reason**: no longer charged', ''].join('\n')
