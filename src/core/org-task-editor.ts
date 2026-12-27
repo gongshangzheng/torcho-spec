@@ -74,6 +74,7 @@ import {
   orgTaskPosition,
 } from './org-task-identity.js';
 import {
+  buildOrgTaskDependencyDeclarations,
   isValidTaskSlug,
   ORG_TASK_HANDLE_SELECTOR_PREFIX,
   ORG_TASK_TAG_DEPENDENCY_PREFIX,
@@ -186,14 +187,17 @@ export interface SplitOrgTaskPart {
   description?: string;
   criteria?: string;
   dependsOn?: string[];
+  tags?: string[];
+  files?: string;
+  resources?: string;
+  driver?: string;
+  priority?: OrgTaskPriority;
 }
 
 export interface SplitOrgTaskMutation {
   type: 'split';
   taskId: string;
   parts: SplitOrgTaskPart[];
-  mode: 'children' | 'siblings';
-  redirects?: Array<{ taskId: string; partIds: string[] }>;
   force?: boolean;
 }
 
@@ -624,14 +628,17 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
       return {
         type: 'split',
         taskId: mutation.taskId.trim(),
-        mode: mutation.mode,
-        ...(mutation.redirects === undefined ? {} : { redirects: mutation.redirects }),
         parts: mutation.parts.map((part) => ({
           id: part.id.trim(),
           title: part.title.trim(),
           ...(part.description !== undefined ? { description: part.description } : {}),
           ...(part.criteria !== undefined ? { criteria: part.criteria } : {}),
           ...(part.dependsOn !== undefined ? { dependsOn: normalizeIds(part.dependsOn) } : {}),
+          ...(part.tags !== undefined ? { tags: normalizeTags(part.tags) } : {}),
+          ...(part.files !== undefined ? { files: part.files } : {}),
+          ...(part.resources !== undefined ? { resources: part.resources } : {}),
+          ...(part.driver !== undefined ? { driver: part.driver } : {}),
+          ...(part.priority !== undefined ? { priority: validatePriorityValue(part.priority) } : {}),
         })),
         ...(mutation.force ? { force: true } : {}),
       };
@@ -855,6 +862,7 @@ function buildTaskLines(
     handle: string;
     title: string;
     tags?: string[];
+    acceptanceFor?: string;
     description?: string;
     criteria?: string;
     dependsOn?: string[];
@@ -872,6 +880,9 @@ function buildTaskLines(
     makeLine(`:ID: ${task.id}`, eol),
     makeLine(`:HANDLE: ${task.handle}`, eol),
   ];
+  if (task.acceptanceFor !== undefined) {
+    lines.push(makeLine(`:ACCEPTANCE_FOR: ${task.acceptanceFor}`, eol));
+  }
   if (task.dependsOn && task.dependsOn.length > 0) {
     lines.push(makeLine(`:DEPENDS_ON: ${task.dependsOn.join(', ')}`, eol));
   }
@@ -1162,12 +1173,12 @@ function validateCandidateSnapshot(
     if (!beforeNode || beforeNode.role === nextNode.role) continue;
     if (beforeNode.role === 'leaf' && nextNode.role === 'parent') {
       const beforeEntry = beforeEntryById.get(taskId);
-      if (beforeEntry && hasIndependentLeafState(beforeEntry)) {
+      if (operation !== 'split' && beforeEntry && hasIndependentLeafState(beforeEntry)) {
         throw new OrgTaskEditError(
           `Illegal role conversion: leaf task '${taskId}' cannot become a parent while it has state '${beforeEntry.task.state}', criteria, evidence, historical evidence, or cancellation.`,
           'illegal_role_conversion',
           {
-            fix: `Use a clean TODO task without leaf criteria/evidence/historical evidence/cancellation as a parent, or split '${taskId}' into sibling tasks.`,
+            fix: `Use a clean TODO task without leaf criteria/evidence/historical evidence/cancellation as a parent, or split '${taskId}' in place.`,
           }
         );
       }
@@ -1177,6 +1188,43 @@ function validateCandidateSnapshot(
         'illegal_role_conversion',
         {
           fix: `Keep at least one child under '${taskId}', or remove '${taskId}' itself.`,
+        }
+      );
+    }
+  }
+
+  const depIndex = buildOrgTaskDependencyDeclarations(nextDoc);
+  const directDepsByTaskId = new Map<string, Set<string>>();
+  for (const decl of depIndex.declarations) {
+    const set = directDepsByTaskId.get(decl.sourceTaskId) ?? new Set<string>();
+    for (const memberId of decl.memberIds) set.add(memberId);
+    directDepsByTaskId.set(decl.sourceTaskId, set);
+  }
+  for (const { task } of nextDoc.tasks) {
+    if (!task.acceptanceFor) continue;
+    const workChildren = nextDoc.tasks
+      .map((entry) => entry.task)
+      .filter((candidate) => candidate.parentId === task.acceptanceFor && candidate.id !== task.id);
+    if (workChildren.length === 0) continue;
+    const reachable = new Set<string>();
+    const queue = [...(directDepsByTaskId.get(task.id) ?? [])];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+      if (reachable.has(current)) continue;
+      reachable.add(current);
+      for (const nextDep of directDepsByTaskId.get(current) ?? []) {
+        if (!reachable.has(nextDep)) queue.push(nextDep);
+      }
+    }
+    const missingWorkIds = workChildren
+      .map((child) => child.id)
+      .filter((workId) => !reachable.has(workId));
+    if (missingWorkIds.length > 0) {
+      throw new OrgTaskEditError(
+        `Acceptance leaf '${task.id}' must wait for all work children of '${task.acceptanceFor}'; missing prerequisite(s): ${missingWorkIds.join(', ')}.`,
+        'acceptance_prerequisite_violation',
+        {
+          fix: `Keep dependencies covering every work child (${missingWorkIds.join(', ')}); --force cannot bypass acceptance prerequisites.`,
         }
       );
     }
@@ -1772,20 +1820,18 @@ function applyMove(
   };
 }
 
+const SPLIT_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function applySplit(doc: OrgTasksDocument, mutation: SplitOrgTaskMutation, seed: string) {
   const source = findTask(doc, mutation.taskId);
-  if (mutation.mode !== 'children' && mutation.mode !== 'siblings') {
-    throw new OrgTaskEditError(
-      'Split requires --mode children or --mode siblings.',
-      'split_mode_required'
-    );
-  }
   if (
-    source.task.state === 'DONE' ||
-    source.task.state === 'CANCELLED' ||
+    source.task.state !== 'TODO' ||
     doc.tasks.some(({ task }) => task.parentId === source.task.id)
   ) {
-    throw new OrgTaskEditError('Only a TODO or DOING leaf task can be split.', 'cannot_split_task');
+    throw new OrgTaskEditError(
+      'Only a stopped TODO leaf task can be split; --force does not bypass this restriction.',
+      'cannot_split_task'
+    );
   }
   if (mutation.parts.length < 2) {
     throw new OrgTaskEditError(
@@ -1797,16 +1843,13 @@ function applySplit(doc: OrgTasksDocument, mutation: SplitOrgTaskMutation, seed:
   const idByPart = new Map<string, string>();
   for (const [index, part] of mutation.parts.entries()) {
     validateTaskIdValue(part.id, 'split part label');
-    validateSingleLineTitle(part.title);
-    if (!part.criteria?.trim()) {
+    if (SPLIT_UUID_PATTERN.test(part.id)) {
       throw new OrgTaskEditError(
-        `Each new task requires acceptance criteria (missing on part '${part.id}'). Example: --into '{"id":"a","title":"Part A","criteria":"Tests pass"}'.`,
-        'missing_criteria',
-        {
-          fix: `Pass a non-empty "criteria" string in every --into JSON object, e.g. --into '{"id":"a","title":"Part A","criteria":"Tests pass"}'.`,
-        }
+        `Split part '${part.id}' must use a local slug label, not a persistent UUID.`,
+        'invalid_split_spec'
       );
     }
+    validateSingleLineTitle(part.title);
     if (idByPart.has(part.id)) {
       throw new OrgTaskEditError(
         `Duplicate split part label '${part.id}'.`,
@@ -1829,153 +1872,105 @@ function applySplit(doc: OrgTasksDocument, mutation: SplitOrgTaskMutation, seed:
     ...new Set((deps ?? []).map((dep) => idByPart.get(dep) ?? dep)),
   ];
 
-  if (mutation.mode === 'children') {
-    if (mutation.redirects?.length) {
-      throw new OrgTaskEditError(
-        'Child split retains downstream references to the parent.',
-        'unexpected_split_redirect'
-      );
-    }
-    const childLines = mutation.parts.flatMap((part) => {
-      const id = idByPart.get(part.id)!;
-      return buildTaskLines(source.level + 1, doc.eol, {
-        ...part,
-        id,
-        handle: allocateOrgTaskHandle(part.title, id, usedHandles),
-        dependsOn: resolvePartDeps(part.dependsOn),
-      });
-    });
-    const childIds = [...idByPart.values()];
-    const trailingBlanks = trailingBlankLinesCount(doc.lines, source.startLine, source.endLine);
-    const contentEndLine = source.endLine - trailingBlanks;
-
-    if (!hasIndependentLeafState(source)) {
-      const baseLines = stripDispatchPropertiesInLines(doc.lines, source);
-      const removedLineCount = doc.lines.length - baseLines.length;
-      return {
-        nextLines: replaceLineSpan(
-          baseLines,
-          contentEndLine - removedLineCount,
-          contentEndLine - removedLineCount,
-          childLines
-        ),
-        summary: `Split '${source.task.id}' into child tasks`,
-        details: { taskId: source.task.id, newTaskIds: childIds, ...splitDispatchNotice },
-      };
-    }
-
-    const parentId = previewOrgId(seed, mutation.parts.length);
-    const parentLines = buildTaskLines(source.level, doc.eol, {
-      id: parentId,
-      handle: allocateOrgTaskHandle(source.task.title, parentId, usedHandles),
-      title: source.task.title,
-      dependsOn: source.task.dependencies,
-    });
-    const updatedDocLines = updateDependsOnInLines(doc.lines, source, childIds, doc.eol);
-    const lineDelta = updatedDocLines.length - doc.lines.length;
-    const headingLineIndices = new Set([
-      source.headingLine,
-      ...source.subheadings.map((sub) => sub.line + lineDelta),
-    ]);
-    const dispatchPropertyLines = new Set(
-      source.propertyDrawer?.properties
-        .filter((property) =>
-          ORG_TASK_DISPATCH_PROPERTY_KEYS.includes(property.key as OrgTaskDispatchPropertyKey)
-        )
-        .map((property) => property.line) ?? []
-    );
-    const acceptanceLines = updatedDocLines
-      .slice(source.startLine, contentEndLine + lineDelta)
-      .flatMap((line, offset) => {
-        const lineIdx = source.startLine + offset;
-        if (dispatchPropertyLines.has(lineIdx)) return [];
-        if (!headingLineIndices.has(lineIdx)) return [line];
-        const starsMatch = /^(\*+)(.*)$/.exec(line.text);
-        const eol = line.eol === '\r\n' || line.eol === '\n' ? line.eol : doc.eol;
-        const shiftedLine = starsMatch
-          ? makeLine(`${'*'.repeat(starsMatch[1].length + 1)}${starsMatch[2]}`, eol)
-          : line;
-        const updatedLine = lineIdx === source.headingLine
-          ? setTaskHeadingState(shiftedLine, 'TODO', eol)
-          : shiftedLine;
-        return [updatedLine];
-      });
-
-    return {
-      nextLines: replaceLineSpan(doc.lines, source.startLine, contentEndLine, [
-        ...parentLines,
-        ...childLines,
-        ...acceptanceLines,
-      ]),
-      summary: `Split '${source.task.id}' into child tasks with preserved acceptance leaf`,
-      details: {
-        taskId: source.task.id,
-        parentTaskId: parentId,
-        acceptanceTaskId: source.task.id,
-        newTaskIds: childIds,
-        ...splitDispatchNotice,
-      },
-    };
-  }
-
-  const downstream = doc.tasks.filter(({ task }) => task.dependencies.includes(source.task.id));
-  const redirects = new Map<string, string[]>();
-  for (const { taskId, partIds } of mutation.redirects ?? []) {
-    if (redirects.has(taskId) || !downstream.some(({ task }) => task.id === taskId) || !partIds.length) {
-      throw new OrgTaskEditError(`Invalid split redirect for '${taskId}'.`, 'invalid_split_redirect');
-    }
-    redirects.set(
-      taskId,
-      partIds.map((label) => {
-        const orgId = idByPart.get(label);
-        if (!orgId) throw new OrgTaskEditError(`Unknown split part '${label}'.`, 'invalid_split_redirect');
-        return orgId;
-      })
-    );
-  }
-  for (const { task } of downstream) {
-    if (!redirects.has(task.id)) {
-      throw new OrgTaskEditError(
-        `Specify replacement dependencies for '${task.id}' with --redirect.`,
-        'split_redirect_required'
-      );
-    }
-  }
-  const history = source.sections.filter(
-    (section) => section.kind === 'evidence' || section.title === ORG_TASK_HISTORICAL_EVIDENCE
-  );
-  const siblings = mutation.parts.flatMap((part, index) => {
+  const childLines = mutation.parts.flatMap((part) => {
     const id = idByPart.get(part.id)!;
-    const lines = buildTaskLines(source.level, doc.eol, {
+    return buildTaskLines(source.level + 1, doc.eol, {
       ...part,
       id,
       handle: allocateOrgTaskHandle(part.title, id, usedHandles),
-      dependsOn: [...new Set([...source.task.dependencies, ...resolvePartDeps(part.dependsOn)])],
+      dependsOn: resolvePartDeps(part.dependsOn),
     });
-    if (index === 0 && history.length) {
-      lines.push(makeLine(`${'*'.repeat(source.level + 1)} ${ORG_TASK_HISTORICAL_EVIDENCE}`, doc.eol));
-      lines.push(makeLine(`Source task: id:${source.task.id}`, doc.eol));
-      for (const section of history) {
-        lines.push(...doc.lines.slice(section.contentStartLine, section.endLine));
-      }
-    }
-    return lines;
   });
-  let nextLines = doc.lines.slice();
-  for (const target of [...downstream].reverse()) {
-    const dependsOn = target.task.dependencies.flatMap((id) =>
-      id === source.task.id ? redirects.get(target.task.id)! : [id]
-    );
-    nextLines = updateDependsOnInLines(nextLines, target, [...new Set(dependsOn)], doc.eol);
+  const childIds = [...idByPart.values()];
+  const trailingBlanks = trailingBlankLinesCount(doc.lines, source.startLine, source.endLine);
+  const contentEndLine = source.endLine - trailingBlanks;
+  const criteriaSection = source.sections.find((section) => section.kind === 'criteria');
+
+  if (!criteriaSection) {
+    const baseLines = stripDispatchPropertiesInLines(doc.lines, source);
+    const removedLineCount = doc.lines.length - baseLines.length;
+    return {
+      nextLines: replaceLineSpan(
+        baseLines,
+        contentEndLine - removedLineCount,
+        contentEndLine - removedLineCount,
+        childLines
+      ),
+      summary: `Split '${source.task.id}' into child tasks`,
+      details: { taskId: source.task.id, newTaskIds: childIds, ...splitDispatchNotice },
+    };
   }
-  nextLines = replaceLineSpan(nextLines, source.startLine, source.endLine, siblings);
+
+  const acceptanceTaskId = previewOrgId(seed, mutation.parts.length);
+  const acceptanceHandle = allocateOrgTaskHandle(
+    `accept-${source.task.title}`,
+    acceptanceTaskId,
+    usedHandles
+  );
+  const criteriaHeadingLineSet = new Set([
+    criteriaSection.startLine,
+    ...source.subheadings
+      .filter((sub) => sub.line >= criteriaSection.startLine && sub.line < criteriaSection.endLine)
+      .map((sub) => sub.line),
+  ]);
+  const shiftedCriteriaLines = doc.lines
+    .slice(criteriaSection.startLine, criteriaSection.endLine)
+    .map((line, offset) => {
+      const absoluteLine = criteriaSection.startLine + offset;
+      if (!criteriaHeadingLineSet.has(absoluteLine)) return line;
+      const starsMatch = /^(\*+)(.*)$/.exec(line.text);
+      const eol = line.eol === '\r\n' || line.eol === '\n' ? line.eol : doc.eol;
+      return starsMatch
+        ? makeLine(`${'*'.repeat(starsMatch[1].length + 1)}${starsMatch[2]}`, eol)
+        : line;
+    });
+  const acceptanceLines = [
+    ...buildTaskLines(source.level + 1, doc.eol, {
+      id: acceptanceTaskId,
+      handle: acceptanceHandle,
+      title: `Accept ${source.task.title}`,
+      acceptanceFor: source.task.id,
+      dependsOn: childIds,
+    }),
+    ...shiftedCriteriaLines,
+  ];
+
+  // Keep the original ID, handle, title, tags, description, dependencies, and
+  // historical Evidence on the parent; move only Criteria into the new leaf.
+  const withoutCriteria = replaceLineSpan(
+    doc.lines,
+    criteriaSection.startLine,
+    criteriaSection.endLine,
+    []
+  );
+  const criteriaRemovedCount = doc.lines.length - withoutCriteria.length;
+  const shiftedSource: OrgTaskStructure = source.propertyDrawer
+    ? {
+        ...source,
+        propertyDrawer: {
+          ...source.propertyDrawer,
+          properties: source.propertyDrawer.properties.map((prop) =>
+            prop.line >= criteriaSection.startLine
+              ? { ...prop, line: prop.line - criteriaRemovedCount }
+              : prop
+          ),
+        },
+      }
+    : source;
+  const baseLines = stripDispatchPropertiesInLines(withoutCriteria, shiftedSource);
+  const totalRemovedCount = doc.lines.length - baseLines.length;
+  const insertAt = contentEndLine - totalRemovedCount;
   return {
-    nextLines,
-    summary: `Replaced '${source.task.id}' with sibling tasks`,
+    nextLines: replaceLineSpan(baseLines, insertAt, insertAt, [
+      ...childLines,
+      ...acceptanceLines,
+    ]),
+    summary: `Split '${source.task.id}' into child tasks with new acceptance leaf '${acceptanceTaskId}'`,
     details: {
       taskId: source.task.id,
-      newTaskIds: [...idByPart.values()],
-      redirects: [...redirects].map(([orgId, dependsOn]) => ({ orgId, dependsOn })),
+      parentTaskId: source.task.id,
+      acceptanceTaskId,
+      newTaskIds: childIds,
       ...splitDispatchNotice,
     },
   };
@@ -3395,7 +3390,6 @@ function resolveMutationSelectors(doc: OrgTasksDocument, mutation: OrgTaskMutati
           ...part,
           dependsOn: part.dependsOn?.map((dep) => (partLabels.has(dep) ? dep : resolveDependency(dep, '--depends-on'))),
         })),
-        redirects: mutation.redirects?.map((entry) => ({ ...entry, taskId: resolve(entry.taskId, '--redirect') })),
       };
       break;
     }
@@ -3575,7 +3569,7 @@ function planOrgTaskMutationInternal(
       break;
     case 'split':
       if (commit && commit.previewHash === undefined) {
-        const example = `tspec task split id:${normalized.taskId} --change <name> --mode ${normalized.mode ?? 'children'} --into '{"id":"a","title":"Part A","criteria":"Tests pass"}' --into '{"id":"b","title":"Part B","criteria":"Tests pass"}' --preview`;
+        const example = `tspec task split id:${normalized.taskId} --change <name> --input '[{"slug":"a","title":"Part A"},{"slug":"b","title":"Part B"}]' --preview`;
         throw new OrgTaskEditError(
           `Splitting a task requires --preview and a matching --preview-hash. Step 1: run '${example}'; step 2: re-run with --preview-hash <hash>.`,
           'split_preview_required',

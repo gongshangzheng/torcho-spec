@@ -321,15 +321,10 @@ export function registerTaskCommand(
     addSharedOrgTaskFlags(
       task
         .command('split <task-id>')
-        .description('Split a task into children or sibling replacements (requires two-step --preview then --preview-hash <hash>)')
-        .addOption(new Option('--mode <mode>', 'Split strategy (required): children or siblings').choices(['children', 'siblings']))
-        .option('--redirect <selector=labels>', 'Redirect one downstream reference to comma-separated split part labels (repeatable)', collectOption, [] as string[])
-        .option(
-          '--into <spec>',
-          'Replacement task JSON object {"id":"<label>","title":"<title>","criteria":"<acceptance>","description?":"<text>","dependsOn?":["<label>"]} (repeatable, at least 2; "id", "title", and "criteria" required). Example: --into \'{"id":"a","title":"Part A","criteria":"Unit test passes"}\'',
-          collectOption,
-          [] as string[]
-        )
+        .description('Split a TODO leaf task in place into child work items (requires two-step --preview then --preview-hash <hash>)')
+        .option('--input <json>', 'Inline JSON array of at least two work items (mutually exclusive with --input-file)')
+        .option('--input-file <path>', 'Path to a JSON file containing an array of at least two work items (mutually exclusive with --input)')
+        .option('--force', 'Accept new execution conflicts without bypassing structural or eligibility checks')
     ),
     { required: true }
   );

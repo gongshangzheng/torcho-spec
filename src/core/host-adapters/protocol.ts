@@ -216,11 +216,8 @@ export function buildOrgTaskMutationArgs(
       if (mutation.after !== undefined) args.push('--after', mutation.after);
       break;
     case 'split':
-      args.push('split', mutation.taskId, '--mode', mutation.mode);
-      for (const redirect of mutation.redirects ?? []) args.push('--redirect', `${redirect.taskId}=${redirect.partIds.join(',')}`);
-      for (const part of mutation.parts) {
-        args.push('--into', JSON.stringify(part));
-      }
+      args.push('split', mutation.taskId, '--input', JSON.stringify(mutation.parts));
+      if (mutation.force) args.push('--force');
       break;
     case 'evidence':
       args.push('evidence', mutation.taskId, '--result', mutation.result, '--body', mutation.body);

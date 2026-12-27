@@ -226,21 +226,24 @@ it('completes the cross-platform Org task editing journey from nested cwd withou
       'id:verify-int',
     ]);
 
-    // 6. Split id:module (which has criteria + historical evidence) into children with explicit acceptance leaf.
+    // 6. Split id:module (which has criteria + historical evidence) in place with a new acceptance leaf.
     const splitRes = await confirmMutation([
       'task',
       'split',
       'id:module',
       '--change',
       'org-change',
-      '--mode',
-      'children',
-      '--into',
-      JSON.stringify({ id: 'module-a', title: 'Build parser', criteria: 'Parser ready.' }),
-      '--into',
-      JSON.stringify({ id: 'module-b', title: 'Build serializer', criteria: 'Serializer ready.', dependsOn: ['module-a'] }),
+      '--input',
+      JSON.stringify([
+        { slug: 'module-a', title: 'Build parser', criteria: 'Parser ready.' },
+        { slug: 'module-b', title: 'Build serializer', criteria: 'Serializer ready.', dependsOn: ['module-a'] },
+      ]),
     ]);
     const [partAId, partBId] = splitRes.details.newTaskIds as [string, string];
+    const acceptanceTaskId = splitRes.details.acceptanceTaskId as string;
+    expect(splitRes.details.parentTaskId).toBe('module');
+    expect(acceptanceTaskId).toBeTruthy();
+    expect(acceptanceTaskId).not.toBe('module');
 
     const flattenNodes = (nodes: Array<Record<string, unknown>>): Array<Record<string, unknown>> =>
       nodes.flatMap((node) => [
@@ -253,10 +256,10 @@ it('completes the cross-platform Org task editing journey from nested cwd withou
     expect(finalList.map((t) => t.id)).toEqual([
       'build',
       'bootstrap',
-      splitRes.details.parentTaskId,
+      'module',
       partAId,
       partBId,
-      'module',
+      acceptanceTaskId,
       'verify',
       'integration',
       lintOrgId,

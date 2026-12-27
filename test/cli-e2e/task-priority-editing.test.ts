@@ -224,12 +224,11 @@ describe('tspec task priority editing and dispatch JSON e2e', () => {
       `id:${highId}`,
       '--change',
       'demo',
-      '--mode',
-      'children',
-      '--into',
-      JSON.stringify({ id: 'a', title: 'Split A', criteria: 'Passes' }),
-      '--into',
-      JSON.stringify({ id: 'b', title: 'Split B', criteria: 'Passes' }),
+      '--input',
+      JSON.stringify([
+        { slug: 'a', title: 'Split A', criteria: 'Passes' },
+        { slug: 'b', title: 'Split B', criteria: 'Passes' },
+      ]),
     ]);
     const splitDetails = splitResult.details as Record<string, unknown>;
     expect((splitDetails.guidance as Record<string, unknown>).message).toContain('--priority');

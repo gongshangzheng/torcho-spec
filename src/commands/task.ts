@@ -207,9 +207,9 @@ export interface TaskMoveOptions extends TaskMutationBaseOptions {
 }
 
 export interface TaskSplitOptions extends TaskMutationBaseOptions {
-  into?: string[];
-  mode?: 'children' | 'siblings';
-  redirect?: string[];
+  input?: string;
+  inputFile?: string;
+  force?: boolean;
 }
 
 export type TaskDirectMutationOptions = TaskMutationBaseOptions;
@@ -669,59 +669,90 @@ function parseCustomSectionFlag(rawValues?: string[]): EditOrgTaskCustomSection[
   });
 }
 
-function parseSplitIntoFlag(rawValues?: string[]): SplitOrgTaskPart[] {
-  if (!rawValues || rawValues.length < 2) {
+async function parseSplitInputOptions(options: TaskSplitOptions): Promise<SplitOrgTaskPart[]> {
+  if (options.input !== undefined && options.inputFile !== undefined) {
     throw new OrgTaskEditError(
-      'task split requires at least two --into specifications.',
-      'insufficient_split_parts',
-      {
-        fix: 'Pass at least two JSON --into specs with "id", "title", and "criteria", e.g. --into \'{"id":"a","title":"Part A","criteria":"Tests pass"}\' --into \'{"id":"b","title":"Part B","criteria":"Tests pass"}\'.',
-      }
+      'Cannot combine --input and --input-file on task split.',
+      'conflicting_split_input',
+      { fix: 'Pass exactly one of --input <json> or --input-file <path>.' }
     );
   }
-  return rawValues.map((raw) => {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith('{')) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(trimmed);
-      } catch (error) {
-        throw new OrgTaskEditError(
-          `Invalid JSON in --into: ${(error as Error).message}`,
-          'invalid_split_spec'
-        );
-      }
-      if (!parsed || typeof parsed !== 'object') {
-        throw new OrgTaskEditError('Invalid --into JSON object.', 'invalid_split_spec');
-      }
-      const record = parsed as Record<string, unknown>;
-      if (typeof record.id !== 'string' || typeof record.title !== 'string') {
-        throw new OrgTaskEditError(
-          'JSON --into specification must include string "id", "title", and non-empty "criteria" fields. Example: --into \'{"id":"a","title":"Part A","criteria":"Tests pass"}\'.',
-          'invalid_split_spec'
-        );
-      }
-      return {
-        id: record.id,
-        title: record.title,
-        ...(typeof record.description === 'string' ? { description: record.description } : {}),
-        ...(typeof record.criteria === 'string' ? { criteria: record.criteria } : {}),
-        ...(Array.isArray(record.dependsOn)
-          ? { dependsOn: record.dependsOn.map((dep) => String(dep)) }
-          : {}),
-      };
+  if (options.input === undefined && options.inputFile === undefined) {
+    throw new OrgTaskEditError(
+      'task split requires --input <json> or --input-file <path>.',
+      'missing_split_input',
+      { fix: 'Pass a JSON array of at least two work items via --input or --input-file.' }
+    );
+  }
+  const rawJson =
+    options.input !== undefined
+      ? options.input
+      : await fs.readFile(path.resolve(options.inputFile!), 'utf-8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (error) {
+    throw new OrgTaskEditError(
+      `Invalid JSON in split input: ${(error as Error).message}`,
+      'invalid_split_spec'
+    );
+  }
+  if (!Array.isArray(parsed)) {
+    throw new OrgTaskEditError(
+      'Split input must be a JSON array of work items.',
+      'invalid_split_spec'
+    );
+  }
+  if (parsed.length < 2) {
+    throw new OrgTaskEditError(
+      'Split requires at least two work items.',
+      'insufficient_split_parts'
+    );
+  }
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return parsed.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new OrgTaskEditError(`Split item [${index}] must be a JSON object.`, 'invalid_split_spec');
     }
-
-    const eqIndex = raw.indexOf('=');
-    if (eqIndex <= 0) {
+    const record = entry as Record<string, unknown>;
+    if (record.parentId !== undefined || record.orgId !== undefined) {
       throw new OrgTaskEditError(
-        `Invalid --into value ${JSON.stringify(raw)}: expected JSON object with "id", "title", and "criteria". Example: --into '{"id":"a","title":"Part A","criteria":"Tests pass"}'.`,
+        `Split item [${index}] must not specify parentId or orgId.`,
         'invalid_split_spec'
       );
     }
+    const rawId = record.slug ?? record.id;
+    if (typeof rawId !== 'string' || typeof record.title !== 'string') {
+      throw new OrgTaskEditError(
+        `Split item [${index}] must include string "slug" (or local "id") and "title".`,
+        'invalid_split_spec'
+      );
+    }
+    if (uuidPattern.test(rawId)) {
+      throw new OrgTaskEditError(
+        `Split item [${index}] must not assign persistent UUID '${rawId}'.`,
+        'invalid_split_spec'
+      );
+    }
+    if (record.priority !== undefined && (typeof record.priority !== 'string' || !isOrgTaskPriority(record.priority))) {
+      throw new OrgTaskEditError(
+        `Invalid priority '${String(record.priority)}' on split item '${rawId}'.`,
+        'invalid_priority'
+      );
+    }
     return {
-      id: raw.slice(0, eqIndex).trim(),
-      title: raw.slice(eqIndex + 1).trim(),
+      id: rawId,
+      title: record.title,
+      ...(typeof record.description === 'string' ? { description: record.description } : {}),
+      ...(typeof record.criteria === 'string' ? { criteria: record.criteria } : {}),
+      ...(Array.isArray(record.dependsOn) ? { dependsOn: record.dependsOn.map((dep) => String(dep)) } : {}),
+      ...(Array.isArray(record.tags) ? { tags: record.tags.map((tag) => String(tag)) } : {}),
+      ...(typeof record.files === 'string' ? { files: record.files } : {}),
+      ...(typeof record.resources === 'string' ? { resources: record.resources } : {}),
+      ...(typeof record.driver === 'string' ? { driver: record.driver } : {}),
+      ...(typeof record.priority === 'string' && isOrgTaskPriority(record.priority)
+        ? { priority: record.priority }
+        : {}),
     };
   });
 }
@@ -1556,22 +1587,13 @@ export async function taskMoveCommand(taskId: string, options: TaskMoveOptions):
 }
 
 export async function taskSplitCommand(taskId: string, options: TaskSplitOptions): Promise<void> {
-  const redirects = options.redirect?.map((value) => {
-    const index = value.indexOf('=');
-    const taskId = value.slice(0, index).trim();
-    const partIds = parseDependsOnFlag(value.slice(index + 1)) ?? [];
-    if (index <= 0 || !taskId || !partIds.length) {
-      throw new OrgTaskEditError(`Invalid --redirect '${value}': expected <selector>=<part-labels>.`, 'invalid_split_redirect');
-    }
-    return { taskId, partIds };
-  });
+  const parts = await parseSplitInputOptions(options);
   await taskMutateCommand(
     {
       type: 'split',
       taskId,
-      parts: parseSplitIntoFlag(options.into),
-      mode: options.mode!,
-      ...(redirects?.length ? { redirects } : {}),
+      parts,
+      ...(options.force ? { force: true } : {}),
     },
     options
   );
@@ -1777,9 +1799,15 @@ export async function taskDependencyMutateCommand(
   } else {
     const normalized = values.map((value) => normalizeDependencyArg(doc, value));
     const current = target.task.dependencies;
+    const canonicalizeExisting = (dep: string): string => {
+      const resolved = resolveOrgTaskDependencyValue(dep, tasksById, tasksByHandle);
+      if (resolved.type === 'tag') return `${ORG_TASK_TAG_DEPENDENCY_PREFIX}${resolved.tagSlug}`;
+      if (resolved.targetId) return `id:${resolved.targetId}`;
+      return dep;
+    };
     if (operation === 'add') {
       const seenKeys = new Set(current.map((dep) => existingDependencyKey(doc, tasksById, tasksByHandle, dep)));
-      nextDependsOn = [...current];
+      nextDependsOn = current.map(canonicalizeExisting);
       for (const item of normalized) {
         if (seenKeys.has(item.key)) continue;
         seenKeys.add(item.key);
@@ -1787,9 +1815,9 @@ export async function taskDependencyMutateCommand(
       }
     } else {
       const removeKeys = new Set(normalized.map((item) => item.key));
-      nextDependsOn = current.filter(
-        (dep) => !removeKeys.has(existingDependencyKey(doc, tasksById, tasksByHandle, dep))
-      );
+      nextDependsOn = current
+        .filter((dep) => !removeKeys.has(existingDependencyKey(doc, tasksById, tasksByHandle, dep)))
+        .map(canonicalizeExisting);
     }
   }
 

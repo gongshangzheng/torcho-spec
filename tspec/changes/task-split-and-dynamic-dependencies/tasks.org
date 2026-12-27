@@ -108,11 +108,12 @@ Verified at 5c23043b (includes f0f7ee88): inspected src/core/org-task-editor.ts 
 :END:
 Accepted by write-boundary-verifier after independent verification.
 
-* TODO 实现原位子树拆分与验收叶承接
+* DOING 实现原位子树拆分与验收叶承接
 :PROPERTIES:
 :ID: ee5a148a-e7f5-4c4c-bd19-493cdf3ade60
 :HANDLE: in-place-subtree-split-acceptance
 :DEPENDS_ON: efb18f1b-e391-4796-b350-235dd4a4e121
+:DRIVER: orca
 :END:
 复用结构化创建协议与预览确认，保留父身份和历史，按需移动标准，移除同级模式与重定向逻辑。
 ** Criteria
@@ -137,6 +138,16 @@ Accepted by write-boundary-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 比较两次拆分前后的 ID、标准、输入与历史，尝试用旧运行签核，验证 ~Scenario: 验收叶等待全部工作子树~、~Scenario: 旧裁决不能完成新验收~。
+** Evidences
+*** [PARTIAL] 2026-12-27T02:24:56.594Z Implemented in-place split and acceptance leaf contract; verified locally on macOS (Win/Linux CI matrix pending)
+:PROPERTIES:
+:ID: 8f4bbad9-a635-40d1-b12b-c642e7e17dce
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 32f09f079b86cb457d3ccadc2cce235cdcbb2a36722dcba90f4ba1201e44150f
+:RECORDED_AT: 2026-12-27T02:24:56.594Z
+:END:
+Implemented the breaking in-place subtree split contract on top of d8ee328a: removed --mode/--redirect/--into across CLI, command definitions, host protocol, and core editor; enforced --input XOR --input-file with TODO-leaf-only eligibility; preserved original ID, handle, title, tags, description, dependencies, and historical Evidences on parent while moving Criteria into a single new acceptance leaf (:ACCEPTANCE_FOR: <parentId>) waiting on all work children; enforced non-overridable acceptance_prerequisite_violation even under --force; and fixed ~taskDependencyMutateCommand~ to canonicalize existing dependency IDs with id: so ~task dependency add/remove~ works without position_preview_required. Verified locally on macOS: ~pnpm run build && pnpm exec tsc --noEmit~ exit 0; targeted Vitest 11/11 files (178/178 tests: org-task-editor 77/77, org-task-editing 47/47, org-task-in-place-split 2/2, task-priority-editing 1/1, org-task-write-boundary 3/3, command-definitions 10/10, org-task-dependency-tag-cli 3/3, org-task-execution 27/27, org-task-dependencies 6/6, org-task-dynamic-dependencies 1/1, org-task-dynamic-archive-readiness 1/1); ~tspec change validate --all --strict --no-cache~ 32/32 passed. Note: ~test/cli-e2e/org-task-editing.test.ts~ aborts earlier at pre-existing line 60 (:HANDLE: deployment added in 58f8ddae) before reaching the split assertion at line 230. Keeping in DOING because entry-5 requires Windows CI, macOS, and Linux matrix runs; only local macOS verification has been executed.
 
 * VERIFY 接入依赖和成员的集合编辑与查询
 :PROPERTIES:
