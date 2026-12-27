@@ -58,12 +58,12 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getOpsxOnboardCommandTemplate: '83e27b247c3efd20d39804e078d63c5005b5e3c2a2fa032afc1c20c4fe89230a',
   getOpsxBulkArchiveCommandTemplate: 'e5391cd50cfd9c5ee2f416adce0c08a654adbbcebd0dba8864bdd7976bf48d72',
   getOpsxVerifyCommandTemplate: 'a54f957d83374a8a0c84f454c961ea10576bf1df1719985862f2b79480b609c6',
-  getOpsxProposeCommandTemplate: '59a33012fa59d182128ddf14c068b3d6da9533ec3cd3941541b10587fd5ccc37',
+  getOpsxProposeCommandTemplate: '440959f82a5423a8c9f4985a4f32d8d0b108b8b18890cea365e2d5f0c950ec88',
   getOpsxUpdateCommandTemplate: '490875ffde1d1db58bfb1c7e679845144f4a43f0dcaeb5c5e8daff73b2f981f8',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'tspec': '321ec4791b33d18986085ead1e4d97fbef746c75130d9df56a3fb188f8272fe9',
+  'tspec': 'b99757e67baaf814da5c991598aa90ccc45c08261ac7e9509d18820e030aea94',
 };
 
 const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [

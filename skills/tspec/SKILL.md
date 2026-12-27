@@ -41,7 +41,7 @@ All changes to global `tspec/specs/` and `tspec/fsms/*.mmd` go through a Change;
 
 **Human review (`spec-driven-org`)**
 - Opt in with `review_contract: true` in `.tspec.yaml`; then Proposal fills `Intent`, `Scope`, `Permissions Requested`, `Acceptance`, and `requirement_refs` cites confirmed `tspec/requirements/requirements.org` IDs and versions. Design uses `Approach`; Spec uses `** Constraint:` plus review drawer properties. Ordinary Changes keep these optional. Read one rule, template, or context value with `tspec instructions <artifact-id> --change "<name>" --detail <key> --json`.
-- Approved Spec scenarios and effective deltas govern execution; Proposal is background and confirmation is version-bound. Facts, checks, and `decisions.yaml` records never grant permission (`torcho-core` or a trusted channel checks it). Clarify before Change; one requirement may yield many Changes, without personal questionnaires (`MyConf` boundary).
+- Approved Spec scenarios and effective deltas govern execution; Proposal is background and confirmation is version-bound. Facts, checks, and `decisions.yaml` records never grant permission (`torcho-core` or a trusted channel checks it). Clarify before Change (dialogue is Agent guidance, not machine-enforced); one requirement may yield many Changes, without personal questionnaires (`MyConf` boundary).
 
 ## Spec and Acceptance Evidence
 
