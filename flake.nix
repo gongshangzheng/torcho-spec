@@ -35,6 +35,7 @@
             fileset = final.lib.fileset.unions [
               ./src
               ./bin
+              ./instructions
               ./schemas
               ./scripts
               ./test
