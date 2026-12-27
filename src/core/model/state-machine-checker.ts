@@ -718,6 +718,104 @@ export async function checkStateMachineModelFile(
   return checkStateMachineModel(content, { ...options, filePath: normalizedPath });
 }
 
+const CROSS_MACHINE_CALL_PATTERN = /\b([a-z0-9]+(?:-[a-z0-9]+)*)\.([A-Za-z][A-Za-z0-9_]*)\b/g;
+
+export interface CrossMachineCall {
+  sourceSlug: string;
+  targetSlug: string;
+  event: string;
+  line: number;
+  filePath: string;
+}
+
+/** Extracts `<slug>.<event>` cross-machine calls from transition effects. */
+export function extractCrossMachineCalls(model: ParsedStateMachineModel): CrossMachineCall[] {
+  const calls: CrossMachineCall[] = [];
+  for (const transition of model.transitions) {
+    if (!transition.effect) continue;
+    CROSS_MACHINE_CALL_PATTERN.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = CROSS_MACHINE_CALL_PATTERN.exec(transition.effect)) !== null) {
+      calls.push({
+        sourceSlug: model.metadata.slug,
+        targetSlug: match[1],
+        event: match[2],
+        line: transition.line,
+        filePath: model.filePath,
+      });
+    }
+  }
+  return calls;
+}
+
+/**
+ * Validates cross-machine `<slug>.<event>` calls and header `%% ref:` bindings
+ * read-only across a set of parsed FSM models.
+ */
+export function checkCrossMachineCalls(models: readonly ParsedStateMachineModel[]): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const bySlug = new Map<string, ParsedStateMachineModel>();
+  const eventsBySlug = new Map<string, Set<string>>();
+
+  for (const model of models) {
+    bySlug.set(model.metadata.slug, model);
+    const events = new Set<string>();
+    for (const transition of model.transitions) {
+      if (transition.event) events.add(transition.event);
+    }
+    eventsBySlug.set(model.metadata.slug, events);
+  }
+
+  for (const model of models) {
+    const refs = model.metadata.refs ?? [];
+    const refBySlug = new Map(refs.map((ref) => [ref.slug, ref]));
+    for (const ref of refs) {
+      const target = bySlug.get(ref.slug);
+      if (target?.metadata.id && target.metadata.id !== ref.id) {
+        issues.push({
+          level: 'ERROR',
+          path: model.filePath,
+          line: ref.line,
+          message: `FSM ref "${ref.slug}" binds UUID "${ref.id}", but target machine declares UUID "${target.metadata.id}".`,
+        });
+      }
+    }
+
+    const calls = extractCrossMachineCalls(model);
+    for (const call of calls) {
+      const target = bySlug.get(call.targetSlug);
+      if (!target) {
+        issues.push({
+          level: 'ERROR',
+          path: call.filePath,
+          line: call.line,
+          message: `Cross-machine call "${call.targetSlug}.${call.event}" references unknown target FSM "${call.targetSlug}".`,
+        });
+        continue;
+      }
+      const targetEvents = eventsBySlug.get(call.targetSlug)!;
+      if (!targetEvents.has(call.event)) {
+        issues.push({
+          level: 'ERROR',
+          path: call.filePath,
+          line: call.line,
+          message: `Cross-machine call "${call.targetSlug}.${call.event}" references undeclared event "${call.event}" on FSM "${call.targetSlug}".`,
+        });
+      }
+      if (refs.length > 0 && !refBySlug.has(call.targetSlug)) {
+        issues.push({
+          level: 'ERROR',
+          path: call.filePath,
+          line: call.line,
+          message: `Missing "%% ref: ${call.targetSlug}=<uuid>" binding for cross-machine call "${call.targetSlug}.${call.event}".`,
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
 export function checkForbiddenModelViewSidecar(directoryPath: string): ValidationIssue | null {
   const sidecarPath = path.join(directoryPath, MODEL_VIEW_SIDECAR_FILENAME);
   if (!nodeFs.existsSync(sidecarPath)) {

@@ -13,6 +13,7 @@ export {
   type FsmDeltaSection,
   type FsmDeltaSet,
   type FsmMode,
+  type FsmRefBinding,
   type ModelMetadata,
   type FsmLifecycle,
   type NotePosition,
@@ -29,8 +30,11 @@ export {
 export {
   MODEL_VIEW_SIDECAR_FILENAME,
   checkForbiddenModelViewSidecar,
+  checkCrossMachineCalls,
   checkStateMachineModel,
   checkStateMachineModelFile,
+  extractCrossMachineCalls,
   type CheckStateMachineOptions,
+  type CrossMachineCall,
   type StateMachineCheckResult,
 } from './state-machine-checker.js';

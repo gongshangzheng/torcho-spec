@@ -7,10 +7,18 @@ export type FsmDeltaSection = 'ADDED' | 'MODIFIED' | 'REMOVED';
 export type FsmLifecycle = 'terminating' | 'persistent';
 export type NotePosition = 'left' | 'right';
 
+export interface FsmRefBinding {
+  slug: string;
+  id: string;
+  line: number;
+}
+
 export interface ModelMetadata {
   mode: FsmMode;
   slug: string;
   lifecycle: FsmLifecycle;
+  id?: string;
+  refs?: FsmRefBinding[];
   line?: number;
   explicit: boolean;
 }
@@ -96,6 +104,9 @@ export const FSM_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PSEUDO_STATE = '[*]';
 const CONTROL_CHAR_PATTERN = /[\x00-\x1F\x7F]/;
 const METADATA_DIRECTIVE_PATTERN = /^%%\s*tspec-fsm\s*:(.*)$/i;
+const ID_DIRECTIVE_PATTERN = /^%%\s*id\s*:(.*)$/i;
+const REF_DIRECTIVE_PATTERN = /^%%\s*ref\s*:(.*)$/i;
+const FSM_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_METADATA_DIRECTIVE_PATTERN = /^%%\s*openspec-model\s*:/i;
 const DELTA_SECTION_PATTERN = /^%%\s*(ADDED|MODIFIED|REMOVED)\s*$/;
 const NOTE_SINGLE_LINE_PATTERN = /^note\s+(right|left)\s+of\s+([A-Za-z0-9_-]+)\s*:\s*(.*)$/i;
@@ -575,6 +586,10 @@ export function parseStateMachineModel(
   const compositeStack: Array<{ id: string; line: number }> = [];
 
   let metadata: ModelMetadata = invalidMetadata;
+  let machineId: string | undefined;
+  let machineIdLine: number | undefined;
+  const machineRefs: FsmRefBinding[] = [];
+  const machineRefBySlug = new Map<string, FsmRefBinding>();
   let delta: FsmDeltaSet | undefined;
   let activeDeltaSection: FsmDeltaSection | undefined;
   let hasSawDeltaSection = false;
@@ -720,6 +735,99 @@ export function parseStateMachineModel(
           delta = createEmptyDeltaSet();
         }
       }
+      continue;
+    }
+
+    const idMatch = trimmed.match(ID_DIRECTIVE_PATTERN);
+    if (idMatch) {
+      const rawId = idMatch[1].trim();
+      if (hasDiagramHeader) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: '"%% id:" directive must appear before "stateDiagram-v2".',
+        });
+      } else if (machineIdLine !== undefined) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: `Duplicate "%% id:" directive (already declared on line ${machineIdLine}).`,
+        });
+      } else if (!FSM_UUID_PATTERN.test(rawId)) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: `Invalid FSM identity UUID "${rawId}" in "%% id:" directive.`,
+        });
+      } else {
+        machineId = rawId.toLowerCase();
+        machineIdLine = lineNumber;
+      }
+      continue;
+    }
+
+    const refMatch = trimmed.match(REF_DIRECTIVE_PATTERN);
+    if (refMatch) {
+      const rawRef = refMatch[1].trim();
+      if (hasDiagramHeader) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: '"%% ref:" directive must appear before "stateDiagram-v2".',
+        });
+        continue;
+      }
+      const eqIndex = rawRef.indexOf('=');
+      if (eqIndex <= 0 || eqIndex === rawRef.length - 1 || rawRef.indexOf('=', eqIndex + 1) !== -1) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: `Invalid "%% ref:" directive "${rawRef}". Expected "%% ref: <slug>=<uuid>".`,
+        });
+        continue;
+      }
+      const refSlug = rawRef.slice(0, eqIndex).trim();
+      const refId = rawRef.slice(eqIndex + 1).trim();
+      if (!isValidFsmSlug(refSlug)) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: `Invalid FSM ref slug "${refSlug}" in "%% ref:" directive.`,
+        });
+        continue;
+      }
+      if (!FSM_UUID_PATTERN.test(refId)) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message: `Invalid FSM ref UUID "${refId}" for "${refSlug}" in "%% ref:" directive.`,
+        });
+        continue;
+      }
+      const normalizedRefId = refId.toLowerCase();
+      const existing = machineRefBySlug.get(refSlug);
+      if (existing) {
+        issues.push({
+          level: 'ERROR',
+          path: filePath,
+          line: lineNumber,
+          message:
+            existing.id === normalizedRefId
+              ? `Duplicate "%% ref:" binding for "${refSlug}" (already declared on line ${existing.line}).`
+              : `Conflicting "%% ref:" bindings for "${refSlug}": "${existing.id}" (line ${existing.line}) vs "${normalizedRefId}" (line ${lineNumber}).`,
+        });
+        continue;
+      }
+      const binding: FsmRefBinding = { slug: refSlug, id: normalizedRefId, line: lineNumber };
+      machineRefBySlug.set(refSlug, binding);
+      machineRefs.push(binding);
       continue;
     }
 
@@ -1087,7 +1195,11 @@ export function parseStateMachineModel(
     model: {
       filePath,
       hasDiagramHeader,
-      metadata,
+      metadata: {
+        ...metadata,
+        ...(machineId !== undefined ? { id: machineId } : {}),
+        ...(machineRefs.length > 0 ? { refs: machineRefs } : {}),
+      },
       ...(direction ? { direction } : {}),
       states: metadata.mode === 'delta' ? deltaStates : Array.from(stateMap.values()),
       transitions,
