@@ -79,7 +79,7 @@ describe('tspec task model and change task_model dispatch', () => {
       consistent: true,
     });
     expect(JSON.parse(withoutTasks.stdout).sourcePath).toBe(
-      path.join(fs.realpathSync(path.dirname(tasksPath)), path.basename(tasksPath))
+      path.join(fs.realpathSync.native(path.dirname(tasksPath)), path.basename(tasksPath))
     );
 
     fs.writeFileSync(tasksPath, tasksOrg('workflow-v1', leafTaskLines), 'utf-8');
@@ -94,7 +94,7 @@ describe('tspec task model and change task_model dispatch', () => {
       directiveLine: 2,
     });
     expect(parsed.sourcePath).toBe(
-      path.join(fs.realpathSync(path.dirname(tasksPath)), path.basename(tasksPath))
+      path.join(fs.realpathSync.native(path.dirname(tasksPath)), path.basename(tasksPath))
     );
     expect(parsed.taskModelLine).toBeUndefined();
 
@@ -172,8 +172,8 @@ describe('tspec task model and change task_model dispatch', () => {
       directiveLine: 2,
       consistent: false,
     });
-    expect(modelJson.message).toContain(`${tasksPath}:2`);
-    expect(modelJson.message).toContain(`${metadataPath}:3`);
+    expect(modelJson.message).toContain(`${fs.realpathSync.native(tasksPath)}:2`);
+    expect(modelJson.message).toContain(`${fs.realpathSync.native(metadataPath)}:3`);
 
     expect(modelJson.message).toContain("declares 'workflow-v2', which does not match task_model 'workflow-v1'");
   });
@@ -200,7 +200,7 @@ describe('tspec task model and change task_model dispatch', () => {
       directiveLine: 2,
       consistent: false,
     });
-    expect(modelJson.message).toContain(`${tasksPath}:2`);
+    expect(modelJson.message).toContain(`${fs.realpathSync.native(tasksPath)}:2`);
     expect(modelJson.message).toContain('legacy #+OPENSPEC_TASK_MODEL directive is not supported; use #+TSPEC_TASK_MODEL: workflow-v1');
 
     const next = await runCLI(['task', 'tree', '--change', 'legacy-model', '--json'], { cwd: root });

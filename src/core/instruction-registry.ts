@@ -638,7 +638,7 @@ export async function readInstructionPage(
     );
   }
 
-  const content = raw.slice(frontMatter[0].length);
+  const content = raw.slice(frontMatter[0].length).replace(/\r\n/g, '\n');
   if (content.trim().length === 0) {
     throw instructionError(
       'empty_instruction_content',

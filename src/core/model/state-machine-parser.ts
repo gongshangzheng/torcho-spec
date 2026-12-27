@@ -531,7 +531,7 @@ export function parseStateMachineModel(
   options?: ParseStateMachineOptions,
 ): ParseStateMachineResult {
   const rawFilePath = options?.filePath;
-  const filePath = rawFilePath ? path.normalize(rawFilePath) : 'fsm.mmd';
+  const filePath = rawFilePath ? FileSystemUtils.toPosixPath(path.normalize(rawFilePath)) : 'fsm.mmd';
   const issues: ValidationIssue[] = [];
 
   if (rawFilePath) {

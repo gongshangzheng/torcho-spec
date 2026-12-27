@@ -323,7 +323,7 @@ describe('spec-driven-org human review template guidance', () => {
     it('fails strict validation when a review-contract Proposal section is empty', async () => {
       await writeReviewContractFixture(tempRoot, changeDir);
       const proposalPath = path.join(changeDir, 'proposal.org');
-      const proposal = await fs.readFile(proposalPath, 'utf8');
+      const proposal = (await fs.readFile(proposalPath, 'utf8')).replace(/\r\n/g, '\n');
       await fs.writeFile(
         proposalPath,
         proposal.replace(/\* Intent\n(.*)\n\n\* Scope/s, '* Intent\n\n* Scope')
@@ -551,7 +551,7 @@ describe('spec-driven-org human review template guidance', () => {
 
     it('fails strict validation when a Constraint has no scenario', async () => {
       const specPath = path.join(capacityDir, 'spec.org');
-      const spec = await fs.readFile(specPath, 'utf8');
+      const spec = (await fs.readFile(specPath, 'utf8')).replace(/\r\n/g, '\n');
       await fs.writeFile(
         specPath,
         spec.replace(

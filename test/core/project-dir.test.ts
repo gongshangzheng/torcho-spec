@@ -129,7 +129,7 @@ describe('project-dir planning root resolution', () => {
   it('uses TSPEC_DIR when explicitly set', () => {
     process.env.TSPEC_DIR = '.torcho/tspec';
     expect(projectDir.resolvePlanningDir()).toBe('.torcho/tspec');
-    expect(projectDir.resolvePlanningRootPath('/repo')).toBe('/repo/.torcho/tspec');
+    expect(projectDir.resolvePlanningRootPath('/repo')).toBe(path.resolve('/repo', '.torcho', 'tspec'));
   });
 
   it('exposes no legacy openspec directory compatibility surface', () => {

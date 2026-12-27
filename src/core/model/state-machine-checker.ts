@@ -2,6 +2,7 @@ import * as nodeFs from 'fs';
 import { promises as fs } from 'fs';
 import path from 'path';
 import type { ValidationIssue, ValidationReport } from '../validation/types.js';
+import { FileSystemUtils } from '../../utils/file-system.js';
 import {
   type ParsedStateMachineModel,
   type StateMachineTransition,
@@ -274,7 +275,7 @@ export function checkFsmDeltaEntries(
     baseModel?: ParsedStateMachineModel;
   },
 ): ValidationIssue[] {
-  const filePath = options?.filePath ? path.normalize(options.filePath) : 'fsm.mmd';
+  const filePath = options?.filePath ? FileSystemUtils.toPosixPath(path.normalize(options.filePath)) : 'fsm.mmd';
   const issues: ValidationIssue[] = [];
   const seenStates = new Map<string, { section: FsmDeltaSection; line: number }>();
   const seenTransitions = new Map<string, { section: FsmDeltaSection; line: number }>();
@@ -713,7 +714,7 @@ export async function checkStateMachineModelFile(
   filePath: string,
   options?: Omit<CheckStateMachineOptions, 'filePath'>,
 ): Promise<StateMachineCheckResult> {
-  const normalizedPath = path.normalize(filePath);
+  const normalizedPath = FileSystemUtils.toPosixPath(path.normalize(filePath));
   const content = await fs.readFile(path.resolve(filePath), 'utf-8');
   return checkStateMachineModel(content, { ...options, filePath: normalizedPath });
 }
