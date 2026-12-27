@@ -8,6 +8,7 @@ import type {
   OverlayConnectionState,
   OverlaySubscriptionEvent
 } from '../index.js';
+import { validateResearchGraphsPayload } from '../contract/research.js';
 
 export interface FetchDataSourceOptions {
   readonly snapshotUrl: string;
@@ -67,6 +68,28 @@ function parseSnapshot(value: unknown): DataSourceResult<GraphSnapshot> {
     }
     if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to)) {
       return failure('schema', `Snapshot edge ${edge.id} references an unknown node`);
+    }
+  }
+  if (value.graphs !== undefined) {
+    if (!Array.isArray(value.graphs)) {
+      return failure('schema', 'Snapshot graphs must be an array');
+    }
+    for (const graph of value.graphs) {
+      if (
+        !isRecord(graph) ||
+        typeof graph.id !== 'string' ||
+        typeof graph.kind !== 'string' ||
+        !Array.isArray(graph.nodes) ||
+        !Array.isArray(graph.edges)
+      ) {
+        return failure('schema', 'Snapshot model graph is invalid');
+      }
+    }
+  }
+  if (value.research !== undefined) {
+    const researchResult = validateResearchGraphsPayload(value.research, '$.research');
+    if (!researchResult.ok) {
+      return failure('schema', researchResult.error.message);
     }
   }
   return { ok: true, value: value as unknown as GraphSnapshot };

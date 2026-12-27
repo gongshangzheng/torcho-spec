@@ -1,10 +1,60 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { GraphDataSource, GraphOverlay, GraphSnapshot, OverlayConnectionState } from '../index.js';
+import type {
+  GraphDataSource,
+  GraphOverlay,
+  GraphSnapshot,
+  ModelGraph,
+  OverlayConnectionState,
+  ResearchGraphKind,
+  ResearchGraphViewState,
+  ResearchGraphsPayload,
+} from '../index.js';
 import { createFetchDataSource } from '../host/index.js';
-import { mergeOverlay, resolveViewerTabs, type ViewerTabId } from '../contract/index.js';
+import {
+  RESEARCH_GRAPH_KINDS,
+  createDefaultResearchViewState,
+  mergeOverlay,
+  resolveViewerTabs,
+  validateResearchGraphsPayload,
+  type ViewerTabId,
+} from '../contract/index.js';
 import { mountStaticHost } from '../static-host/index.js';
 import { FsmView, LanesView, ResearchGraphsView, TasksView, WavesView } from '../views/index.js';
+
+export async function fetchGlobalFsms(fetchImpl: typeof fetch = globalThis.fetch): Promise<readonly ModelGraph[]> {
+  const response = await fetchImpl('/api/fsms');
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error(`FSM request returned HTTP ${response.status}`);
+  const body = (await response.json()) as { fsms?: unknown };
+  if (!Array.isArray(body.fsms)) return [];
+  return body.fsms.filter((entry): entry is ModelGraph => {
+    if (typeof entry !== 'object' || entry === null) return false;
+    const record = entry as Record<string, unknown>;
+    return (
+      typeof record.id === 'string' &&
+      typeof record.kind === 'string' &&
+      Array.isArray(record.nodes) &&
+      Array.isArray(record.edges)
+    );
+  });
+}
+
+export async function fetchResearchGraphs(
+  openGraphs: Readonly<Record<ResearchGraphKind, boolean>>,
+  fetchImpl: typeof fetch = globalThis.fetch
+): Promise<ResearchGraphsPayload | undefined> {
+  const openKinds = RESEARCH_GRAPH_KINDS.filter((kind) => openGraphs[kind]);
+  const url = openKinds.length > 0 ? `/api/research?open=${openKinds.join(',')}` : '/api/research';
+  const response = await fetchImpl(url);
+  if (response.status === 404) return undefined;
+  if (!response.ok) throw new Error(`Research request returned HTTP ${response.status}`);
+  const body = (await response.json()) as { research?: unknown };
+  if (body.research === undefined) return undefined;
+  const validated = validateResearchGraphsPayload(body.research, '$.research');
+  if (!validated.ok) throw new Error(`Invalid research payload: ${validated.error.message}`);
+  return validated.value;
+}
 
 async function resolveChangeId(): Promise<string | undefined> {
   const requested = new URLSearchParams(window.location.search).get('change');
@@ -16,11 +66,24 @@ async function resolveChangeId(): Promise<string | undefined> {
   return body.changes.find((value): value is string => typeof value === 'string');
 }
 
-function ViewerApp({ initialSnapshot, dataSource }: { initialSnapshot: GraphSnapshot; dataSource: GraphDataSource }) {
+export function ViewerApp({
+  initialSnapshot,
+  dataSource,
+  fetchImpl = globalThis.fetch,
+}: {
+  initialSnapshot: GraphSnapshot;
+  dataSource: GraphDataSource;
+  fetchImpl?: typeof fetch;
+}) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [overlay, setOverlay] = useState<GraphOverlay | undefined>(undefined);
   const [connection, setConnection] = useState<OverlayConnectionState>('idle');
   const [view, setView] = useState<ViewerTabId>('tasks');
+  const [fetchedFsms, setFetchedFsms] = useState<readonly ModelGraph[] | undefined>(undefined);
+  const [fetchedResearch, setFetchedResearch] = useState<ResearchGraphsPayload | undefined>(undefined);
+  const [researchViewState, setResearchViewState] = useState<ResearchGraphViewState>(() =>
+    createDefaultResearchViewState()
+  );
 
   useEffect(() => {
     const unsubscribe = dataSource.subscribeOverlay?.((event) => {
@@ -31,11 +94,60 @@ function ViewerApp({ initialSnapshot, dataSource }: { initialSnapshot: GraphSnap
     return () => unsubscribe?.();
   }, [dataSource]);
 
+  useEffect(() => {
+    if (snapshot.graphs !== undefined && snapshot.graphs.length > 0) return;
+    let active = true;
+    void fetchGlobalFsms(fetchImpl)
+      .then((fsms) => {
+        if (active && fsms.length > 0) setFetchedFsms(fsms);
+      })
+      .catch(() => { /* Keep existing empty FSM state when /api/fsms is unreachable. */ });
+    return () => {
+      active = false;
+    };
+  }, [snapshot.graphs, fetchImpl]);
+
+  useEffect(() => {
+    if (snapshot.research !== undefined) return;
+    let active = true;
+    void fetchResearchGraphs(createDefaultResearchViewState().openGraphs, fetchImpl)
+      .then((payload) => {
+        if (active) setFetchedResearch(payload);
+      })
+      .catch(() => { /* Keep Research tab hidden when /api/research is disabled or unreachable. */ });
+    return () => {
+      active = false;
+    };
+  }, [snapshot.research, fetchImpl]);
+
+  const requestResearchOpen = (graph: ResearchGraphKind) => {
+    const nextOpen: Readonly<Record<ResearchGraphKind, boolean>> = {
+      ...researchViewState.openGraphs,
+      [graph]: true,
+    };
+    void fetchResearchGraphs(nextOpen, fetchImpl)
+      .then((payload) => {
+        if (payload !== undefined) setFetchedResearch(payload);
+      })
+      .catch(() => { /* Preserve previous research state if refresh fails. */ });
+  };
+
+  const effectiveSnapshot = useMemo<GraphSnapshot>(() => {
+    const graphs =
+      snapshot.graphs !== undefined && snapshot.graphs.length > 0 ? snapshot.graphs : fetchedFsms;
+    const research = fetchedResearch ?? snapshot.research;
+    return {
+      ...snapshot,
+      ...(graphs !== undefined ? { graphs } : {}),
+      ...(research !== undefined ? { research } : {}),
+    };
+  }, [snapshot, fetchedFsms, fetchedResearch]);
+
   const merged = useMemo(() => {
-    if (!overlay) return snapshot;
-    const result = mergeOverlay(snapshot, overlay);
-    return result.ok ? result.value : snapshot;
-  }, [snapshot, overlay]);
+    if (!overlay) return effectiveSnapshot;
+    const result = mergeOverlay(effectiveSnapshot, overlay);
+    return result.ok ? result.value : effectiveSnapshot;
+  }, [effectiveSnapshot, overlay]);
 
   const views = useMemo(() => resolveViewerTabs(merged), [merged]);
   const activeView: ViewerTabId = view === 'research' && merged.research === undefined ? 'tasks' : view;
@@ -67,7 +179,12 @@ function ViewerApp({ initialSnapshot, dataSource }: { initialSnapshot: GraphSnap
         {activeView === 'waves' && <WavesView snapshot={merged} />}
         {activeView === 'lanes' && <LanesView snapshot={merged} />}
         {activeView === 'research' && merged.research !== undefined && (
-          <ResearchGraphsView research={merged.research} />
+          <ResearchGraphsView
+            research={merged.research}
+            viewState={researchViewState}
+            onViewStateChange={setResearchViewState}
+            onRequestOpen={requestResearchOpen}
+          />
         )}
       </main>
     </div>
@@ -105,4 +222,6 @@ async function start(): Promise<void> {
   });
 }
 
-void start();
+if (typeof document !== 'undefined' && document.getElementById('root')) {
+  void start();
+}
