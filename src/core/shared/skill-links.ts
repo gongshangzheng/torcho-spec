@@ -128,30 +128,6 @@ function matchesAny(content: string, sharedContent: string | readonly string[]):
 }
 
 /**
- * Classifies only the SKILL.md in a skill folder, ignoring anything else the
- * folder holds: OpenSpec's file can be untouched even when the user keeps
- * notes beside it.
- */
-export function classifySkillFile(
-  skillDir: string,
-  sharedContent: string | readonly string[],
-  view: FileView = DISK_VIEW
-): 'missing' | 'copy' | 'released' | 'user' {
-  const skillFile = path.join(skillDir, 'SKILL.md');
-  if (view.linkTarget?.(skillDir) !== undefined || view.linkTarget?.(skillFile) !== undefined) return 'user';
-  if (!view.exists(skillFile)) return 'missing';
-  if (view.isDirectory(skillFile)) return 'user';
-  let content: string;
-  try {
-    content = view.read(skillFile);
-  } catch {
-    return 'user';
-  }
-  if (matchesAny(content, sharedContent)) return 'copy';
-  return 'user';
-}
-
-/**
  * Makes `linkPath` a relative link to `targetDir`, replacing a `copy` or
  * `released` spot, or a plain copy when the link can't be made. Callers must
  * classify first: this never replaces a `user` spot.

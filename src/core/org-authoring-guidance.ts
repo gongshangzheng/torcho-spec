@@ -29,6 +29,3 @@ export const HUMAN_REVIEW_GUIDANCE = [
 
 export const TASK_START_RECOMMENDATION =
   'Start tasks with tspec task next --start --change "<name>" --json.';
-
-export const ORG_TASK_EDIT_GUIDANCE =
-  'Edit tasks.org in Org syntax only (no Markdown).';

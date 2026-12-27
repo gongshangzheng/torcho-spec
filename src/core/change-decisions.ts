@@ -371,10 +371,6 @@ export function resolveChangeDecisionsPath(changeDir: string): string {
   return decisionsPath;
 }
 
-export function isValidDecisionSlug(slug: string): boolean {
-  return getDecisionSlugProblem(slug) === null;
-}
-
 export function validateDecisionSlug(slug: string, decisionsPath = CHANGE_DECISIONS_FILENAME): string {
   const problem = getDecisionSlugProblem(slug);
   if (problem !== null) {

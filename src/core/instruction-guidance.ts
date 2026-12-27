@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
-import type { WorkflowRole } from '../commands/workflow/role-contract.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import {
   collectInstructionRegistry,
@@ -57,10 +55,6 @@ export interface InstructionGuidanceSummary {
   readonly diagnostics: readonly InstructionGuidanceDiagnostic[];
 }
 
-export const DEFAULT_INSTRUCTION_SOURCE_ROOT = fileURLToPath(
-  new URL('../../instructions/', import.meta.url)
-);
-
 export const OUTPUT_BUDGET_LIMIT = 30;
 
 export function instructionKeyFromSource(source: InstructionGuidanceSource): string {
@@ -107,10 +101,6 @@ export function formatInstructionBudgetWarning(violation: InstructionBudgetViola
     `(budget ${violation.budget}); no text was truncated.` +
     ' Move non-essential explanation into the on-demand `--content` page.'
   );
-}
-
-export function roleContractInstructionKey(role: WorkflowRole): string {
-  return `role-contract.${role}`;
 }
 
 function dynamicBindingFromPage(page: InstructionIndexEntry): string | undefined {
@@ -222,16 +212,4 @@ export function readInstructionGuidanceRegistry(
   dynamicEntries: readonly DynamicInstructionEntry[]
 ): Promise<InstructionGuidanceSummary> {
   return collectInstructionGuidance(path.join(root, 'instructions'), dynamicEntries);
-}
-
-export function groupInstructionBudgetEntriesByCommand(
-  entries: readonly InstructionBudgetEntry[]
-): Map<string, InstructionBudgetEntry[]> {
-  const grouped = new Map<string, InstructionBudgetEntry[]>();
-  for (const entry of entries) {
-    const commandEntries = grouped.get(entry.command) ?? [];
-    commandEntries.push(entry);
-    grouped.set(entry.command, commandEntries);
-  }
-  return grouped;
 }
