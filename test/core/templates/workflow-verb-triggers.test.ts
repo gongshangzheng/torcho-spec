@@ -44,9 +44,10 @@ describe('single tspec skill contract', () => {
 
   it('sees the CLI commands registered outside the entrypoint', () => {
     const names = collectCommandNames(program);
-    for (const known of ['init', 'update', 'archive', 'sync', 'fsm', 'status', 'decide']) {
+    for (const known of ['init', 'update', 'archive', 'sync', 'fsm', 'decide']) {
       expect(names, `CLI command "${known}" is missing`).toContain(known);
     }
+    expect(names).not.toContain('status');
     for (const delegated of [
       'spec',
       'change',

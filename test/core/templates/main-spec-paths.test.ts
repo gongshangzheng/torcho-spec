@@ -36,7 +36,7 @@ function instructionFor(artifactId: string): string {
 function mainSpecOperations(instruction: string): string[] {
   return instruction
     .split('\n')
-    .filter(line => /openspec\/specs\/<capability-path>\/spec\.md/.test(line))
+    .filter(line => /tspec\/specs\/<capability-path>\/spec\.md/.test(line))
     .filter(line => /\b(edit|Locate)\b/.test(line));
 }
 
@@ -51,7 +51,7 @@ describe('main spec paths in the specs instruction (#1702)', () => {
       expect(
         line,
         `main-spec operation uses a cwd-relative path: ${line.trim()}`
-      ).toContain(`${STORE_AWARE_ROOT}/openspec/specs/`);
+      ).toContain(`${STORE_AWARE_ROOT}/tspec/specs/`);
     }
   });
 
@@ -81,9 +81,9 @@ describe('main spec paths in the specs instruction (#1702)', () => {
       tempDirs.push(tempDir);
 
       const capability = 'identity/user-auth';
-      const specDir = path.join(tempDir, 'openspec', 'specs', ...capability.split('/'));
+      const specDir = path.join(tempDir, 'tspec', 'specs', ...capability.split('/'));
       fs.mkdirSync(specDir, { recursive: true });
-      fs.mkdirSync(path.join(tempDir, 'openspec', 'changes'), { recursive: true });
+      fs.mkdirSync(path.join(tempDir, 'tspec', 'changes'), { recursive: true });
       fs.writeFileSync(path.join(specDir, 'spec.md'), '# spec\n');
 
       const planningHome = resolveCurrentPlanningHomeSync({ startPath: tempDir });
