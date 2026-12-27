@@ -41,12 +41,23 @@ Verified at 72efecbe: src/core/research/hypothesis-fsm.ts enforces the authorita
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* TODO EXP 四闸与单变量执行
+* VERIFY EXP 四闸与单变量执行
 :PROPERTIES:
 :ID: 617c3d62-adb8-4415-a7f8-e02351b54b86
 :HANDLE: exp-gates-single-variable
 :DEPENDS_ON: 51d741d3-5cbc-48d2-b78c-a6d6dfcfd5b2
+:DRIVER: orca
 :END:
 实现 EXP planned/running/completed/aborted/archived 迁移、四闸结构化核验、单变量控制和异常 OBS JUDGMENT 复核边界。
 ** Criteria
 验证 ~EXP 生命周期、归档与失败~、~单变量控制与四道闸~ 与 ~异常 OBS 先复核~ 全部场景；用音频注意力计划验证 running 归档不能结算结论、多变量拒绝、四类闸失败码和四闸不授予权限。
+** Evidences
+*** [PASS] 2026-12-27T02:05:48.113Z Verified EXP lifecycle, 4 gates, single-variable control, unknown-gate rejection, and anomaly review boundary on fa6b1ba0
+:PROPERTIES:
+:ID: 95bc76d8-f8d4-42b7-b333-10f5fd0cf2e9
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 96c8a8270dfa0849d90801a933a8d71c81bedb9166af0deea7c0bfd52376f035
+:RECORDED_AT: 2026-12-27T02:05:48.113Z
+:END:
+At fa6b1ba0, src/core/research/experiment-fsm.ts enforces EXP planned->running->completed|archived|aborted with no failed state, single-variable diff validation, four ordered gates in one start_experiment event (gate_missing/gate_failed/gate_timeout/gate_stale/authorization_missing), unknown-gate rejection, and independent REVIEW_OF JUDGMENT for anomaly OBS. Unmocked test/core/research/experiment-fsm.test.ts passed 26/26 (including archived EXP rejected by HypothesisStateMachine confirm/refute and DONE review task + completed EXP still failing review_missing). pnpm run build, pnpm exec tsc --noEmit, and ~tspec change validate research-hypothesis-experiment-fsm --strict --no-cache~ passed.
