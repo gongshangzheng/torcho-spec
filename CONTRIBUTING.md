@@ -24,11 +24,11 @@ Opening pull requests is limited to maintainers, so wait for an invitation on th
 
 ## 3. Open the PR (invited contributors and maintainers)
 
-**Bug or docs:** one PR with the fix. Write `Closes #123` in the description. It shouldn't change `openspec/`, since specs are for features.
+**Bug or docs:** one PR with the fix. Write `Closes #123` in the description. It shouldn't change `tspec/`, since specs are for features.
 
 **Feature:** two PRs, once we've agreed on the change in the issue.
 
-1. **Proposal:** only `openspec/changes/<name>/`. Write `Part of #123`, so the issue stays open.
+1. **Proposal:** only `tspec/changes/<name>/`. Write `Part of #123`, so the issue stays open.
 2. **Implementation:** after the proposal merges, the code plus updates to that change, such as checking off its `tasks.md`. Write `Closes #123`.
 
 ## Development setup

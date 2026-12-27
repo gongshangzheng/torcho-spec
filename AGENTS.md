@@ -25,4 +25,4 @@ Org markup and the built-in schema/template contract are enforced by
 `test/specs/org-emphasis.test.ts` and
 `test/core/templates/schema-template-contract.test.ts`. When drafting `.org`
 artifacts, follow the `syntaxHint` returned by `tspec instructions`; run
-`tspec validate --strict` before finishing.
+`tspec change validate --strict` before finishing.
