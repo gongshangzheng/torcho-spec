@@ -14,7 +14,7 @@ Each OpenSpec project keeps its config file at `tspec/config.yaml`, in the proje
 | `context` | string | No | Injected into every artifact, apply, and archive |
 | `rules` | map: artifact ID → list of strings | No | Extra rules added to one artifact's built-in guidance |
 | `operations` | map: operation → guidance list | No | Advisory guidance for apply and archive work |
-| `store` | string | No | Fallback OpenSpec root when this openspec/ is config-only |
+| `store` | string | No | Fallback OpenSpec root when this tspec/ is config-only |
 | `references` | list | No | Stores whose specs are indexed into instructions |
 | `skillsScope` | string: `project` | No | The team keeps OpenSpec's skills in this repo |
 
@@ -57,7 +57,7 @@ Only `apply` and `archive` are read.
 
 ### store
 
-A store id used as the OpenSpec root, consulted only when this openspec/ directory is config-only (no specs/ or changes/). It is a fallback, never an override. The full ladder is [Root resolution](../../multi-repo/stores.md#where-artifacts-get-created-when-using-stores).
+A store id used as the OpenSpec root, consulted only when this tspec/ directory is config-only (no specs/ or changes/). It is a fallback, never an override. The full ladder is [Root resolution](../../multi-repo/stores.md#where-artifacts-get-created-when-using-stores).
 
 ### references
 
