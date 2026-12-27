@@ -126,7 +126,7 @@ export function registerRootScopedCwdOptions(program: Command): void {
     const command = findCommand(program, commandPath);
     if (!command) {
       throw new Error(
-        `Root-scoped command "${commandPath}" is not registered; ROOT_SCOPED_COMMAND_PATHS must list every command that resolves an OpenSpec root.`
+        `Root-scoped command "${commandPath}" is not registered; ROOT_SCOPED_COMMAND_PATHS must list every command that resolves a tspec root.`
       );
     }
     addCwdOption(command);

@@ -125,7 +125,7 @@ export function findApplyTracksWarning(schema: SchemaYaml): string | undefined {
   return (
     `apply.tracks '${tracks}' does not exactly match any artifact's generates value ` +
     `(generates: ${schema.artifacts.map(a => a.generates).join(', ')}), ` +
-    `so OpenSpec cannot tell which artifact's progress it tracks. ` +
+    `so torcho-spec cannot tell which artifact's progress it tracks. ` +
     `Apply still reads that file as written, but list and status count tasks.md instead. ` +
     `Make apply.tracks exactly equal one of those generates values, ` +
     `or confirm that file is maintained outside the artifact graph.`

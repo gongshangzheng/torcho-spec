@@ -147,7 +147,7 @@ export async function commitStoreFiles(
   try {
     await execGitWrite(['add', '--', ...pathspecs], { cwd: storeRoot });
     await execGitWrite(
-      ['commit', '-m', `Initialize OpenSpec store ${id}`, '--', ...pathspecs],
+      ['commit', '-m', `Initialize tspec store ${id}`, '--', ...pathspecs],
       { cwd: storeRoot }
     );
   } catch (error) {

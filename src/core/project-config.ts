@@ -95,7 +95,7 @@ export const ProjectConfigSchema = z.object({
   store: z
     .string()
     .optional()
-    .describe('Store id used as the OpenSpec root when no local planning shape exists'),
+    .describe('Store id used as the tspec root when no local planning shape exists'),
 
   // Optional: GitHub Copilot integration preferences. `cloudAgent` is the
   // opt-in for generating the Copilot cloud coding-agent files (a GitHub
@@ -113,7 +113,7 @@ export const ProjectConfigSchema = z.object({
   skillsScope: z
     .enum(['project', 'global'])
     .optional()
-    .describe('Where this project keeps its OpenSpec skills'),
+    .describe('Where this project keeps its torcho-spec skills'),
 
   // Optional: project-level enablement switches for host/editor adapters.
   adapters: HostAdaptersConfigSchema.optional().describe(
