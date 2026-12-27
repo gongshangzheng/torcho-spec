@@ -179,7 +179,6 @@ describe('org-task-editor write entry boundary and force semantics', () => {
     const preview = planOrgTaskMutation(initial, tasksPath, {
       type: 'split',
       taskId: 'id:11111111-1111-4111-8111-111111111101',
-      mode: 'children',
       parts: [
         { id: 'part-a', title: 'Part A', criteria: '- A passes' },
         { id: 'part-b', title: 'Part B', criteria: '- B passes' },
@@ -194,7 +193,6 @@ describe('org-task-editor write entry boundary and force semantics', () => {
         {
           type: 'split',
           taskId: 'id:11111111-1111-4111-8111-111111111101',
-          mode: 'children',
           parts: [
             { id: 'part-a', title: 'Part A', criteria: '- A passes' },
             { id: 'part-b', title: 'Part B', criteria: '- B passes' },

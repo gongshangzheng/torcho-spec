@@ -74,6 +74,7 @@ export interface OrgTask {
   state: OrgTaskState;
   position?: string;
   parentId?: string;
+  acceptanceFor?: string;
   dependencies: string[];
   tags?: string[];
   files?: string[];
@@ -1001,6 +1002,22 @@ export function parseOrgTasksDocument(
           `invalid :HANDLE: value '${handleProperty}' in task ${id}: expected a slug`
         );
       }
+      const acceptanceForEntries = propertyDrawer?.properties.filter((prop) => prop.key === 'ACCEPTANCE_FOR') ?? [];
+      if (acceptanceForEntries.length > 1) {
+        throw new OrgTaskParseError(
+          sourcePath,
+          acceptanceForEntries[1].line + 1,
+          `duplicate :ACCEPTANCE_FOR: declaration in task ${id}`
+        );
+      }
+      const acceptanceFor = properties.get('ACCEPTANCE_FOR');
+      if (acceptanceFor !== undefined && acceptanceFor.trim() === '') {
+        throw new OrgTaskParseError(
+          sourcePath,
+          line,
+          `invalid :ACCEPTANCE_FOR: value in task ${id}: must not be empty`
+        );
+      }
       const previous = taskById.get(id);
       if (previous) {
         throw new OrgTaskParseError(sourcePath, line, `duplicate ${identityKey} ${id} (first defined at line ${previous.line})`);
@@ -1013,6 +1030,7 @@ export function parseOrgTasksDocument(
         state: match[1] as OrgTaskState,
         position,
         ...(parentId !== undefined ? { parentId } : {}),
+        ...(acceptanceFor !== undefined ? { acceptanceFor: acceptanceFor.trim() } : {}),
         dependencies: [
           ...new Set(
             (properties.get('DEPENDS_ON') ?? '')

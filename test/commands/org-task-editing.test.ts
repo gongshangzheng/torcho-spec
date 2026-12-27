@@ -403,7 +403,7 @@ describe('tspec task editing CLI commands', () => {
     const native = [
       '#+TSPEC_TASK_MODEL: workflow-v1',
       '#+TODO: TODO DOING | DONE CANCELLED',
-      '* DOING Parent', ':PROPERTIES:', ':ID: parent', ':HANDLE: parent', ':END:',
+      '* TODO Parent', ':PROPERTIES:', ':ID: parent', ':HANDLE: parent', ':END:',
       '** Criteria', 'Overall behavior works', '** Evidences', '*** [FAIL] Original record',
       ':PROPERTIES:', ':ID: 66666666-6666-4666-8666-666666666604', ':SLUG: rec-original', ':RESULT: fail', ':CRITERIA_SHA256: none', ':RECORDED_AT: 2026-12-03T00:00:00.000Z', ':END:',
       'Original record body.',
@@ -411,12 +411,17 @@ describe('tspec task editing CLI commands', () => {
     ].join('\n');
     await fs.writeFile(sourcePath, native);
     const run = (args: string[]) => runCLI(['task', ...args, '--change', 'demo', '--json'], { cwd });
-    const part = (id: string) => JSON.stringify({ id, title: id, criteria: `Verify ${id}` });
-    const args = ['split', 'id:parent', '--mode', 'children', '--into', part('First'), '--into', part('Second')];
+    const parts = [
+      { slug: 'First', title: 'First', criteria: 'Verify First' },
+      { slug: 'Second', title: 'Second', criteria: 'Verify Second' },
+    ];
+    const args = ['split', 'id:parent', '--input', JSON.stringify(parts)];
     const previewResult = await run([...args, '--preview']);
     expect(previewResult.exitCode, previewResult.stdout + previewResult.stderr).toBe(0);
     const preview = JSON.parse(previewResult.stdout);
-    expect(preview.details.acceptanceTaskId).toBe('parent');
+    expect(preview.details.parentTaskId).toBe('parent');
+    expect(preview.details.acceptanceTaskId).toBeTruthy();
+    expect(preview.details.acceptanceTaskId).not.toBe('parent');
     expect((await run(args)).exitCode).toBe(1);
     const revised = native.replace('Overall behavior works', 'Overall behavior still works');
     await fs.writeFile(sourcePath, revised);
@@ -430,19 +435,21 @@ describe('tspec task editing CLI commands', () => {
       JSON.parse((await run(['tree', '--depth', '99', '--identity-ids', '--hierarchy', '--dispatch'])).stdout).nodes
     );
     expect(tasks.map(({ id, state }: { id: string; state: string }) => [id, state])).toEqual([
-      [preview.details.parentTaskId, 'TODO'],
+      ['parent', 'TODO'],
       [preview.details.newTaskIds[0], 'TODO'],
       [preview.details.newTaskIds[1], 'TODO'],
-      ['parent', 'TODO'],
+      [preview.details.acceptanceTaskId, 'TODO'],
       ['downstream', 'TODO'],
     ]);
     const changed = await fs.readFile(sourcePath, 'utf8');
-    expect(changed).toContain('Overall behavior works\n*** Evidences\n**** [FAIL] Original record\n:PROPERTIES:\n:ID: 66666666-6666-4666-8666-666666666604');
+    expect(changed).toContain('** Evidences\n*** [FAIL] Original record\n:PROPERTIES:\n:ID: 66666666-6666-4666-8666-666666666604');
+    expect(changed).toContain(`:ACCEPTANCE_FOR: parent`);
+    expect(changed).toContain('*** Criteria\nOverall behavior works');
     expect(changed).toContain(':DEPENDS_ON: parent');
     expect(changed).toContain('*** Criteria\nVerify First');
   });
 
-  it('requires an explicit redirect for every downstream reference when replacing a native task with siblings', async () => {
+  it('rejects legacy siblings/redirect flags and keeps downstream references on parent via --input-file', async () => {
     const native = [
       '#+TSPEC_TASK_MODEL: workflow-v1',
       '#+TODO: TODO DOING | DONE CANCELLED',
@@ -453,25 +460,37 @@ describe('tspec task editing CLI commands', () => {
     ].join('\n');
     await fs.writeFile(sourcePath, native);
     const run = (args: string[]) => runCLI(['task', ...args, '--change', 'demo', '--json'], { cwd });
-    const part = (id: string) => JSON.stringify({ id, title: id, criteria: 'Old criterion' });
-    const args = ['split', 'id:combined', '--mode', 'siblings', '--into', part('A'), '--into', part('B')];
-    expect(JSON.parse((await run([...args, '--preview'])).stdout).status[0].code).toBe('split_redirect_required');
+    const parts = [
+      { slug: 'A', title: 'A', criteria: 'Old criterion' },
+      { slug: 'B', title: 'B', criteria: 'Old criterion' },
+    ];
+    const legacy = await run(['split', 'id:combined', '--mode', 'siblings', '--input', JSON.stringify(parts), '--redirect', 'id:down-a=A', '--preview']);
+    expect(legacy.exitCode).not.toBe(0);
     expect(await fs.readFile(sourcePath, 'utf8')).toBe(native);
-    const assigned = [...args, '--redirect', 'id:down-a=A', '--redirect', 'id:down-b=B'];
-    const preview = await run([...assigned, '--preview']);
+
+    const spacedDir = path.join(cwd, 'split input dir');
+    await fs.mkdir(spacedDir, { recursive: true });
+    const inputFile = path.join(spacedDir, 'parts with spaces.json');
+    await fs.writeFile(inputFile, JSON.stringify(parts), 'utf8');
+    const args = ['split', 'id:combined', '--input-file', inputFile];
+    const preview = await run([...args, '--preview']);
     expect(preview.exitCode, preview.stderr + preview.stdout).toBe(0);
     const plan = JSON.parse(preview.stdout);
-    const [a, b] = plan.details.newTaskIds;
-    expect(plan.details.redirects).toEqual([{ orgId: 'down-a', dependsOn: [a] }, { orgId: 'down-b', dependsOn: [b] }]);
-    const saved = await run([...assigned, '--preview-hash', plan.previewHash]);
+    const acceptId = plan.details.acceptanceTaskId as string;
+    expect(plan.details.parentTaskId).toBe('combined');
+    expect(acceptId).toBeTruthy();
+    expect(acceptId).not.toBe('combined');
+    const saved = await run([...args, '--preview-hash', plan.previewHash]);
     expect(saved.exitCode, saved.stderr + saved.stdout).toBe(0);
     const show = async (id: string) => JSON.parse((await run(['show', `id:${id}`, '--sections', 'description,criteria,evidence,custom', '--identity-ids', '--hierarchy', '--dispatch'])).stdout).task;
-    expect((await show('down-a')).dependencyTasks).toEqual([{ id: a }]);
-    expect((await show('down-b')).dependencyTasks).toEqual([{ id: b }]);
-    const result = await show(a);
-    expect(result.state).toBe('TODO');
-    expect(result.evidence).toBeUndefined();
-    expect(result.custom).toEqual([{ title: 'Historical Evidence', content: 'Source task: id:combined\nDONE Historical heading: Original note\n' }]);
+    expect((await show('down-a')).dependencyTasks).toEqual([{ id: 'combined' }]);
+    expect((await show('down-b')).dependencyTasks).toEqual([{ id: 'combined' }]);
+    const acceptShow = await show(acceptId);
+    expect(acceptShow.state).toBe('TODO');
+    expect(acceptShow.evidence).toBeUndefined();
+    expect(acceptShow.criteria).toBe('Old criterion');
+    const parentShow = await show('combined');
+    expect(parentShow.custom).toEqual([{ title: 'Historical Evidence', content: 'DONE Historical heading: Original note\n' }]);
   });
 
   it('emits a scope review only when starting actually changes a native task to DOING', async () => {
@@ -1027,28 +1046,27 @@ describe('org-task-editing (workflow-v1 direct body description)', () => {
       custom: [{ title: 'Notes', content: 'Keep note\n' }],
     });
 
-    // Split leaf into siblings and check direct descriptions are isolated per sibling.
+    // Split leaf in place and check direct descriptions are isolated per child.
     await runConfirmed([
       'task',
       'split',
       `id:${leafId}`,
       '--change',
       'leaf-edit',
-      '--mode',
-      'siblings',
-      '--into',
-      JSON.stringify({ id: 'p1', title: 'Split Part 1', description: 'Part 1 *direct*', criteria: '- Crit 1' }),
-      '--into',
-      JSON.stringify({ id: 'p2', title: 'Split Part 2', description: 'Part 2 ~direct~', criteria: '- Crit 2' }),
+      '--input',
+      JSON.stringify([
+        { slug: 'p1', title: 'Split Part 1', description: 'Part 1 *direct*', criteria: '- Crit 1' },
+        { slug: 'p2', title: 'Split Part 2', description: 'Part 2 ~direct~', criteria: '- Crit 2' },
+      ]),
     ]);
 
     raw = await fs.readFile(tasksFile, 'utf-8');
     expect(raw).not.toContain('*** Description');
     const p1Show = JSON.parse(
-      (await runCLI(['task', 'show', '1.1', '--change', 'leaf-edit', '--json'], { cwd: rootDir })).stdout
+      (await runCLI(['task', 'show', '1.1.1', '--change', 'leaf-edit', '--json'], { cwd: rootDir })).stdout
     ).task;
     const p2Show = JSON.parse(
-      (await runCLI(['task', 'show', '1.2', '--change', 'leaf-edit', '--json'], { cwd: rootDir })).stdout
+      (await runCLI(['task', 'show', '1.1.2', '--change', 'leaf-edit', '--json'], { cwd: rootDir })).stdout
     ).task;
     expect(p1Show.description).toBe('Part 1 *direct*');
     expect(p2Show.description).toBe('Part 2 ~direct~');
@@ -1516,7 +1534,7 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
     await fs.rm(rootDir, { recursive: true, force: true });
   });
 
-  it('preserves acceptance identity, criteria, history, and direct body across CLI split --mode children, next, and ready', async () => {
+  it('preserves parent identity, history, and direct body while moving criteria to a new acceptance leaf across CLI split, next, and ready', async () => {
     const bomCrlf =
       '\uFEFF' +
       [
@@ -1528,7 +1546,7 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
         ':END:',
         '** Criteria',
         '- Prereq ready',
-        '* DOING Feature To Split',
+        '* TODO Feature To Split',
         ':PROPERTIES:',
         ':ID: feat-1',
         ':HANDLE: feat-1',
@@ -1574,27 +1592,27 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
       'utf-8'
     );
 
-    const beforeSplitBytes = await fs.readFile(tasksFile);
-    const previewRes = await run([
-      'split',
-      'id:feat-1',
-      '--mode',
-      'children',
-      '--into',
-      JSON.stringify({
-        id: 'p1',
+    const splitParts = JSON.stringify([
+      {
+        slug: 'p1',
         title: 'Backend Slice',
         description: 'Backend direct body',
         criteria: '- Backend verified',
-      }),
-      '--into',
-      JSON.stringify({
-        id: 'p2',
+      },
+      {
+        slug: 'p2',
         title: 'Frontend Slice',
         description: 'Frontend direct body',
         criteria: '- Frontend verified',
         dependsOn: ['p1'],
-      }),
+      },
+    ]);
+    const beforeSplitBytes = await fs.readFile(tasksFile);
+    const previewRes = await run([
+      'split',
+      'id:feat-1',
+      '--input',
+      splitParts,
       '--preview',
     ]);
     expect(previewRes.exitCode, previewRes.stderr + previewRes.stdout).toBe(0);
@@ -1602,28 +1620,16 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
     const previewJson = JSON.parse(previewRes.stdout);
     const [child1Id, child2Id] = previewJson.details.newTaskIds as [string, string];
     const parentId = previewJson.details.parentTaskId as string;
-    expect(previewJson.details.acceptanceTaskId).toBe('feat-1');
+    const acceptanceTaskId = previewJson.details.acceptanceTaskId as string;
+    expect(parentId).toBe('feat-1');
+    expect(acceptanceTaskId).toBeTruthy();
+    expect(acceptanceTaskId).not.toBe('feat-1');
 
     const commitRes = await run([
       'split',
       'id:feat-1',
-      '--mode',
-      'children',
-      '--into',
-      JSON.stringify({
-        id: 'p1',
-        title: 'Backend Slice',
-        description: 'Backend direct body',
-        criteria: '- Backend verified',
-      }),
-      '--into',
-      JSON.stringify({
-        id: 'p2',
-        title: 'Frontend Slice',
-        description: 'Frontend direct body',
-        criteria: '- Frontend verified',
-        dependsOn: ['p1'],
-      }),
+      '--input',
+      splitParts,
       '--preview-hash',
       previewJson.previewHash,
     ]);
@@ -1636,30 +1642,30 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
     expect(updated).not.toContain('Description');
     expect(updated).toContain('Old attempt before split');
 
-    // Container parent holds entry prereq, never becomes next candidate, and carries no criteria.
+    // Original parent keeps entry prereq, description, and historical evidence, with no criteria.
     const parentShow = JSON.parse((await run(['show', `id:${parentId}`, '--identity-ids', '--hierarchy', '--dispatch'])).stdout).task;
     expect(parentShow).toMatchObject({
       state: 'TODO',
       dependencyTasks: [{ id: 'prereq-1' }],
-      description: '',
+      description: 'Overall feature acceptance prose',
       criteria: '',
     });
 
     const child1Show = JSON.parse((await run(['show', `id:${child1Id}`])).stdout).task;
     expect(child1Show.description).toBe('Backend direct body');
 
-    const acceptShow = JSON.parse((await run(['show', 'id:feat-1', '--identity-ids', '--hierarchy', '--dispatch'])).stdout).task;
+    const acceptShow = JSON.parse((await run(['show', `id:${acceptanceTaskId}`, '--identity-ids', '--hierarchy', '--dispatch'])).stdout).task;
     expect(acceptShow).toMatchObject({
       state: 'TODO',
-      description: 'Overall feature acceptance prose',
       criteria: '- Overall feature acceptance passes',
       dependencyTasks: [
         { id: child1Id },
         { id: child2Id },
       ],
     });
+    expect(acceptShow.evidence).toBeUndefined();
 
-    // Verify next --runnable selects Backend Slice -> Frontend Slice -> Feature To Split acceptance leaf -> Consumer.
+    // Verify next --runnable selects Backend Slice -> Frontend Slice -> new acceptance leaf -> Consumer.
     const expectSelectedNext = async (id: string) => {
       const startable = JSON.parse((await run(['next', '--runnable'])).stdout).runnable.startable as Array<{
         id: string;
@@ -1670,7 +1676,7 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
       expect(startable[0].shortId.length).toBeGreaterThanOrEqual(Math.min(8, id.length));
     };
     await expectSelectedNext(child1Id);
-    for (const id of [child1Id, child2Id, 'feat-1', 'consumer-1']) {
+    for (const id of [child1Id, child2Id, acceptanceTaskId, 'consumer-1']) {
       await expectSelectedNext(id);
       expect((await run(['start', `id:${id}`])).exitCode).toBe(0);
       expect((await run(['edit', `id:${id}`, '--driver', 'driver-1'])).exitCode).toBe(0);
@@ -1692,7 +1698,7 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
     });
   }, 30_000);
 
-  it('keeps clean TODO children split simple, enforces sibling redirect rules, and preserves historical evidence on failure or sibling split', async () => {
+  it('keeps clean TODO split simple, rejects non-TODO targets and legacy flags, and preserves old pass evidence on parent only', async () => {
     const initial = [
       leafModelHeader,
       '* TODO Clean Parent',
@@ -1700,7 +1706,7 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
       ':ID: clean-1',
       ':HANDLE: clean-1',
       ':END:',
-      '* DOING Combo Task',
+      '* TODO Combo Task',
       ':PROPERTIES:',
       ':ID: combo-1',
       ':HANDLE: combo-1',
@@ -1717,6 +1723,11 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
       ':RECORDED_AT: 2026-12-03T00:00:00.000Z',
       ':END:',
       'Old pass recorded before split.',
+      '* DOING Active Task',
+      ':PROPERTIES:',
+      ':ID: active-1',
+      ':HANDLE: active-1',
+      ':END:',
       '* TODO Downstream Task',
       ':PROPERTIES:',
       ':ID: down-1',
@@ -1736,16 +1747,15 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
     const run = (args: string[]) =>
       runCLI(['task', ...args, '--change', 'leaf-split', '--json'], { cwd: rootDir });
 
-    // Clean TODO leaf splits without minting a second container parent.
+    // Clean TODO leaf splits without minting an acceptance leaf.
     const cleanPreview = await run([
       'split',
       'id:clean-1',
-      '--mode',
-      'children',
-      '--into',
-      JSON.stringify({ id: 'a', title: 'Sub A', criteria: '- Crit A' }),
-      '--into',
-      JSON.stringify({ id: 'b', title: 'Sub B', criteria: '- Crit B' }),
+      '--input',
+      JSON.stringify([
+        { slug: 'a', title: 'Sub A', criteria: '- Crit A' },
+        { slug: 'b', title: 'Sub B', criteria: '- Crit B' },
+      ]),
       '--preview',
     ]);
     expect(cleanPreview.exitCode).toBe(0);
@@ -1753,67 +1763,45 @@ describe('org-task-editing (workflow-v1 split with acceptance leaf)', () => {
     expect(cleanJson.details.parentTaskId).toBeUndefined();
     expect(cleanJson.details.acceptanceTaskId).toBeUndefined();
 
-    // Missing redirect rejects sibling split without touching file; DONE target rejects cleanly.
+    // Legacy flags, DOING, and DONE targets all reject cleanly without touching file (even with --force).
     const rawBeforeErrors = await fs.readFile(tasksFile, 'utf-8');
-    const missingRedirect = await run([
-      'split',
-      'id:combo-1',
-      '--mode',
-      'siblings',
-      '--into',
-      JSON.stringify({ id: 's1', title: 'Sib 1', criteria: '- S1' }),
-      '--into',
-      JSON.stringify({ id: 's2', title: 'Sib 2', criteria: '- S2' }),
-      '--preview',
+    const parts = JSON.stringify([
+      { slug: 's1', title: 'Sib 1', description: 'Sib 1 direct', criteria: '- S1' },
+      { slug: 's2', title: 'Sib 2', description: 'Sib 2 direct', criteria: '- S2' },
     ]);
-    expect(missingRedirect.exitCode).toBe(1);
-    expect(JSON.parse(missingRedirect.stdout).status[0].code).toBe('split_redirect_required');
+    const legacySiblings = await run(['split', 'id:combo-1', '--mode', 'siblings', '--input', parts, '--preview']);
+    expect(legacySiblings.exitCode).toBe(1);
     expect(await fs.readFile(tasksFile, 'utf-8')).toBe(rawBeforeErrors);
 
-    const doneSplit = await run([
-      'split',
-      'id:done-1',
-      '--mode',
-      'children',
-      '--into',
-      JSON.stringify({ id: 'x1', title: 'X1', criteria: '- X1' }),
-      '--into',
-      JSON.stringify({ id: 'x2', title: 'X2', criteria: '- X2' }),
-      '--preview',
-    ]);
-    expect(doneSplit.exitCode).toBe(1);
-    expect(JSON.parse(doneSplit.stdout).status[0].code).toBe('cannot_split_task');
-    expect(await fs.readFile(tasksFile, 'utf-8')).toBe(rawBeforeErrors);
+    for (const target of ['id:active-1', 'id:done-1']) {
+      const rejected = await run(['split', target, '--input', parts, '--force', '--preview']);
+      expect(rejected.exitCode).toBe(1);
+      expect(JSON.parse(rejected.stdout).status[0].code).toBe('cannot_split_task');
+      expect(await fs.readFile(tasksFile, 'utf-8')).toBe(rawBeforeErrors);
+    }
 
-    // Valid sibling split preserves historical evidence without turning it into pass evidence.
-    const siblingArgs = [
-      'split',
-      'id:combo-1',
-      '--mode',
-      'siblings',
-      '--into',
-      JSON.stringify({ id: 's1', title: 'Sib 1', description: 'Sib 1 direct', criteria: '- S1' }),
-      '--into',
-      JSON.stringify({ id: 's2', title: 'Sib 2', description: 'Sib 2 direct', criteria: '- S2' }),
-      '--redirect',
-      'id:down-1=s1,s2',
-    ];
-    const sibPreview = await run([...siblingArgs, '--preview']);
-    expect(sibPreview.exitCode, sibPreview.stderr + sibPreview.stdout).toBe(0);
-    const sibPreviewJson = JSON.parse(sibPreview.stdout);
-    const sibCommit = await run([...siblingArgs, '--preview-hash', sibPreviewJson.previewHash]);
-    expect(sibCommit.exitCode, sibCommit.stderr + sibCommit.stdout).toBe(0);
+    // Valid in-place split keeps historical evidence on parent and never copies passing verdict to the new acceptance leaf.
+    const splitArgs = ['split', 'id:combo-1', '--input', parts];
+    const splitPreview = await run([...splitArgs, '--preview']);
+    expect(splitPreview.exitCode, splitPreview.stderr + splitPreview.stdout).toBe(0);
+    const splitPreviewJson = JSON.parse(splitPreview.stdout);
+    const splitCommit = await run([...splitArgs, '--preview-hash', splitPreviewJson.previewHash]);
+    expect(splitCommit.exitCode, splitCommit.stderr + splitCommit.stdout).toBe(0);
 
-    const afterSib = await fs.readFile(tasksFile, 'utf-8');
-    expect(afterSib).toContain('** Historical Evidence');
-    expect(afterSib).toContain('Source task: id:combo-1');
-    expect(afterSib).toContain('Old pass not reusable');
-    const [s1Id, s2Id] = sibPreviewJson.details.newTaskIds as [string, string];
+    const afterSplit = await fs.readFile(tasksFile, 'utf-8');
+    expect(afterSplit).toContain('** Evidences');
+    expect(afterSplit).toContain('Old pass not reusable');
+    const [s1Id, s2Id] = splitPreviewJson.details.newTaskIds as [string, string];
+    const acceptId = splitPreviewJson.details.acceptanceTaskId as string;
+    expect(acceptId).toBeTruthy();
+    expect(acceptId).not.toBe('combo-1');
+    const acceptShow = JSON.parse((await run(['show', `id:${acceptId}`])).stdout).task;
+    expect(acceptShow.state).toBe('TODO');
+    expect(acceptShow.evidence).toBeUndefined();
     expect(JSON.parse((await run(['show', `id:${s1Id}`])).stdout).task.evidence).toBeUndefined();
     expect(JSON.parse((await run(['show', `id:${s2Id}`])).stdout).task.evidence).toBeUndefined();
     expect(JSON.parse((await run(['show', 'id:down-1', '--hierarchy'])).stdout).task.dependencyTasks).toEqual([
-      { id: s1Id },
-      { id: s2Id },
+      { id: 'combo-1' },
     ]);
   }, 25_000);
 });
@@ -1923,12 +1911,11 @@ describe('tspec task editing CLI commands (unified commit graph refresh)', () =>
       args: [
         'split',
         'id:check',
-        '--mode',
-        'children',
-        '--into',
-        JSON.stringify({ id: 'v1', title: 'Part 1', criteria: 'C1' }),
-        '--into',
-        JSON.stringify({ id: 'v2', title: 'Part 2', criteria: 'C2', dependsOn: ['v1'] }),
+        '--input',
+        JSON.stringify([
+          { slug: 'v1', title: 'Part 1', criteria: 'C1' },
+          { slug: 'v2', title: 'Part 2', criteria: 'C2', dependsOn: ['v1'] },
+        ]),
       ],
     },
     {
@@ -2785,12 +2772,15 @@ describe('tspec task accept/cancel/abort newlyReady hints', () => {
     expect(abortAloneJson.blockedDownstream).toEqual([]);
   });
 
-  it('documents JSON --into schema, two-step preview flow, and actionable split/preview errors', async () => {
+  it('documents --input/--input-file schema, two-step preview flow, and actionable split/preview errors', async () => {
     const splitHelp = await runCLI(['task', 'split', '--help'], { cwd: rootDir });
     expect(splitHelp.exitCode, splitHelp.stderr).toBe(0);
-    expect(splitHelp.stdout).not.toContain('<id>=<title>');
-    expect(splitHelp.stdout).toContain('"criteria"');
-    expect(splitHelp.stdout).toContain('Example: --into');
+    expect(splitHelp.stdout).not.toContain('--mode');
+    expect(splitHelp.stdout).not.toContain('--redirect');
+    expect(splitHelp.stdout).not.toContain('--into');
+    expect(splitHelp.stdout).toContain('--input <json>');
+    expect(splitHelp.stdout).toContain('--input-file <path>');
+    expect(splitHelp.stdout).toContain('--force');
     expect(splitHelp.stdout).toContain('Step 1 (required):');
     expect(splitHelp.stdout).toContain('Step 2 (required):');
     expect(splitHelp.stdout).toContain('--preview-hash <hash>');
@@ -2804,45 +2794,44 @@ describe('tspec task accept/cancel/abort newlyReady hints', () => {
       expect(normalized, subcommand).toContain('two-step --preview then --preview-hash <hash>');
     }
 
-    await fs.writeFile(
-      tasksFile,
-      [
-        '#+TSPEC_TASK_MODEL: workflow-v1',
-        '#+TODO: TODO DOING WAITING | DONE CANCELLED ABORTED',
-        '* TODO Split Me',
-        ':PROPERTIES:',
-        ':ID: split-target',
-        ':END:',
-        '** Criteria',
-        'Original passes.',
-        '',
-      ].join('\n'),
-      'utf-8'
-    );
+    const originalSource = [
+      '#+TSPEC_TASK_MODEL: workflow-v1',
+      '#+TODO: TODO DOING WAITING | DONE CANCELLED ABORTED',
+      '* TODO Split Me',
+      ':PROPERTIES:',
+      ':ID: split-target',
+      ':END:',
+      '** Criteria',
+      'Original passes.',
+      '',
+    ].join('\n');
+    await fs.writeFile(tasksFile, originalSource, 'utf-8');
 
-    const missingCriteriaRes = await runCLI(
+    const missingInputRes = await runCLI(
+      ['task', 'split', 'id:split-target', '--change', 'ready-demo', '--preview', '--json'],
+      { cwd: rootDir }
+    );
+    expect(missingInputRes.exitCode).toBe(1);
+    expect(JSON.parse(missingInputRes.stdout).status[0].code).toBe('missing_split_input');
+
+    const conflictingRes = await runCLI(
       [
         'task',
         'split',
         'id:split-target',
         '--change',
         'ready-demo',
-        '--mode',
-        'children',
-        '--into',
-        'a=First part',
-        '--into',
-        'b=Second part',
+        '--input',
+        '[{"slug":"a","title":"A"},{"slug":"b","title":"B"}]',
+        '--input-file',
+        'parts.json',
         '--preview',
         '--json',
       ],
       { cwd: rootDir }
     );
-    expect(missingCriteriaRes.exitCode).toBe(1);
-    const missingCriteriaStatus = JSON.parse(missingCriteriaRes.stdout).status[0];
-    expect(missingCriteriaStatus.code).toBe('missing_criteria');
-    expect(missingCriteriaStatus.message).toContain('--into \'{"id":"a","title":"Part A","criteria":"Tests pass"}\'');
-    expect(missingCriteriaStatus.fix).toContain('"criteria"');
+    expect(conflictingRes.exitCode).toBe(1);
+    expect(JSON.parse(conflictingRes.stdout).status[0].code).toBe('conflicting_split_input');
 
     const insufficientRes = await runCLI(
       [
@@ -2851,19 +2840,36 @@ describe('tspec task accept/cancel/abort newlyReady hints', () => {
         'id:split-target',
         '--change',
         'ready-demo',
-        '--mode',
-        'children',
-        '--into',
-        '{"id":"a","title":"First","criteria":"Pass"}',
+        '--input',
+        '[{"slug":"a","title":"First"}]',
         '--json',
       ],
       { cwd: rootDir }
     );
     expect(insufficientRes.exitCode).toBe(1);
-    const insufficientStatus = JSON.parse(insufficientRes.stdout).status[0];
-    expect(insufficientStatus.code).toBe('insufficient_split_parts');
-    expect(insufficientStatus.fix).not.toContain('<id>=<title>');
-    expect(insufficientStatus.fix).toContain('"criteria"');
+    expect(JSON.parse(insufficientRes.stdout).status[0].code).toBe('insufficient_split_parts');
+
+    for (const badInput of [
+      JSON.stringify([
+        { slug: '11111111-1111-4111-8111-111111111111', title: 'UUID Slug' },
+        { slug: 'b', title: 'B' },
+      ]),
+      JSON.stringify([
+        { slug: 'a', title: 'A', parentId: 'split-target' },
+        { slug: 'b', title: 'B' },
+      ]),
+      JSON.stringify([
+        { slug: 'a', title: 'A', orgId: 'other-id' },
+        { slug: 'b', title: 'B' },
+      ]),
+    ]) {
+      const badRes = await runCLI(
+        ['task', 'split', 'id:split-target', '--change', 'ready-demo', '--input', badInput, '--preview', '--json'],
+        { cwd: rootDir }
+      );
+      expect(badRes.exitCode).toBe(1);
+      expect(JSON.parse(badRes.stdout).status[0].code).toBe('invalid_split_spec');
+    }
 
     const previewRequiredRes = await runCLI(
       [
@@ -2872,12 +2878,8 @@ describe('tspec task accept/cancel/abort newlyReady hints', () => {
         'id:split-target',
         '--change',
         'ready-demo',
-        '--mode',
-        'children',
-        '--into',
-        '{"id":"a","title":"First","criteria":"Pass"}',
-        '--into',
-        '{"id":"b","title":"Second","criteria":"Pass"}',
+        '--input',
+        '[{"slug":"a","title":"First"},{"slug":"b","title":"Second"}]',
         '--json',
       ],
       { cwd: rootDir }
@@ -2888,5 +2890,6 @@ describe('tspec task accept/cancel/abort newlyReady hints', () => {
     expect(previewRequiredStatus.message).toContain('tspec task split id:split-target');
     expect(previewRequiredStatus.message).toContain('--preview-hash <hash>');
     expect(previewRequiredStatus.fix).toContain('--preview');
+    expect(await fs.readFile(tasksFile, 'utf-8')).toBe(originalSource);
   });
 });

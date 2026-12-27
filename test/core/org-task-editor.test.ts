@@ -314,26 +314,15 @@ describe('org-task-editor', () => {
     const children = planOrgTaskMutation(source, 'tasks.org', {
       type: 'split',
       taskId: 'id:declared-leaf',
-      mode: 'children',
       parts,
     });
     expect(children.nextContent).not.toMatch(/:(?:FILES|RESOURCES|DRIVER):/);
     expect(children.details.guidance).toEqual({
       message: 'Dispatch props cleared; re-declare --files/--resources/--driver/--priority.',
     });
+    expect(children.details.parentTaskId).toBeUndefined();
+    expect(children.details.acceptanceTaskId).toBeUndefined();
     expect(readOrgTasks(children.nextContent, 'tasks.org')).toHaveLength(3);
-
-    const siblings = planOrgTaskMutation(source, 'tasks.org', {
-      type: 'split',
-      taskId: 'id:declared-leaf',
-      mode: 'siblings',
-      parts,
-    });
-    expect(siblings.nextContent).not.toMatch(/:(?:FILES|RESOURCES|DRIVER):/);
-    expect(siblings.details.guidance).toEqual({
-      message: 'Dispatch props cleared; re-declare --files/--resources/--driver/--priority.',
-    });
-    expect(readOrgTasks(siblings.nextContent, 'tasks.org')).toHaveLength(2);
 
     const declaredWithAcceptance = [
       '#+TSPEC_TASK_MODEL: workflow-v1',
@@ -353,10 +342,11 @@ describe('org-task-editor', () => {
     const acceptanceSplit = planOrgTaskMutation(declaredWithAcceptance, 'tasks.org', {
       type: 'split',
       taskId: 'id:declared-leaf',
-      mode: 'children',
       parts,
     });
-    expect(acceptanceSplit.details.acceptanceTaskId).toBe('declared-leaf');
+    expect(acceptanceSplit.details.parentTaskId).toBe('declared-leaf');
+    expect(acceptanceSplit.details.acceptanceTaskId).toBeTruthy();
+    expect(acceptanceSplit.details.acceptanceTaskId).not.toBe('declared-leaf');
     expect(acceptanceSplit.nextContent).not.toMatch(/:(?:FILES|RESOURCES|DRIVER):/);
     expect(readOrgTasks(acceptanceSplit.nextContent, 'tasks.org')).toHaveLength(4);
   });
@@ -511,7 +501,6 @@ describe('org-task-editor', () => {
     const cleanChildren = planOrgTaskMutation(source, sourcePath, {
       type: 'split',
       taskId: 'id:priority-leaf',
-      mode: 'children',
       parts,
     });
     expect(cleanChildren.details.guidance).toEqual({
@@ -526,7 +515,6 @@ describe('org-task-editor', () => {
     const acceptanceChildren = planOrgTaskMutation(source, sourcePath, {
       type: 'split',
       taskId: 'id:accepted-priority',
-      mode: 'children',
       parts,
     });
     expect(acceptanceChildren.details.guidance).toEqual({
@@ -534,21 +522,6 @@ describe('org-task-editor', () => {
     });
     expect(
       readOrgTasks(acceptanceChildren.nextContent, sourcePath).filter((task) => task.id !== 'priority-leaf')
-    ).toEqual(expect.not.arrayContaining([expect.objectContaining({ priority: expect.anything() })]));
-
-    const siblings = planOrgTaskMutation(source, sourcePath, {
-      type: 'split',
-      taskId: 'id:priority-leaf',
-      mode: 'siblings',
-      parts,
-    });
-    expect(siblings.details.guidance).toEqual({
-      message: 'Dispatch props cleared; re-declare --files/--resources/--driver/--priority.',
-    });
-    expect(
-      readOrgTasks(siblings.nextContent, sourcePath).filter(
-        (task) => task.title === 'Part one' || task.title === 'Part two'
-      )
     ).toEqual(expect.not.arrayContaining([expect.objectContaining({ priority: expect.anything() })]));
   });
 
@@ -1011,7 +984,6 @@ describe('org-task-editor', () => {
     const splitMutation: OrgTaskMutation = {
       type: 'split',
       taskId: 'id:consumer',
-      mode: 'children',
       parts: [
         {
           id: 'part-a',
@@ -1036,13 +1008,6 @@ describe('org-task-editor', () => {
       { type: 'edit', taskId: 'tag:invalid!', title: 'Must not validate as a dependency' },
       { type: 'create', id: '', title: 'Anchored by a tag', before: 'tag:ready' },
       { type: 'move', taskId: 'id:consumer', before: 'tag:ready' },
-      {
-        type: 'split',
-        taskId: 'id:consumer',
-        mode: 'children',
-        parts: [{ id: 'part-a', title: 'Split work' }],
-        redirects: [{ taskId: 'tag:ready', partIds: ['part-a'] }],
-      },
     ];
     for (const mutation of selectorMutations) {
       await expect(applyOrgTaskMutation(selectorPath, mutation)).rejects.toMatchObject({
@@ -1248,7 +1213,6 @@ describe('org-task-editor', () => {
     const splitMutation: OrgTaskMutation = {
       type: 'split',
       taskId: 'id:consumer',
-      mode: 'children',
       parts: [
         {
           id: 'part-a',
@@ -1351,19 +1315,17 @@ describe('org-task-editor', () => {
       planOrgTaskMutation(source, 'tasks.org', {
         type: 'split',
         taskId: 'id:t4',
-        mode: 'children',
         parts: [
           { id: 't4a', title: 'Part A' },
           { id: 't4b', title: 'Part B' },
         ],
       })
-    ).toThrow(/Only a TODO or DOING leaf task/);
+    ).toThrow(/Only a stopped TODO leaf task can be split/);
 
-    // Plain task without criteria/evidence splits normally into children.
+    // Plain task without criteria splits normally into children.
     const plainSplit = planOrgTaskMutation(source, 'tasks.org', {
       type: 'split',
       taskId: 'id:t1',
-      mode: 'children',
       parts: [
         { id: 't1a', title: 'Part 1A', criteria: 'A passes' },
         { id: 't1b', title: 'Part 1B', criteria: 'B passes', dependsOn: ['t1a'] },
@@ -1372,11 +1334,10 @@ describe('org-task-editor', () => {
     expect(plainSplit.details.parentTaskId).toBeUndefined();
     expect(plainSplit.details.acceptanceTaskId).toBeUndefined();
 
-    // Task with acceptance criteria and historical evidence delegates acceptance leaf while keeping t2 ID.
+    // Task with criteria and historical evidence keeps t2 ID on the parent and creates a new acceptance leaf.
     const acceptanceSplit = planOrgTaskMutation(plainSplit.nextContent, 'tasks.org', {
       type: 'split',
       taskId: 'id:t2',
-      mode: 'children',
       parts: [
         { id: 't2a', title: 'Build parser', description: 'Parser', criteria: 'Parser passes' },
         {
@@ -1389,21 +1350,25 @@ describe('org-task-editor', () => {
       ],
     });
 
-    expect(acceptanceSplit.details.acceptanceTaskId).toBe('t2');
-    const parentTaskId = acceptanceSplit.details.parentTaskId as string;
-    expect(parentTaskId).toBeTruthy();
+    expect(acceptanceSplit.details.parentTaskId).toBe('t2');
+    const acceptanceTaskId = acceptanceSplit.details.acceptanceTaskId as string;
+    expect(acceptanceTaskId).toBeTruthy();
+    expect(acceptanceTaskId).not.toBe('t2');
     const [partAId, partBId] = acceptanceSplit.details.newTaskIds as [string, string];
     const tasks = readOrgTasks(acceptanceSplit.nextContent, 'tasks.org');
-    const parent = tasks.find((t) => t.id === parentTaskId)!;
+    const parent = tasks.find((t) => t.id === 't2')!;
     const partA = tasks.find((t) => t.id === partAId)!;
     const partB = tasks.find((t) => t.id === partBId)!;
-    const accept = tasks.find((t) => t.id === 't2')!;
+    const accept = tasks.find((t) => t.id === acceptanceTaskId)!;
     const integrate = tasks.find((t) => t.id === 't3')!;
     expect(parent.dependencies).toEqual(['t0']);
-    expect(partA.parentId).toBe(parentTaskId);
-    expect(partB.parentId).toBe(parentTaskId);
-    expect(accept.parentId).toBe(parentTaskId);
-    expect(accept.evidence).toContain('kept evidence');
+    expect(parent.evidence).toContain('kept evidence');
+    expect(partA.parentId).toBe('t2');
+    expect(partB.parentId).toBe('t2');
+    expect(accept.parentId).toBe('t2');
+    expect(accept.acceptanceFor).toBe('t2');
+    expect(accept.evidence).toBeUndefined();
+    expect(accept.dependencies).toEqual([partAId, partBId]);
     expect(integrate.dependencies).toContain('t2');
   });
 
@@ -2321,32 +2286,16 @@ describe('org-task-editor (workflow-v1 execution graph validation)', () => {
     const rawBytes = Buffer.from(content, 'utf-8');
     await nodeFs.writeFile(filePath, rawBytes);
 
-    // Missing redirect on sibling split fails preview and leaves file intact.
-    expect(() =>
-      planOrgTaskMutation(content, filePath, {
-        type: 'split',
-        taskId: 'id:src-clean',
-        mode: 'siblings',
-        parts: [
-          { id: 'part-1', title: 'Part One', criteria: '- Done 1' },
-          { id: 'part-2', title: 'Part Two', criteria: '- Done 2' },
-        ],
-      })
-    ).toThrow(OrgTaskEditError);
-    expect(Buffer.compare(await nodeFs.readFile(filePath), rawBytes)).toBe(0);
-
-    // Sibling split whose new part introduces a cycle with a redirected downstream task fails preview.
+    // Split introducing a cycle with downstream task fails preview and leaves file intact.
     let splitCycleErr: unknown;
     try {
       planOrgTaskMutation(content, filePath, {
         type: 'split',
         taskId: 'id:src-clean',
-        mode: 'siblings',
         parts: [
           { id: 'part-1', title: 'Part One', criteria: '- Done 1', dependsOn: ['id:downstream'] },
           { id: 'part-2', title: 'Part Two', criteria: '- Done 2' },
         ],
-        redirects: [{ taskId: 'id:downstream', partIds: ['part-1', 'part-2'] }],
       });
     } catch (error) {
       splitCycleErr = error;
@@ -2355,11 +2304,10 @@ describe('org-task-editor (workflow-v1 execution graph validation)', () => {
     expect((splitCycleErr as OrgTaskEditError).diagnostic.code).toBe('dependency_cycle');
     expect(Buffer.compare(await nodeFs.readFile(filePath), rawBytes)).toBe(0);
 
-    // Children split on a leaf with criteria preserves the original ID on an explicit acceptance leaf and keeps preview read-only.
+    // In-place split on a leaf with criteria preserves parent ID and creates a new acceptance leaf while keeping preview read-only.
     const acceptancePreview = planOrgTaskMutation(content, filePath, {
       type: 'split',
       taskId: 'id:src-criteria',
-      mode: 'children',
       parts: [
         { id: 'part-1', title: 'Child One', criteria: '- Child done 1' },
         { id: 'part-2', title: 'Child Two', criteria: '- Child done 2' },
@@ -2367,34 +2315,31 @@ describe('org-task-editor (workflow-v1 execution graph validation)', () => {
     });
     expect(acceptancePreview.details).toMatchObject({
       taskId: 'src-criteria',
-      acceptanceTaskId: 'src-criteria',
+      parentTaskId: 'src-criteria',
     });
     expect((acceptancePreview.details.newTaskIds as string[]).length).toBe(2);
-    expect(acceptancePreview.details.parentTaskId).toBeTruthy();
+    expect(acceptancePreview.details.acceptanceTaskId).toBeTruthy();
+    expect(acceptancePreview.details.acceptanceTaskId).not.toBe('src-criteria');
     expect(Buffer.compare(await nodeFs.readFile(filePath), rawBytes)).toBe(0);
 
-    // Valid sibling split with redirect passes preview & commit.
+    // Valid in-place split passes preview & commit.
     const splitPreview = planOrgTaskMutation(content, filePath, {
       type: 'split',
       taskId: 'id:src-clean',
-      mode: 'siblings',
       parts: [
         { id: 'part-1', title: 'Part One', criteria: '- Done 1' },
         { id: 'part-2', title: 'Part Two', criteria: '- Done 2' },
       ],
-      redirects: [{ taskId: 'id:downstream', partIds: ['part-1', 'part-2'] }],
     });
     const applied = await applyOrgTaskMutation(
       filePath,
       {
         type: 'split',
         taskId: 'id:src-clean',
-        mode: 'siblings',
         parts: [
           { id: 'part-1', title: 'Part One', criteria: '- Done 1' },
           { id: 'part-2', title: 'Part Two', criteria: '- Done 2' },
         ],
-        redirects: [{ taskId: 'id:downstream', partIds: ['part-1', 'part-2'] }],
       },
       { previewHash: splitPreview.previewHash }
     );
@@ -2694,7 +2639,6 @@ describe('org-task-editor (workflow-v1 direct body description)', () => {
     const childSplitPreview = planOrgTaskMutation(source, filePath, {
       type: 'split',
       taskId: 'id:container-1',
-      mode: 'children',
       parts: [
         { id: 'c1', title: 'Child A', description: '- Desc A', criteria: '- Crit A' },
         { id: 'c2', title: 'Child B', description: '- Desc B', criteria: '- Crit B' },
@@ -2706,7 +2650,6 @@ describe('org-task-editor (workflow-v1 direct body description)', () => {
       {
         type: 'split',
         taskId: 'id:container-1',
-        mode: 'children',
         parts: [
           { id: 'c1', title: 'Child A', description: '- Desc A', criteria: '- Crit A' },
           { id: 'c2', title: 'Child B', description: '- Desc B', criteria: '- Crit B' },
@@ -2718,32 +2661,31 @@ describe('org-task-editor (workflow-v1 direct body description)', () => {
     expect(parsedAfterChildSplit.tasks[1].task.description).toBe('- Desc A');
     expect(parsedAfterChildSplit.tasks[2].task.description).toBe('- Desc B');
 
-    const siblingPreview = planOrgTaskMutation(childSplitApplied.nextContent, filePath, {
+    const secondPreview = planOrgTaskMutation(childSplitApplied.nextContent, filePath, {
       type: 'split',
       taskId: 'id:splittable-1',
-      mode: 'siblings',
       parts: [
-        { id: 's1', title: 'Sibling A', description: 'Sib body A', criteria: '- Sib A' },
-        { id: 's2', title: 'Sibling B', description: 'Sib body B', criteria: '- Sib B' },
+        { id: 's1', title: 'Work A', description: 'Work body A', criteria: '- Work A' },
+        { id: 's2', title: 'Work B', description: 'Work body B', criteria: '- Work B' },
       ],
     });
-    expect(siblingPreview.nextContent).not.toMatch(/^\*+\s+Description\b/m);
-    const siblingApplied = await applyOrgTaskMutation(
+    expect(secondPreview.nextContent).not.toMatch(/^\*+\s+Description\b/m);
+    const secondApplied = await applyOrgTaskMutation(
       filePath,
       {
         type: 'split',
         taskId: 'id:splittable-1',
-        mode: 'siblings',
         parts: [
-          { id: 's1', title: 'Sibling A', description: 'Sib body A', criteria: '- Sib A' },
-          { id: 's2', title: 'Sibling B', description: 'Sib body B', criteria: '- Sib B' },
+          { id: 's1', title: 'Work A', description: 'Work body A', criteria: '- Work A' },
+          { id: 's2', title: 'Work B', description: 'Work body B', criteria: '- Work B' },
         ],
       },
-      { previewHash: siblingPreview.previewHash }
+      { previewHash: secondPreview.previewHash }
     );
-    const parsedAfterSiblingSplit = parseOrgTasksDocument(siblingApplied.nextContent, filePath);
-    expect(parsedAfterSiblingSplit.tasks[3].task.description).toBe('Sib body A');
-    expect(parsedAfterSiblingSplit.tasks[4].task.description).toBe('Sib body B');
+    const parsedAfterSecondSplit = parseOrgTasksDocument(secondApplied.nextContent, filePath);
+    expect(parsedAfterSecondSplit.tasks[3].task.description).toBe('Split me cleanly.');
+    expect(parsedAfterSecondSplit.tasks[4].task.description).toBe('Work body A');
+    expect(parsedAfterSecondSplit.tasks[5].task.description).toBe('Work body B');
 
     for (const legacyHeading of ['Description', '描述', '验收标准', '验收结果']) {
       const legacyPath = path.join(tempDir, `legacy-${legacyHeading}.org`);
@@ -3945,7 +3887,7 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
         ':RECORDED_AT: 2026-12-03T00:00:00.000Z',
         ':END:',
         'Upstream verified.',
-        '* DOING Complex Feature',
+        '* TODO Complex Feature',
         ':PROPERTIES:',
         ':ID: orig-id',
         ':DEPENDS_ON: up-1',
@@ -3982,7 +3924,6 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     const splitMutation = {
       type: 'split' as const,
       taskId: 'id:orig-id',
-      mode: 'children' as const,
       parts: [
         {
           id: 'part-1',
@@ -4003,10 +3944,11 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     const preview = planOrgTaskMutation(initial, filePath, splitMutation);
     const childIds = preview.details.newTaskIds as string[];
     const parentTaskId = preview.details.parentTaskId as string;
+    const acceptanceTaskId = preview.details.acceptanceTaskId as string;
     expect(childIds).toHaveLength(2);
-    expect(parentTaskId).toBeTruthy();
-    expect(parentTaskId).not.toBe('orig-id');
-    expect(preview.details.acceptanceTaskId).toBe('orig-id');
+    expect(parentTaskId).toBe('orig-id');
+    expect(acceptanceTaskId).toBeTruthy();
+    expect(acceptanceTaskId).not.toBe('orig-id');
 
     const committed = await applyOrgTaskMutation(filePath, splitMutation, {
       previewHash: preview.previewHash,
@@ -4021,51 +3963,51 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     expect(updated).toContain('\r\n** Literal inside code block\r\n');
 
     const doc = parseOrgTasksDocument(updated, filePath);
-    const parentTask = doc.tasks.find((entry) => entry.task.id === parentTaskId)!;
+    const parentTask = doc.tasks.find((entry) => entry.task.id === 'orig-id')!;
     const part1Task = doc.tasks.find((entry) => entry.task.id === childIds[0])!;
     const part2Task = doc.tasks.find((entry) => entry.task.id === childIds[1])!;
-    const acceptanceTask = doc.tasks.find((entry) => entry.task.id === 'orig-id')!;
+    const acceptanceTask = doc.tasks.find((entry) => entry.task.id === acceptanceTaskId)!;
     const downstreamTask = doc.tasks.find((entry) => entry.task.id === 'downstream')!;
 
     expect(parentTask.task).toMatchObject({
       state: 'TODO',
       title: 'Complex Feature',
       dependencies: ['up-1'],
-      description: '',
+      description: 'Direct prose for overall verification',
       criteria: '',
     });
+    expect(parentTask.task.evidence).toContain('[FAIL] 2026-12-03T00:05:00.000Z First pass attempt failed');
+    expect(parentTask.task.custom.map((section) => section.title)).toEqual([
+      'Historical Evidence',
+      'Notes',
+    ]);
+    expect(parentTask.propertyDrawer?.properties).toContainEqual(
+      expect.objectContaining({ key: 'OWNER', value: 'core-team' })
+    );
     expect(part1Task.task).toMatchObject({
-      parentId: parentTaskId,
+      parentId: 'orig-id',
       state: 'TODO',
       description: 'Core direct body prose',
       criteria: '- Core unit tests pass',
       dependencies: [],
     });
     expect(part2Task.task).toMatchObject({
-      parentId: parentTaskId,
+      parentId: 'orig-id',
       state: 'TODO',
       description: 'Integration direct body prose',
       criteria: '- Wiring tests pass',
       dependencies: [childIds[0]],
     });
     expect(acceptanceTask.task).toMatchObject({
-      parentId: parentTaskId,
+      parentId: 'orig-id',
+      acceptanceFor: 'orig-id',
       state: 'TODO',
-      title: 'Complex Feature',
-      description: 'Direct prose for overall verification',
       dependencies: childIds,
     });
-    expect(acceptanceTask.task.evidence).toContain('[FAIL] 2026-12-03T00:05:00.000Z First pass attempt failed');
-    expect(acceptanceTask.task.custom.map((section) => section.title)).toEqual([
-      'Historical Evidence',
-      'Notes',
-    ]);
-    expect(acceptanceTask.propertyDrawer?.properties).toContainEqual(
-      expect.objectContaining({ key: 'OWNER', value: 'core-team' })
-    );
+    expect(acceptanceTask.task.evidence).toBeUndefined();
     expect(downstreamTask.task.dependencies).toEqual(['orig-id']);
 
-    // Graph evaluation has zero cycles/diagnostics and walks part-1 -> part-2 -> orig-id -> downstream.
+    // Graph evaluation has zero cycles/diagnostics and walks part-1 -> part-2 -> acceptanceTaskId -> downstream.
     const initialGraph = evaluateOrgTaskExecution(doc);
     expect(initialGraph.diagnostics).toEqual([]);
     expect(initialGraph.cycleEdges).toEqual([]);
@@ -4075,8 +4017,8 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     });
     expect(evaluateOrgTasksReadiness(doc, initialGraph).ready).toBe(false);
 
-    // Complete part-1, part-2, acceptance (orig-id), and downstream sequentially; verify readiness becomes true.
-    for (const id of [childIds[0], childIds[1], 'orig-id', 'downstream'] as const) {
+    // Complete part-1, part-2, acceptanceTaskId, and downstream sequentially; verify readiness becomes true.
+    for (const id of [childIds[0], childIds[1], acceptanceTaskId, 'downstream'] as const) {
       await applyOrgTaskMutation(filePath, { type: 'edit', taskId: `id:${id}`, driver: 'driver-1' });
       await applyOrgTaskMutation(filePath, { type: 'start', taskId: `id:${id}` });
       await applyOrgTaskMutation(filePath, { type: 'submit', taskId: `id:${id}` });
@@ -4090,7 +4032,7 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     expect(finalReadiness.verifiedDoneCount).toBe(5);
     expect(finalReadiness.parents).toEqual([
       expect.objectContaining({
-        taskId: parentTaskId,
+        taskId: 'orig-id',
         delivered: true,
         closed: true,
       }),
@@ -4118,7 +4060,7 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
       ':ID: outer-parent',
       ':DEPENDS_ON: up-root',
       ':END:',
-      '** DOING Nested With History',
+      '** TODO Nested With History',
       ':PROPERTIES:',
       ':ID: nested-leaf',
       ':END:',
@@ -4133,7 +4075,6 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     const cleanPreview = planOrgTaskMutation(content, filePath, {
       type: 'split',
       taskId: 'id:clean-leaf',
-      mode: 'children',
       parts: [
         { id: 'c1', title: 'Child A', criteria: '- Crit A' },
         { id: 'c2', title: 'Child B', criteria: '- Crit B' },
@@ -4147,7 +4088,6 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
       {
         type: 'split',
         taskId: 'id:clean-leaf',
-        mode: 'children',
         parts: [
           { id: 'c1', title: 'Child A', criteria: '- Crit A' },
           { id: 'c2', title: 'Child B', criteria: '- Crit B' },
@@ -4163,23 +4103,24 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     expect(cleanChildren).toHaveLength(2);
     expect(cleanParent.task.description).toBe('Summary prose only');
 
-    // Now split nested-leaf under outer-parent (level 2 -> parent level 2, children + acceptance at level 3).
+    // Now split nested-leaf under outer-parent (level 2 -> parent stays level 2, children + acceptance at level 3).
     const nestedPreview = planOrgTaskMutation(afterClean, filePath, {
       type: 'split',
       taskId: 'id:nested-leaf',
-      mode: 'children',
       parts: [
         { id: 'n1', title: 'Sub One', criteria: '- Sub 1' },
         { id: 'n2', title: 'Sub Two', criteria: '- Sub 2', dependsOn: ['n1'] },
       ],
     });
-    expect(nestedPreview.details.acceptanceTaskId).toBe('nested-leaf');
+    expect(nestedPreview.details.parentTaskId).toBe('nested-leaf');
+    const nestedAcceptId = nestedPreview.details.acceptanceTaskId as string;
+    expect(nestedAcceptId).toBeTruthy();
+    expect(nestedAcceptId).not.toBe('nested-leaf');
     await applyOrgTaskMutation(
       filePath,
       {
         type: 'split',
         taskId: 'id:nested-leaf',
-        mode: 'children',
         parts: [
           { id: 'n1', title: 'Sub One', criteria: '- Sub 1' },
           { id: 'n2', title: 'Sub Two', criteria: '- Sub 2', dependsOn: ['n1'] },
@@ -4189,13 +4130,13 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     );
 
     const finalDoc = parseOrgTasksDocument(await nodeFs.readFile(filePath, 'utf-8'), filePath);
-    const newParentId = nestedPreview.details.parentTaskId as string;
-    const nestedParent = finalDoc.tasks.find((entry) => entry.task.id === newParentId)!;
-    const nestedAcceptance = finalDoc.tasks.find((entry) => entry.task.id === 'nested-leaf')!;
+    const nestedParent = finalDoc.tasks.find((entry) => entry.task.id === 'nested-leaf')!;
+    const nestedAcceptance = finalDoc.tasks.find((entry) => entry.task.id === nestedAcceptId)!;
     expect(nestedParent.level).toBe(2);
     expect(nestedParent.task.parentId).toBe('outer-parent');
     expect(nestedAcceptance.level).toBe(3);
-    expect(nestedAcceptance.task.parentId).toBe(newParentId);
+    expect(nestedAcceptance.task.parentId).toBe('nested-leaf');
+    expect(nestedAcceptance.task.acceptanceFor).toBe('nested-leaf');
     expect(nestedAcceptance.task.state).toBe('TODO');
     expect(evaluateOrgTaskExecution(finalDoc).diagnostics).toEqual([]);
   });
@@ -4206,7 +4147,7 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
       '\uFEFF' +
       [
         leafHeader,
-        '* DOING Split Target',
+        '* TODO Split Target',
         ':PROPERTIES:',
         ':ID: target-1',
         ':END:',
@@ -4237,7 +4178,6 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
       planOrgTaskMutation(initial, filePath, {
         type: 'split',
         taskId: 'id:target-1',
-        mode: 'children',
         parts: [
           { id: 'part-1', title: 'First', criteria: '- C1', dependsOn: ['part-2'] },
           { id: 'part-2', title: 'Second', criteria: '- C2' },
@@ -4246,13 +4186,12 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     ).toThrow(OrgTaskEditError);
     expect(Buffer.compare(await nodeFs.readFile(filePath), initialBytes)).toBe(0);
 
-    // Part depending on target-1 (acceptance leaf) introduces a cycle with acceptance leaf depending on parts.
+    // Part depending on target-1 (parent) introduces a cycle.
     let cycleError: unknown;
     try {
       planOrgTaskMutation(initial, filePath, {
         type: 'split',
         taskId: 'id:target-1',
-        mode: 'children',
         parts: [
           { id: 'part-1', title: 'First', criteria: '- C1', dependsOn: ['id:target-1'] },
           { id: 'part-2', title: 'Second', criteria: '- C2' },
@@ -4265,37 +4204,23 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
     expect((cycleError as OrgTaskEditError).diagnostic.code).toBe('dependency_cycle');
     expect(Buffer.compare(await nodeFs.readFile(filePath), initialBytes)).toBe(0);
 
-    // Missing preview rejects commit without writing; unexpected redirect on children mode fails preview cleanly.
+    // Missing preview rejects commit without writing.
     await expect(
       applyOrgTaskMutation(filePath, {
         type: 'split',
         taskId: 'id:target-1',
-        mode: 'children',
         parts: [
           { id: 'part-1', title: 'First', criteria: '- C1' },
           { id: 'part-2', title: 'Second', criteria: '- C2' },
         ],
       })
     ).rejects.toMatchObject({ diagnostic: { code: 'split_preview_required' } });
-    expect(() =>
-      planOrgTaskMutation(initial, filePath, {
-        type: 'split',
-        taskId: 'id:target-1',
-        mode: 'children',
-        parts: [
-          { id: 'part-1', title: 'First', criteria: '- C1' },
-          { id: 'part-2', title: 'Second', criteria: '- C2' },
-        ],
-        redirects: [{ taskId: 'id:down-1', partIds: ['part-1'] }],
-      })
-    ).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: 'unexpected_split_redirect' }) }));
     expect(Buffer.compare(await nodeFs.readFile(filePath), initialBytes)).toBe(0);
 
     // Lock-held concurrent completion blocks pending split without losing history.
     const validMutation = {
       type: 'split' as const,
       taskId: 'id:target-1',
-      mode: 'children' as const,
       parts: [
         { id: 'part-1', title: 'First', criteria: '- C1' },
         { id: 'part-2', title: 'Second', criteria: '- C2' },
@@ -4311,7 +4236,7 @@ describe('org-task-editor (workflow-v1 split preserving acceptance identity)', (
       previewHash: validPreview.previewHash,
       lockTimeoutMs: 5000,
     });
-    const completedUnderLock = initial.replace('* DOING Split Target', '* DONE Split Target');
+    const completedUnderLock = initial.replace('* TODO Split Target', '* DONE Split Target');
     try {
       await nodeFs.writeFile(filePath, Buffer.from(completedUnderLock, 'utf-8'));
     } finally {
@@ -4456,7 +4381,6 @@ describe('org-task-editor (unified commit graph refresh for structural writes)',
       mutation: {
         type: 'split',
         taskId: 'id:leaf-3',
-        mode: 'children',
         parts: [
           { id: 's-1', title: 'Sub A', criteria: 'C-A' },
           { id: 's-2', title: 'Sub B', criteria: 'C-B', dependsOn: ['s-1'] },
