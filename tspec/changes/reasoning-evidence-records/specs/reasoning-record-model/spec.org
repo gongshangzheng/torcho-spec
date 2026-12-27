@@ -81,7 +81,7 @@
 - *THEN* 校验报告关系类型不合法并拒绝，不解析为有效依赖
 
 *** Scenario: 未复核异常不能声明反证
-- *GIVEN* 类型为 ~anomaly~ 的 ~OBS~ 已写入但没有新 ~HYP~ 通过 ~:FROM:~ 引用它
+- *GIVEN* 类型为 ~anomaly~ 的 ~OBS~ 已写入但尚未获得 ~:REVIEW_OF:~ 指向它的独立 ~review_confirmed~ ~JUDGMENT~
 - *WHEN* 该 OBS 声明有效 REFUTES 或查询尝试用它派生反证
 - *THEN* 系统报告异常尚未复核成立并拒绝；待复核 OBS 本身保留，不强制生成 HYP
 

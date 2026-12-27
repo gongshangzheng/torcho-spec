@@ -53,7 +53,7 @@ describe('global defaultSchema configuration', () => {
     expect(res.exitCode).toBe(0);
 
     const configYaml = fs.readFileSync(
-      path.join(projectDir, 'openspec', 'config.yaml'),
+      path.join(projectDir, 'tspec', 'config.yaml'),
       'utf-8'
     );
     expect(configYaml).toContain('schema: spec-driven-org');
@@ -63,22 +63,22 @@ describe('global defaultSchema configuration', () => {
     setGlobalDefaultSchema('spec-driven-org');
 
     const implicitProject = path.join(tempDir, 'implicit-project');
-    fs.mkdirSync(path.join(implicitProject, 'openspec'), { recursive: true });
+    fs.mkdirSync(path.join(implicitProject, 'tspec'), { recursive: true });
     const implicitRes = await runCLI(['change', 'new', 'org-by-global', '--clarified'], {
       cwd: implicitProject,
       env,
     });
     expect(implicitRes.exitCode).toBe(0);
     const implicitMeta = fs.readFileSync(
-      path.join(implicitProject, 'openspec', 'changes', 'org-by-global', '.tspec.yaml'),
+      path.join(implicitProject, 'tspec', 'changes', 'org-by-global', '.tspec.yaml'),
       'utf-8'
     );
     expect(implicitMeta).toContain('schema: spec-driven-org');
 
     const explicitProject = path.join(tempDir, 'explicit-project');
-    fs.mkdirSync(path.join(explicitProject, 'openspec'), { recursive: true });
+    fs.mkdirSync(path.join(explicitProject, 'tspec'), { recursive: true });
     fs.writeFileSync(
-      path.join(explicitProject, 'openspec', 'config.yaml'),
+      path.join(explicitProject, 'tspec', 'config.yaml'),
       'schema: spec-driven\n'
     );
 
@@ -88,7 +88,7 @@ describe('global defaultSchema configuration', () => {
     });
     expect(projectRes.exitCode).toBe(0);
     const projectMeta = fs.readFileSync(
-      path.join(explicitProject, 'openspec', 'changes', 'md-by-project', '.tspec.yaml'),
+      path.join(explicitProject, 'tspec', 'changes', 'md-by-project', '.tspec.yaml'),
       'utf-8'
     );
     expect(projectMeta).toContain('schema: spec-driven');
@@ -99,7 +99,7 @@ describe('global defaultSchema configuration', () => {
     );
     expect(cliOverrideRes.exitCode).toBe(0);
     const cliOverrideMeta = fs.readFileSync(
-      path.join(explicitProject, 'openspec', 'changes', 'org-by-flag', '.tspec.yaml'),
+      path.join(explicitProject, 'tspec', 'changes', 'org-by-flag', '.tspec.yaml'),
       'utf-8'
     );
     expect(cliOverrideMeta).toContain('schema: spec-driven-org');
@@ -125,12 +125,12 @@ describe('global defaultSchema configuration', () => {
 
     await ensureOpenSpecRoot(storeRoot);
     const configYaml = fs.readFileSync(
-      path.join(storeRoot, 'openspec', 'config.yaml'),
+      path.join(storeRoot, 'tspec', 'config.yaml'),
       'utf-8'
     );
     expect(configYaml).toContain('schema: spec-driven-org');
 
-    const bareChangeDir = path.join(tempDir, 'bare-project', 'openspec', 'changes', 'demo');
+    const bareChangeDir = path.join(tempDir, 'bare-project', 'tspec', 'changes', 'demo');
     fs.mkdirSync(bareChangeDir, { recursive: true });
     expect(resolveSchemaForChange(bareChangeDir)).toBe('spec-driven-org');
   });
