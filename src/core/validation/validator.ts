@@ -1681,6 +1681,32 @@ export class Validator {
       if (policy && !['reject', 'pause'].includes(policy)) {
         fail('AUTHORIZATION_NEEDS', 'authorization needs policy must be reject or pause');
       }
+      const nonAuthorizingSources = new Set([
+        'known_information',
+        'known-information',
+        'evidence',
+        'decisions.yaml',
+        'decisions',
+        'decision',
+        'approver',
+        'agent',
+        'obs',
+        'conc',
+        'lemma',
+        'judgment',
+        'reasoning',
+        'test',
+      ]);
+      const authSource = /(?:^|[;,])\s*authorization_source(?:=|:)\s*([^;,]+)/i
+        .exec(authorization)?.[1]
+        ?.trim()
+        .toLowerCase();
+      if (authSource && nonAuthorizingSources.has(authSource)) {
+        fail(
+          'AUTHORIZATION_NEEDS',
+          'facts, evidence, agent declarations, and tspec decisions.yaml records do not grant execution authorization; reference torcho-core or a trusted approval channel'
+        );
+      }
     }
     if (has('ACCEPTANCE') && !/(?:^|[;,])\s*(?:verify|check|scenario)(?:=|:)\s*\S/i.test(value('ACCEPTANCE')!)) {
       fail('ACCEPTANCE', 'acceptance needs a verify= or check= reference');

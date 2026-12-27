@@ -318,6 +318,7 @@ export function formatStatusText(
     ...(options.storeId ? { storeId: options.storeId } : {}),
     ...(status.pendingDecision ? { pendingDecision: status.pendingDecision } : {}),
     ...(status.researchBlocker ? { researchBlocker: status.researchBlocker } : {}),
+    ...(status.reviewBlocker ? { reviewBlocker: status.reviewBlocker } : {}),
   });
 
   if (status.isPlanningComplete || nextStep) {
@@ -329,7 +330,9 @@ export function formatStatusText(
   }
 
   if (nextStep) {
-    lines.push(`Next: ${status.pendingDecision || status.researchBlocker ? nextStep.sentence : nextStep.command}`);
+    lines.push(
+      `Next: ${status.pendingDecision || status.researchBlocker || status.reviewBlocker ? nextStep.sentence : nextStep.command}`
+    );
   }
 
   return lines.join('\n');

@@ -37,6 +37,13 @@ export interface ResearchReverificationBlocker {
   readonly reasons: readonly string[];
 }
 
+export interface ReviewConfirmationBlocker {
+  readonly subject: 'proposal' | 'spec';
+  readonly status: 'expired' | 'unconfirmed';
+  readonly currentHash: string;
+  readonly previousHash?: string;
+}
+
 export interface ChangeNextStepsInput {
   changeName: string;
   artifactStatuses: ChangeStatusPolicyArtifact[];
@@ -47,6 +54,8 @@ export interface ChangeNextStepsInput {
   pendingDecision?: PendingDecision;
   /** Active reverification/invalidated closure blocker on declared CONC/Answer roots. */
   researchBlocker?: ResearchReverificationBlocker;
+  /** Expired or missing review confirmation; process record only, never grants execution authorization. */
+  reviewBlocker?: ReviewConfirmationBlocker;
 }
 
 export interface ActionContextInput {
@@ -142,6 +151,9 @@ export function resolveNextStep(input: ChangeNextStepsInput): ChangeNextStep | u
   if (input.researchBlocker) {
     return researchBlockerStep(input.researchBlocker, storeFlag);
   }
+  if (input.reviewBlocker) {
+    return reviewBlockerStep(input.changeName, input.reviewBlocker, storeFlag);
+  }
 
   const readyArtifact = input.artifactStatuses.find((artifact) => artifact.status === 'ready');
 
@@ -159,6 +171,22 @@ export function resolveNextStep(input: ChangeNextStepsInput): ChangeNextStep | u
   }
 
   return undefined;
+}
+
+function reviewBlockerStep(
+  changeName: string,
+  blocker: ReviewConfirmationBlocker,
+  storeFlag: string
+): ChangeNextStep {
+  const command = `tspec decide --change "${changeName}"${storeFlag} --pending`;
+  const detail =
+    blocker.status === 'expired'
+      ? `Review confirmation for ${blocker.subject} is expired (${blocker.previousHash ?? 'previous'} -> ${blocker.currentHash})`
+      : `Review confirmation is required for ${blocker.subject} (${blocker.currentHash})`;
+  return {
+    command,
+    sentence: `${detail}; process records do not grant execution authorization. Run ${command} to record a confirmation.`,
+  };
 }
 
 function researchBlockerStep(
