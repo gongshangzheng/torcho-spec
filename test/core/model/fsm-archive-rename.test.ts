@@ -126,4 +126,72 @@ describe('archive-time FSM UUID rename publication and deferred rewrites', () =>
       planFsmPromotions(changeA, fsmsDir, { openspecDir: path.join(root, 'tspec') })
     ).rejects.toThrow(/already belongs to UUID/);
   });
+
+  it('rejects promoting an FSM that drops an event still called by an existing global peer', async () => {
+    const oldAgent = [
+      '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+      `%% id: ${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Running',
+      '  Running --> Ended : HeadEnded',
+      '  Ended --> [*]',
+      '',
+    ].join('\n');
+    const globalNode = [
+      '%% tspec-fsm: mode=full slug=node lifecycle=terminating',
+      `%% id: ${NODE_UUID}`,
+      `%% ref: agent=${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Active',
+      '  Active --> Done : Finish / agent.HeadEnded',
+      '  Done --> [*]',
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(fsmsDir, 'agent.mmd'), oldAgent);
+    await fs.writeFile(path.join(fsmsDir, 'node.mmd'), globalNode);
+
+    const droppedEventAgent = oldAgent.replace('HeadEnded', 'Stopped');
+    await fs.writeFile(path.join(changeA, 'fsms', 'agent.mmd'), droppedEventAgent);
+
+    await expect(
+      planFsmPromotions(changeA, fsmsDir, { openspecDir: path.join(root, 'tspec') })
+    ).rejects.toThrow(/undeclared event "HeadEnded" on FSM "agent"/);
+    expect(await fs.readFile(path.join(fsmsDir, 'agent.mmd'), 'utf-8')).toBe(oldAgent);
+    expect(await fs.readFile(path.join(fsmsDir, 'node.mmd'), 'utf-8')).toBe(globalNode);
+  });
+
+  it('rejects promoting a renamed FSM that also drops an event still called by an existing global peer', async () => {
+    const oldAgent = [
+      '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+      `%% id: ${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Running',
+      '  Running --> Ended : HeadEnded',
+      '  Ended --> [*]',
+      '',
+    ].join('\n');
+    const globalNode = [
+      '%% tspec-fsm: mode=full slug=node lifecycle=terminating',
+      `%% id: ${NODE_UUID}`,
+      `%% ref: agent=${AGENT_UUID}`,
+      'stateDiagram-v2',
+      '  [*] --> Active',
+      '  Active --> Done : Finish / agent.HeadEnded',
+      '  Done --> [*]',
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(fsmsDir, 'agent.mmd'), oldAgent);
+    await fs.writeFile(path.join(fsmsDir, 'node.mmd'), globalNode);
+
+    const renamedAndDropped = oldAgent
+      .replace('slug=agent', 'slug=subagent')
+      .replace('HeadEnded', 'Stopped');
+    await fs.writeFile(path.join(changeA, 'fsms', 'subagent.mmd'), renamedAndDropped);
+
+    await expect(
+      planFsmPromotions(changeA, fsmsDir, { openspecDir: path.join(root, 'tspec') })
+    ).rejects.toThrow(/undeclared event "HeadEnded" on FSM "subagent"/);
+    expect(await fs.readFile(path.join(fsmsDir, 'agent.mmd'), 'utf-8')).toBe(oldAgent);
+    expect(await fs.readFile(path.join(fsmsDir, 'node.mmd'), 'utf-8')).toBe(globalNode);
+  });
 });

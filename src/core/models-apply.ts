@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs, type Dirent } from 'node:fs';
 import path from 'node:path';
 import {
+  checkCrossMachineCalls,
   formatFsmEdgeMatchKey,
   getFsmEdgeMatchKey,
   isValidFsmSlug,
@@ -705,6 +706,7 @@ export async function planFsmPromotions(
   const discovered = await discoverChangeFsmFiles(changeDir);
   const plans: FsmPromotionPlan[] = [];
   const globalById = new Map<string, { slug: string; filePath: string; content: string }>();
+  const globalEntries = new Map<string, { filePath: string; content: string }>();
 
   if (options?.pathApi === undefined) {
     let entries: Dirent[];
@@ -719,6 +721,8 @@ export async function planFsmPromotions(
       const fullPath = path.join(fsmsDir, entry.name);
       const raw = await fs.readFile(fullPath, 'utf-8');
       const parsed = parseStateMachineModel(raw, { filePath: fullPath });
+      const entrySlug = parsed.model.metadata.slug ?? path.basename(entry.name, '.mmd');
+      globalEntries.set(entrySlug, { filePath: fullPath, content: raw });
       if (parsed.model.metadata.id && parsed.model.metadata.slug) {
         globalById.set(parsed.model.metadata.id, {
           slug: parsed.model.metadata.slug,
@@ -824,6 +828,45 @@ export async function planFsmPromotions(
       ...(renamedFromSlug ? { renamedFromSlug } : {}),
       ...(renamedFromPath ? { renamedFromPath } : {}),
     });
+  }
+
+  if (options?.pathApi === undefined && plans.length > 0) {
+    const composed = new Map(globalEntries);
+    for (const plan of plans) {
+      if (plan.renamedFromSlug && plan.machineId) {
+        composed.delete(plan.renamedFromSlug);
+        for (const [peerSlug, peer] of composed.entries()) {
+          if (peerSlug === plan.slug) continue;
+          const rewritten = rewriteFsmRefInContent(
+            peer.content,
+            plan.renamedFromSlug,
+            plan.slug,
+            plan.machineId
+          );
+          if (rewritten.changed) {
+            composed.set(peerSlug, { filePath: peer.filePath, content: rewritten.content });
+          }
+        }
+      }
+      composed.set(plan.slug, {
+        filePath: plan.relativeSourcePath,
+        content: plan.content.toString('utf-8'),
+      });
+    }
+    const composedModels = [...composed.values()].map(
+      (entry) => parseStateMachineModel(entry.content, { filePath: entry.filePath }).model
+    );
+    const crossIssues = checkCrossMachineCalls(composedModels).filter(
+      (issue) => issue.level === 'ERROR'
+    );
+    if (crossIssues.length > 0) {
+      const detail = crossIssues
+        .map((issue) => `${issue.path}${issue.line ? `:${issue.line}` : ''}: ${issue.message}`)
+        .join('; ');
+      throw new Error(
+        `Cannot promote FSM(s) because composed cross-machine calls fail validation: ${detail}`
+      );
+    }
   }
 
   return plans;
