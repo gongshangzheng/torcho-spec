@@ -168,7 +168,7 @@ Independent verification by auth-gaps-verifier on HEAD/main d840de8e (commit b02
 :RECORDER: auth-gaps-verifier
 :END:
 Accepted by auth-gaps-verifier after independent verification.
-* VERIFY 工作流、Skill 与 instructions 引导更新
+* DONE 工作流、Skill 与 instructions 引导更新
 :PROPERTIES:
 :ID: 807f9523-0e1b-45c0-883e-3326ea21ce81
 :HANDLE: workflow-skill-instruction-guidance
@@ -188,7 +188,28 @@ Accepted by auth-gaps-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:20:07.294Z
 :END:
 Updated src/core/org-authoring-guidance.ts HUMAN_REVIEW_GUIDANCE to explicitly state that clarification dialogue is Agent guidance, not machine-enforced (matching schemas/spec-driven-org/schema.yaml:14), alongside clarify-before-Change, one-requirement-many-Changes, Approach naming, version-bound confirmation, non-authorizing decisions.yaml, and MyConf boundary with no personal questionnaire fields. Regenerated skills/tspec/SKILL.md via ~pnpm generate:skills~, synced .agents/skills/tspec/SKILL.md, updated parity hashes via ~pnpm regen:parity-hashes~ (getOpsxProposeCommandTemplate, tspec), and added assertions in test/core/templates/review-template-guidance.test.ts. Verified on base d7e3306d: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, focused eslint exit 0, vitest passed across skill-templates-parity (36/36), skillssh-parity (3/3), review-template-guidance (17/17), review-authorization-gaps (7/7), and review-decisions (8/8), and ~tspec change validate human-decision-authorization-contract --strict --no-cache~ valid. Submitted to VERIFY for independent acceptance.
-* VERIFY 归档前确认版本校验与发布历史保留
+*** [PASS] 2026-12-27T02:21:22.959Z Independent verifier (hdac-final-verifier) pass on d6bed9d2 (be17e3f2)
+:PROPERTIES:
+:ID: c55b0206-67d4-41b9-8e1d-eb9ba314996e
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 94b0df6d429e9c27df3495fde8dbed3beeb08dc513d7881e22f0bd94c74e723c
+:RECORDED_AT: 2026-12-27T02:21:22.959Z
+:STAGE: independent
+:RECORDER: hdac-final-verifier
+:END:
+Independently verified human-decision-authorization-contract/807f9523 (commit be17e3f2 on origin/main d6bed9d2). Inspected src/core/org-authoring-guidance.ts, skills/tspec/SKILL.md, .agents/skills/tspec/SKILL.md, test/core/templates/review-template-guidance.test.ts, and test/core/templates/skill-templates-parity.test.ts (zero mocks). Confirmed HUMAN_REVIEW_GUIDANCE and published skills state clarification dialogue is Agent guidance not machine-enforced, clarify-before-Change, one-requirement-many-Changes, Approach naming, version-bound confirmation, non-authorizing decisions.yaml, and MyConf boundary with zero personal questionnaire fields. Verified: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, vitest passed skill-templates-parity (36/36), skillssh-parity (3/3), review-template-guidance (17/17), review-authorization-gaps (7/7), and review-decisions (8/8), and ~node bin/tspec.js change validate human-decision-authorization-contract --strict --no-cache~ valid.
+*** [PASS] 2026-12-27T02:21:27.957Z Accepted by hdac-final-verifier
+:PROPERTIES:
+:ID: a44bbeee-bf8f-4296-a876-ef2819fcf7e8
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 94b0df6d429e9c27df3495fde8dbed3beeb08dc513d7881e22f0bd94c74e723c
+:RECORDED_AT: 2026-12-27T02:21:27.957Z
+:RECORDER: hdac-final-verifier
+:END:
+Accepted by hdac-final-verifier after independent verification.
+* DONE 归档前确认版本校验与发布历史保留
 :PROPERTIES:
 :ID: cf01b4fb-6aa5-45de-9763-0d621386b64d
 :HANDLE: archive-version-history-retention
@@ -208,3 +229,24 @@ Updated src/core/org-authoring-guidance.ts HUMAN_REVIEW_GUIDANCE to explicitly s
 :RECORDED_AT: 2026-12-27T02:20:08.136Z
 :END:
 Exported readPendingDecision and readReviewBlocker from src/core/artifact-graph/instruction-loader.ts (single source of truth, zero duplication) and wired both into ArchiveCommand in src/core/archive.ts before finalizing archive. Narrowed ChangeMetadataError handling around readReviewBlocker so malformed .tspec.yaml files reach archive marker diagnostics instead of crashing early. Added unmocked CLI integration suite test/core/archive-review-contract.test.ts (5/5 passed) verifying: unconfirmed review_contract Change blocks archive without moving or creating acceptance files; expired proposal or spec confirmation hash blocks archive; pending decision blocks archive; confirmed review_contract Change archives cleanly, retains decisions.yaml byte-for-byte, and adds no acceptance* file; ordinary Change without review_contract or decisions.yaml still archives cleanly. Verified on base d7e3306d: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, focused eslint on src/core/archive.ts, src/core/artifact-graph/instruction-loader.ts, and src/core/org-authoring-guidance.ts exit 0, vitest archive-review-contract (5/5) and archive (305/305) passed, and ~tspec change validate human-decision-authorization-contract --strict --no-cache~ valid. Submitted to VERIFY for independent acceptance.
+*** [PASS] 2026-12-27T02:21:23.093Z Independent verifier (hdac-final-verifier) pass on d6bed9d2 (be17e3f2)
+:PROPERTIES:
+:ID: 76d52068-e9d5-4772-8250-28a53c764069
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: cb212638fc30ec841c668cf192025238d76a6d7668953f73708ef4bc3ad2767a
+:RECORDED_AT: 2026-12-27T02:21:23.093Z
+:STAGE: independent
+:RECORDER: hdac-final-verifier
+:END:
+Independently verified human-decision-authorization-contract/cf01b4fb (commit be17e3f2 on origin/main d6bed9d2). Inspected src/core/artifact-graph/instruction-loader.ts, src/core/archive.ts, and test/core/archive-review-contract.test.ts (zero mocks). Confirmed archive blocks pending decisions and unconfirmed/expired proposal or spec confirmations without moving directories or creating acceptance files, narrows ChangeMetadataError handling so malformed .tspec.yaml reaches archive marker checks, preserves decisions.yaml byte-for-byte on successful archive, and notes torcho-core or a trusted channel checks runtime permission. Verified: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, vitest passed archive-review-contract (5/5) and archive (305/305), and ~node bin/tspec.js change validate human-decision-authorization-contract --strict --no-cache~ valid.
+*** [PASS] 2026-12-27T02:21:32.457Z Accepted by hdac-final-verifier
+:PROPERTIES:
+:ID: 06455733-92aa-43e1-8678-5834cd49a9f0
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: cb212638fc30ec841c668cf192025238d76a6d7668953f73708ef4bc3ad2767a
+:RECORDED_AT: 2026-12-27T02:21:32.457Z
+:RECORDER: hdac-final-verifier
+:END:
+Accepted by hdac-final-verifier after independent verification.
