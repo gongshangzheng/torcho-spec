@@ -454,16 +454,11 @@ returned instead of signaling an error."
                         (setq emacs-enabled flow-bool)))))))))))))
     (list :store store :emacs-enabled emacs-enabled)))
 
-(defun openspec--planning-dir-p (dir)
-  "Return non-nil if DIR is a planning directory (not a store metadata dir)."
-  (and (file-directory-p dir)
-       (not (file-exists-p (expand-file-name ".openspec-store.yaml" dir)))))
-
 (defun openspec--has-planning-shape-p (root-dir)
   "Return non-nil if ROOT-DIR/tspec contains `specs' or `changes' dirs."
   (let ((tspec-dir (expand-file-name "tspec" root-dir)))
-    (or (openspec--planning-dir-p (expand-file-name "specs" tspec-dir))
-        (openspec--planning-dir-p (expand-file-name "changes" tspec-dir)))))
+    (or (file-directory-p (expand-file-name "specs" tspec-dir))
+        (file-directory-p (expand-file-name "changes" tspec-dir)))))
 
 (defun openspec--qualifying-openspec-root-p (dir)
   "Return non-nil if DIR contains a qualifying `tspec/' directory."

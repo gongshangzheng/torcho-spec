@@ -45,7 +45,7 @@ These commands invoke `tspec task ... --json` directly without a preview confirm
 - `openspec-task-delivery-summary` (`change`)
 - `openspec-edit-task` (`change task-id &rest args`)
 - `openspec-record-evidence` (`change task-id result body &optional summary recorded-at`)
-- `openspec-mark-done` (`change task-id`)
+- `openspec-mark-done` (`change task-id recorder &optional recorded-at`)
 - `openspec-reopen-task` (`change task-id &optional reason recorded-at`)
 
 ### Interactive Preview-Then-Confirm Structural Commands
