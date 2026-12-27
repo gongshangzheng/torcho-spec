@@ -10,7 +10,7 @@ describe('item discovery', () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-item-discovery-'));
-    changesDir = path.join(root, 'openspec', 'changes');
+    changesDir = path.join(root, 'tspec', 'changes');
     await fs.mkdir(changesDir, { recursive: true });
   });
 

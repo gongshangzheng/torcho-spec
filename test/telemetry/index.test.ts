@@ -64,7 +64,7 @@ describe('telemetry/index', () => {
    * opt-in, so "no opt-out present" is no longer an opt-in.
    */
   function resetTelemetrySignals() {
-    delete process.env.OPENSPEC_TELEMETRY;
+    delete process.env.TSPEC_TELEMETRY;
     delete process.env.DO_NOT_TRACK;
     delete process.env.CI;
   }
@@ -72,12 +72,12 @@ describe('telemetry/index', () => {
   /** Explicit opt-in through the environment, as an opted-in shell would. */
   function optInTelemetry() {
     resetTelemetrySignals();
-    process.env.OPENSPEC_TELEMETRY = '1';
+    process.env.TSPEC_TELEMETRY = '1';
   }
 
   /** Write an isolated global telemetry section for synchronous gate tests. */
   function writeTelemetryConfig(telemetry: Record<string, unknown>): void {
-    const configDir = path.join(tempDir, 'openspec');
+    const configDir = path.join(tempDir, 'tspec');
     fs.mkdirSync(configDir, { recursive: true });
     fs.writeFileSync(
       path.join(configDir, 'config.json'),
@@ -100,19 +100,19 @@ describe('telemetry/index', () => {
     });
 
     it.each(['1', 'true', 'YES', ' on '])(
-      'should be enabled for OPENSPEC_TELEMETRY=%s (explicit opt-in)',
+      'should be enabled for TSPEC_TELEMETRY=%s (explicit opt-in)',
       (value) => {
         resetTelemetrySignals();
-        process.env.OPENSPEC_TELEMETRY = value;
+        process.env.TSPEC_TELEMETRY = value;
         expect(isTelemetryEnabled()).toBe(true);
       }
     );
 
     it.each(['0', 'false', 'FALSE', ' no ', 'off', '', 'anything'])(
-      'should be disabled for OPENSPEC_TELEMETRY=%s (opt-in fails safe)',
+      'should be disabled for TSPEC_TELEMETRY=%s (opt-in fails safe)',
       (value) => {
         resetTelemetrySignals();
-        process.env.OPENSPEC_TELEMETRY = value;
+        process.env.TSPEC_TELEMETRY = value;
         expect(isTelemetryEnabled()).toBe(false);
       }
     );
@@ -187,9 +187,9 @@ describe('telemetry/index', () => {
       expect(isTelemetryEnabled()).toBe(true);
     });
 
-    it('should let OPENSPEC_TELEMETRY=0 win over telemetry.enabled true', () => {
+    it('should let TSPEC_TELEMETRY=0 win over telemetry.enabled true', () => {
       resetTelemetrySignals();
-      process.env.OPENSPEC_TELEMETRY = '0';
+      process.env.TSPEC_TELEMETRY = '0';
       writeTelemetryConfig({ enabled: true });
 
       expect(isTelemetryEnabled()).toBe(false);
@@ -213,7 +213,7 @@ describe('telemetry/index', () => {
 
     it('should return false when the global config file cannot be parsed', () => {
       resetTelemetrySignals();
-      const configDir = path.join(tempDir, 'openspec');
+      const configDir = path.join(tempDir, 'tspec');
       fs.mkdirSync(configDir, { recursive: true });
       fs.writeFileSync(path.join(configDir, 'config.json'), '{ invalid json }');
 
@@ -234,7 +234,7 @@ describe('telemetry/index', () => {
       // No disclosure, no network I/O, no identity: the file was never created.
       expect(consoleErrorSpy).not.toHaveBeenCalled();
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(fs.existsSync(path.join(tempDir, 'openspec', 'config.json'))).toBe(false);
+      expect(fs.existsSync(path.join(tempDir, 'tspec', 'config.json'))).toBe(false);
       const config = await getTelemetryConfig();
       expect(config.anonymousId).toBeUndefined();
       expect(config.noticeSeen).toBeUndefined();
@@ -255,7 +255,7 @@ describe('telemetry/index', () => {
 
   describe('maybeShowTelemetryNotice', () => {
     it('should not show notice when telemetry is disabled', async () => {
-      process.env.OPENSPEC_TELEMETRY = '0';
+      process.env.TSPEC_TELEMETRY = '0';
 
       await maybeShowTelemetryNotice();
 
@@ -277,7 +277,7 @@ describe('telemetry/index', () => {
       await maybeShowTelemetryNotice();
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('OpenSpec collects anonymous usage stats')
+        expect.stringContaining('torcho-spec collects anonymous usage stats')
       );
 
       // noticeSeen is now persisted: a second run stays quiet.
@@ -299,7 +299,7 @@ describe('telemetry/index', () => {
       await maybeShowTelemetryNotice();
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('OpenSpec collects anonymous usage stats')
+        expect.stringContaining('torcho-spec collects anonymous usage stats')
       );
     });
   });
@@ -317,7 +317,7 @@ describe('telemetry/index', () => {
     });
 
     it('should send nothing when telemetry is disabled', async () => {
-      process.env.OPENSPEC_TELEMETRY = '0';
+      process.env.TSPEC_TELEMETRY = '0';
 
       await trackCommand('test', '1.0.0');
       await shutdown();

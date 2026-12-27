@@ -23,7 +23,7 @@ describe('spec.md containment', () => {
   beforeEach(async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-spec-containment-'));
     projectDir = path.join(tempDir, 'repo');
-    specsRoot = path.join(projectDir, 'openspec', 'specs');
+    specsRoot = path.join(projectDir, 'tspec', 'specs');
     await fs.mkdir(path.join(specsRoot, 'login'), { recursive: true });
   });
 
@@ -113,7 +113,7 @@ describe('spec.md containment', () => {
     }
 
     itWithSymlinks('reaches the project from a change\'s delta specs', async () => {
-      const deltaSpecs = path.join(projectDir, 'openspec', 'changes', 'c1', 'specs');
+      const deltaSpecs = path.join(projectDir, 'tspec', 'changes', 'c1', 'specs');
       const linkPath = await linkedSpecUnder(
         deltaSpecs,
         path.join(projectDir, 'docs', 'shared-delta.md')
@@ -125,7 +125,7 @@ describe('spec.md containment', () => {
     itWithSymlinks('reaches the project from an archived change\'s delta specs', async () => {
       const deltaSpecs = path.join(
         projectDir,
-        'openspec',
+        'tspec',
         'changes',
         'archive',
         '2026-01-01-c1',
@@ -145,7 +145,7 @@ describe('spec.md containment', () => {
         // A store kept at `<somewhere>/openspec/my-store` must not hand out
         // `<somewhere>` as its boundary: only `openspec/specs` and
         // `openspec/changes` are planning roots.
-        const storeSpecs = path.join(tempDir, 'openspec', 'my-store', 'specs');
+        const storeSpecs = path.join(tempDir, 'tspec', 'my-store', 'specs');
         const linkPath = await linkedSpecUnder(
           storeSpecs,
           path.join(tempDir, 'elsewhere', 'login.md')
