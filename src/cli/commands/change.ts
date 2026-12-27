@@ -104,6 +104,63 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
     });
 
   change
+    .command('activate <slug>')
+    .description('Activate a validated planning change with a non-empty task tree')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, options?: { json?: boolean; store?: string }) => {
+      try {
+        const { changeActivateCommand } = await import('../../commands/change-lifecycle.js');
+        await changeActivateCommand(slug, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: null, state: null, root: null },
+          fallbackCode: 'activate_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  change
+    .command('abort <slug>')
+    .description('Abort an active change in place after confirming no tasks are executing')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, options?: { json?: boolean; store?: string }) => {
+      try {
+        const { changeAbortCommand } = await import('../../commands/change-lifecycle.js');
+        await changeAbortCommand(slug, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: null, state: null, root: null },
+          fallbackCode: 'abort_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  change
+    .command('reopen <slug>')
+    .description('Reopen an aborted change back to active after rechecking dependencies and validation')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (slug: string, options?: { json?: boolean; store?: string }) => {
+      try {
+        const { changeReopenCommand } = await import('../../commands/change-lifecycle.js');
+        await changeReopenCommand(slug, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: null, state: null, root: null },
+          fallbackCode: 'reopen_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  change
     .command('cancel <slug...>')
     .description('Cancel planning or aborted changes and move them to archive without publishing specs or FSMs')
     .option('--json', 'Output as JSON')
