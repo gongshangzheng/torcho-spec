@@ -45,7 +45,7 @@ describe('instruction-loader', () => {
       expect(template).toContain('## What Changes');
       expect(template).toContain('specs/<capability-path>/spec.md');
       expect(template).toContain('<existing-capability-path>');
-      expect(template).toContain('exact existing path under openspec/specs/');
+      expect(template).toContain('exact existing path under tspec/specs/');
     });
 
     // Artifacts inherit the template's opening line. Keep the Markdown title
