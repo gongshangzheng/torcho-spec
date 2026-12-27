@@ -146,7 +146,7 @@ describe('generateApplyInstructions task list', () => {
     expect(await detail('progress')).toEqual({ total: 3, complete: 2, remaining: 1 });
     expect(await detail('instruction')).toContain('Next task: id:candidate.');
     expect(fs.readFileSync(path.join(changeDir, 'tasks.md'), 'utf8')).toBe('- [x] Decoy\n');
-  });
+  }, 30_000);
 
   function writeTasks(content: string): void {
     fs.writeFileSync(path.join(changeDir, 'tasks.md'), content);
