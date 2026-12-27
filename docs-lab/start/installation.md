@@ -161,7 +161,7 @@ Each release has one file per computer:
 | Windows, arm64 | `tspec-windows-arm64.zip` |
 | Windows, x64 | `tspec-windows-x64.zip` |
 
-1. **Download** your file from the [latest release](https://github.com/Fission-AI/OpenSpec/releases/latest). Files are attached a few minutes after a release is published. If yours isn't listed yet, wait and reload, or take it from the previous release.
+1. **Download** your file from the [latest release](https://github.com/gongshangzheng/torcho-spec/releases/latest). Files are attached a few minutes after a release is published. If yours isn't listed yet, wait and reload, or take it from the previous release.
 2. **Unpack** it. In your terminal: `tar -xzf tspec-darwin-arm64.tar.gz`. On Windows, right-click the `.zip` and choose Extract All.
 3. **On macOS**, run `xattr -d com.apple.quarantine tspec` in the folder you unpacked to. macOS blocks files downloaded in a browser until you do.
 4. **Move** `tspec` into a folder on your PATH, such as `~/.local/bin`. On Windows, move `tspec.exe` into a folder on your user PATH, such as `%LOCALAPPDATA%\Programs\tspec`.
