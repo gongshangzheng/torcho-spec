@@ -30,6 +30,7 @@ import { FileSystemUtils } from '../utils/file-system.js';
 export const FSMS_DIR_NAME = 'fsms';
 export const LEGACY_MODELS_DIR_NAME = 'models';
 export const LEGACY_MODEL_FILENAME = 'model.mmd';
+const FSM_PROMOTION_LOCK_FILENAME = '.fsm-promote.lock';
 
 const TRANSIENT_RENAME_DELAYS_MS = [15, 30, 60] as const;
 const DELTA_SECTION_LINE_PATTERN = /^%%\s*(ADDED|MODIFIED|REMOVED)\s*$/;
@@ -60,6 +61,7 @@ export interface FsmPromotionPlan {
   machineId?: string;
   renamedFromSlug?: string;
   renamedFromPath?: string;
+  siblingSlugs?: string[];
 }
 
 export interface PlanModelPromotionOptions {
@@ -693,6 +695,111 @@ export async function validateChangeFsmFile(
   };
 }
 
+async function loadGlobalFsmEntries(
+  fsmsDir: string
+): Promise<{
+  globalEntries: Map<string, { filePath: string; content: string }>;
+  globalById: Map<string, { slug: string; filePath: string; content: string }>;
+}> {
+  const globalEntries = new Map<string, { filePath: string; content: string }>();
+  const globalById = new Map<string, { slug: string; filePath: string; content: string }>();
+  let entries: Dirent[];
+  try {
+    entries = await fs.readdir(fsmsDir, { withFileTypes: true });
+  } catch (error) {
+    if (!isErrorCode(error, 'ENOENT')) throw error;
+    entries = [];
+  }
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd')) continue;
+    const fullPath = path.join(fsmsDir, entry.name);
+    const raw = await fs.readFile(fullPath, 'utf-8');
+    const parsed = parseStateMachineModel(raw, { filePath: fullPath });
+    const entrySlug = parsed.model.metadata.slug ?? path.basename(entry.name, '.mmd');
+    globalEntries.set(entrySlug, { filePath: fullPath, content: raw });
+    if (parsed.model.metadata.id && parsed.model.metadata.slug) {
+      globalById.set(parsed.model.metadata.id, {
+        slug: parsed.model.metadata.slug,
+        filePath: fullPath,
+        content: raw,
+      });
+    }
+  }
+  return { globalEntries, globalById };
+}
+
+function assertComposedCrossCallsValid(
+  globalEntries: Map<string, { filePath: string; content: string }>,
+  plans: readonly FsmPromotionPlan[],
+  excludeSlugs: readonly string[] = []
+): void {
+  const composed = new Map(globalEntries);
+  for (const slug of excludeSlugs) {
+    composed.delete(slug);
+  }
+  for (const plan of plans) {
+    if (plan.renamedFromSlug && plan.machineId) {
+      composed.delete(plan.renamedFromSlug);
+      for (const [peerSlug, peer] of composed.entries()) {
+        if (peerSlug === plan.slug) continue;
+        const rewritten = rewriteFsmRefInContent(
+          peer.content,
+          plan.renamedFromSlug,
+          plan.slug,
+          plan.machineId
+        );
+        if (rewritten.changed) {
+          composed.set(peerSlug, { filePath: peer.filePath, content: rewritten.content });
+        }
+      }
+    }
+    composed.set(plan.slug, {
+      filePath: plan.relativeSourcePath,
+      content: plan.content.toString('utf-8'),
+    });
+  }
+  const composedModels = [...composed.values()].map(
+    (entry) => parseStateMachineModel(entry.content, { filePath: entry.filePath }).model
+  );
+  const crossIssues = checkCrossMachineCalls(composedModels).filter(
+    (issue) => issue.level === 'ERROR'
+  );
+  if (crossIssues.length > 0) {
+    const detail = crossIssues
+      .map((issue) => `${issue.path}${issue.line ? `:${issue.line}` : ''}: ${issue.message}`)
+      .join('; ');
+    throw new Error(
+      `Cannot promote FSM(s) because composed cross-machine calls fail validation: ${detail}`
+    );
+  }
+}
+
+async function withFsmPromotionLock<T>(
+  fsmsDir: string,
+  slug: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const lockPath = path.join(path.dirname(fsmsDir), FSM_PROMOTION_LOCK_FILENAME);
+  await fs.mkdir(path.dirname(lockPath), { recursive: true });
+  let handle;
+  try {
+    handle = await fs.open(lockPath, 'wx');
+  } catch (error) {
+    if (isErrorCode(error, 'EEXIST')) {
+      throw new Error(
+        `Cannot promote FSM "${slug}": exclusive promotion lock is already held at ${lockPath}.`
+      );
+    }
+    throw error;
+  }
+  try {
+    return await fn();
+  } finally {
+    await handle.close();
+    await fs.unlink(lockPath);
+  }
+}
+
 export async function planFsmPromotions(
   changeDir: string,
   fsmsDir: string,
@@ -705,32 +812,13 @@ export async function planFsmPromotions(
 
   const discovered = await discoverChangeFsmFiles(changeDir);
   const plans: FsmPromotionPlan[] = [];
-  const globalById = new Map<string, { slug: string; filePath: string; content: string }>();
-  const globalEntries = new Map<string, { filePath: string; content: string }>();
+  let globalById = new Map<string, { slug: string; filePath: string; content: string }>();
+  let globalEntries = new Map<string, { filePath: string; content: string }>();
 
   if (options?.pathApi === undefined) {
-    let entries: Dirent[];
-    try {
-      entries = await fs.readdir(fsmsDir, { withFileTypes: true });
-    } catch (error) {
-      if (!isErrorCode(error, 'ENOENT')) throw error;
-      entries = [];
-    }
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd')) continue;
-      const fullPath = path.join(fsmsDir, entry.name);
-      const raw = await fs.readFile(fullPath, 'utf-8');
-      const parsed = parseStateMachineModel(raw, { filePath: fullPath });
-      const entrySlug = parsed.model.metadata.slug ?? path.basename(entry.name, '.mmd');
-      globalEntries.set(entrySlug, { filePath: fullPath, content: raw });
-      if (parsed.model.metadata.id && parsed.model.metadata.slug) {
-        globalById.set(parsed.model.metadata.id, {
-          slug: parsed.model.metadata.slug,
-          filePath: fullPath,
-          content: raw,
-        });
-      }
-    }
+    const loaded = await loadGlobalFsmEntries(fsmsDir);
+    globalById = loaded.globalById;
+    globalEntries = loaded.globalEntries;
   }
 
   for (const file of discovered) {
@@ -831,41 +919,13 @@ export async function planFsmPromotions(
   }
 
   if (options?.pathApi === undefined && plans.length > 0) {
-    const composed = new Map(globalEntries);
+    assertComposedCrossCallsValid(globalEntries, plans);
+    const allSlugs = plans.map((plan) => plan.slug);
     for (const plan of plans) {
-      if (plan.renamedFromSlug && plan.machineId) {
-        composed.delete(plan.renamedFromSlug);
-        for (const [peerSlug, peer] of composed.entries()) {
-          if (peerSlug === plan.slug) continue;
-          const rewritten = rewriteFsmRefInContent(
-            peer.content,
-            plan.renamedFromSlug,
-            plan.slug,
-            plan.machineId
-          );
-          if (rewritten.changed) {
-            composed.set(peerSlug, { filePath: peer.filePath, content: rewritten.content });
-          }
-        }
+      const siblingSlugs = allSlugs.filter((slug) => slug !== plan.slug);
+      if (siblingSlugs.length > 0) {
+        plan.siblingSlugs = siblingSlugs;
       }
-      composed.set(plan.slug, {
-        filePath: plan.relativeSourcePath,
-        content: plan.content.toString('utf-8'),
-      });
-    }
-    const composedModels = [...composed.values()].map(
-      (entry) => parseStateMachineModel(entry.content, { filePath: entry.filePath }).model
-    );
-    const crossIssues = checkCrossMachineCalls(composedModels).filter(
-      (issue) => issue.level === 'ERROR'
-    );
-    if (crossIssues.length > 0) {
-      const detail = crossIssues
-        .map((issue) => `${issue.path}${issue.line ? `:${issue.line}` : ''}: ${issue.message}`)
-        .join('; ');
-      throw new Error(
-        `Cannot promote FSM(s) because composed cross-machine calls fail validation: ${detail}`
-      );
     }
   }
 
@@ -901,125 +961,130 @@ export function createFsmPromotionTransaction(
         );
       }
 
-      const currentSourceBytes = await fs.readFile(plan.sourcePath);
-      if (sha256Hex(currentSourceBytes) !== plan.sourceSha256) {
-        throw new Error(
-          `FSM file "${plan.sourcePath}" changed before archive could merge it.`
-        );
-      }
-
-      let fsmsDirExisted = true;
-      try {
-        await fs.lstat(plan.fsmsDir);
-        const resolvedFsmsStat = await fs.stat(plan.fsmsDir);
-        if (!resolvedFsmsStat.isDirectory()) {
-          throw new Error(`FSMs path is not a directory: ${plan.fsmsDir}`);
+      return withFsmPromotionLock(plan.fsmsDir, plan.slug, async () => {
+        const currentSourceBytes = await fs.readFile(plan.sourcePath);
+        if (sha256Hex(currentSourceBytes) !== plan.sourceSha256) {
+          throw new Error(
+            `FSM file "${plan.sourcePath}" changed before archive could merge it.`
+          );
         }
-      } catch (error) {
-        if (isErrorCode(error, 'ENOENT')) {
-          fsmsDirExisted = false;
-        } else {
-          throw error;
-        }
-      }
 
-      let existed = false;
-      let previousContent: Buffer | undefined;
-      let previousMode: number | undefined;
-      if (fsmsDirExisted) {
+        const { globalEntries: liveGlobalEntries } = await loadGlobalFsmEntries(plan.fsmsDir);
+        assertComposedCrossCallsValid(liveGlobalEntries, [plan], plan.siblingSlugs);
+
+        let fsmsDirExisted = true;
         try {
-          const targetStat = await fs.lstat(plan.targetPath);
-          if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
-            throw new Error(`Refusing to overwrite non-regular file at ${plan.targetPath}.`);
+          await fs.lstat(plan.fsmsDir);
+          const resolvedFsmsStat = await fs.stat(plan.fsmsDir);
+          if (!resolvedFsmsStat.isDirectory()) {
+            throw new Error(`FSMs path is not a directory: ${plan.fsmsDir}`);
           }
-          existed = true;
-          previousContent = await fs.readFile(plan.targetPath);
-          previousMode = targetStat.mode & 0o7777;
         } catch (error) {
-          if (!isErrorCode(error, 'ENOENT')) {
+          if (isErrorCode(error, 'ENOENT')) {
+            fsmsDirExisted = false;
+          } else {
             throw error;
           }
         }
-      }
 
-      const createdFsmsDir = !fsmsDirExisted;
-      if (createdFsmsDir) {
-        await fs.mkdir(plan.fsmsDir, { recursive: true });
-      }
-
-      let removedPrevious: FsmPromotionSnapshot['removedPrevious'];
-      const rewrittenPeers: NonNullable<FsmPromotionSnapshot['rewrittenPeers']> = [];
-      try {
-        await writeFileAtomically(plan.targetPath, plan.content, previousMode);
-        if (plan.renamedFromPath && plan.renamedFromSlug && plan.machineId) {
+        let existed = false;
+        let previousContent: Buffer | undefined;
+        let previousMode: number | undefined;
+        if (fsmsDirExisted) {
           try {
-            const oldStat = await fs.lstat(plan.renamedFromPath);
-            if (!oldStat.isSymbolicLink() && oldStat.isFile()) {
-              const oldBytes = await fs.readFile(plan.renamedFromPath);
-              const oldMode = oldStat.mode & 0o7777;
-              removedPrevious = { targetPath: plan.renamedFromPath, content: oldBytes, mode: oldMode };
-              await fs.rm(plan.renamedFromPath, { force: true });
+            const targetStat = await fs.lstat(plan.targetPath);
+            if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
+              throw new Error(`Refusing to overwrite non-regular file at ${plan.targetPath}.`);
             }
+            existed = true;
+            previousContent = await fs.readFile(plan.targetPath);
+            previousMode = targetStat.mode & 0o7777;
           } catch (error) {
-            if (!isErrorCode(error, 'ENOENT')) throw error;
-          }
-          for (const entry of await fs.readdir(plan.fsmsDir, { withFileTypes: true })) {
-            if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd')) continue;
-            const peerPath = path.join(plan.fsmsDir, entry.name);
-            if (peerPath === plan.targetPath || peerPath === plan.renamedFromPath) continue;
-            const peerStat = await fs.lstat(peerPath);
-            if (peerStat.isSymbolicLink() || !peerStat.isFile()) continue;
-            const peerBytes = await fs.readFile(peerPath);
-            const peerText = peerBytes.toString('utf-8');
-            const rewritten = rewriteFsmRefInContent(
-              peerText,
-              plan.renamedFromSlug,
-              plan.slug,
-              plan.machineId
-            );
-            if (rewritten.changed) {
-              const nextPeerBytes = Buffer.from(rewritten.content, 'utf-8');
-              const peerMode = peerStat.mode & 0o7777;
-              await writeFileAtomically(peerPath, nextPeerBytes, peerMode);
-              rewrittenPeers.push({
-                targetPath: peerPath,
-                previousContent: peerBytes,
-                previousMode: peerMode,
-                writtenContent: nextPeerBytes,
-              });
+            if (!isErrorCode(error, 'ENOENT')) {
+              throw error;
             }
           }
         }
-      } catch (error) {
-        for (const peer of [...rewrittenPeers].reverse()) {
-          await writeFileAtomically(peer.targetPath, peer.previousContent, peer.previousMode).catch(() => undefined);
-        }
-        if (removedPrevious) {
-          await writeFileAtomically(
-            removedPrevious.targetPath,
-            removedPrevious.content,
-            removedPrevious.mode
-          ).catch(() => undefined);
-        }
-        if (createdFsmsDir) {
-          await fs.rmdir(plan.fsmsDir).catch(() => undefined);
-        }
-        throw error;
-      }
 
-      snapshot = {
-        targetPath: plan.targetPath,
-        fsmsDir: plan.fsmsDir,
-        existed,
-        createdFsmsDir,
-        ...(previousContent !== undefined ? { previousContent } : {}),
-        ...(previousMode !== undefined ? { previousMode } : {}),
-        writtenContent: plan.content,
-        ...(removedPrevious ? { removedPrevious } : {}),
-        ...(rewrittenPeers.length > 0 ? { rewrittenPeers } : {}),
-      };
-      applied = true;
-      return snapshot;
+        const createdFsmsDir = !fsmsDirExisted;
+        if (createdFsmsDir) {
+          await fs.mkdir(plan.fsmsDir, { recursive: true });
+        }
+
+        let removedPrevious: FsmPromotionSnapshot['removedPrevious'];
+        const rewrittenPeers: NonNullable<FsmPromotionSnapshot['rewrittenPeers']> = [];
+        try {
+          await writeFileAtomically(plan.targetPath, plan.content, previousMode);
+          if (plan.renamedFromPath && plan.renamedFromSlug && plan.machineId) {
+            try {
+              const oldStat = await fs.lstat(plan.renamedFromPath);
+              if (!oldStat.isSymbolicLink() && oldStat.isFile()) {
+                const oldBytes = await fs.readFile(plan.renamedFromPath);
+                const oldMode = oldStat.mode & 0o7777;
+                removedPrevious = { targetPath: plan.renamedFromPath, content: oldBytes, mode: oldMode };
+                await fs.rm(plan.renamedFromPath, { force: true });
+              }
+            } catch (error) {
+              if (!isErrorCode(error, 'ENOENT')) throw error;
+            }
+            for (const entry of await fs.readdir(plan.fsmsDir, { withFileTypes: true })) {
+              if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd')) continue;
+              const peerPath = path.join(plan.fsmsDir, entry.name);
+              if (peerPath === plan.targetPath || peerPath === plan.renamedFromPath) continue;
+              const peerStat = await fs.lstat(peerPath);
+              if (peerStat.isSymbolicLink() || !peerStat.isFile()) continue;
+              const peerBytes = await fs.readFile(peerPath);
+              const peerText = peerBytes.toString('utf-8');
+              const rewritten = rewriteFsmRefInContent(
+                peerText,
+                plan.renamedFromSlug,
+                plan.slug,
+                plan.machineId
+              );
+              if (rewritten.changed) {
+                const nextPeerBytes = Buffer.from(rewritten.content, 'utf-8');
+                const peerMode = peerStat.mode & 0o7777;
+                await writeFileAtomically(peerPath, nextPeerBytes, peerMode);
+                rewrittenPeers.push({
+                  targetPath: peerPath,
+                  previousContent: peerBytes,
+                  previousMode: peerMode,
+                  writtenContent: nextPeerBytes,
+                });
+              }
+            }
+          }
+        } catch (error) {
+          for (const peer of [...rewrittenPeers].reverse()) {
+            await writeFileAtomically(peer.targetPath, peer.previousContent, peer.previousMode).catch(() => undefined);
+          }
+          if (removedPrevious) {
+            await writeFileAtomically(
+              removedPrevious.targetPath,
+              removedPrevious.content,
+              removedPrevious.mode
+            ).catch(() => undefined);
+          }
+          if (createdFsmsDir) {
+            await fs.rmdir(plan.fsmsDir).catch(() => undefined);
+          }
+          throw error;
+        }
+
+        snapshot = {
+          targetPath: plan.targetPath,
+          fsmsDir: plan.fsmsDir,
+          existed,
+          createdFsmsDir,
+          ...(previousContent !== undefined ? { previousContent } : {}),
+          ...(previousMode !== undefined ? { previousMode } : {}),
+          writtenContent: plan.content,
+          ...(removedPrevious ? { removedPrevious } : {}),
+          ...(rewrittenPeers.length > 0 ? { rewrittenPeers } : {}),
+        };
+        applied = true;
+        return snapshot;
+      });
     },
 
     async rollback(): Promise<void> {
@@ -1028,78 +1093,80 @@ export function createFsmPromotionTransaction(
       }
 
       const currentSnapshot = snapshot;
-      let currentStat;
-      try {
-        currentStat = await fs.lstat(currentSnapshot.targetPath);
-      } catch (error) {
-        if (isErrorCode(error, 'ENOENT')) {
-          if (currentSnapshot.existed && currentSnapshot.previousContent !== undefined) {
-            await fs.mkdir(path.dirname(currentSnapshot.targetPath), { recursive: true });
-            await writeFileAtomically(
-              currentSnapshot.targetPath,
-              currentSnapshot.previousContent,
-              currentSnapshot.previousMode
-            );
-          } else if (currentSnapshot.createdFsmsDir) {
-            await fs.rmdir(currentSnapshot.fsmsDir).catch(() => undefined);
+      await withFsmPromotionLock(currentSnapshot.fsmsDir, plan.slug, async () => {
+        let currentStat;
+        try {
+          currentStat = await fs.lstat(currentSnapshot.targetPath);
+        } catch (error) {
+          if (isErrorCode(error, 'ENOENT')) {
+            if (currentSnapshot.existed && currentSnapshot.previousContent !== undefined) {
+              await fs.mkdir(path.dirname(currentSnapshot.targetPath), { recursive: true });
+              await writeFileAtomically(
+                currentSnapshot.targetPath,
+                currentSnapshot.previousContent,
+                currentSnapshot.previousMode
+              );
+            } else if (currentSnapshot.createdFsmsDir) {
+              await fs.rmdir(currentSnapshot.fsmsDir).catch(() => undefined);
+            }
+            applied = false;
+            return;
           }
+          throw error;
+        }
+
+        if (currentStat.isSymbolicLink() || !currentStat.isFile()) {
+          throw new Error(
+            `FSM promotion rollback would overwrite a concurrent change at ${currentSnapshot.targetPath}.`
+          );
+        }
+
+        const currentBytes = await fs.readFile(currentSnapshot.targetPath);
+        if (
+          currentSnapshot.existed &&
+          currentSnapshot.previousContent !== undefined &&
+          currentBytes.equals(currentSnapshot.previousContent)
+        ) {
           applied = false;
           return;
         }
-        throw error;
-      }
 
-      if (currentStat.isSymbolicLink() || !currentStat.isFile()) {
-        throw new Error(
-          `FSM promotion rollback would overwrite a concurrent change at ${currentSnapshot.targetPath}.`
-        );
-      }
-
-      const currentBytes = await fs.readFile(currentSnapshot.targetPath);
-      if (
-        currentSnapshot.existed &&
-        currentSnapshot.previousContent !== undefined &&
-        currentBytes.equals(currentSnapshot.previousContent)
-      ) {
-        applied = false;
-        return;
-      }
-
-      if (!currentBytes.equals(currentSnapshot.writtenContent)) {
-        throw new Error(
-          `FSM promotion rollback would overwrite a concurrent change at ${currentSnapshot.targetPath}.`
-        );
-      }
-
-      if (currentSnapshot.existed && currentSnapshot.previousContent !== undefined) {
-        await writeFileAtomically(
-          currentSnapshot.targetPath,
-          currentSnapshot.previousContent,
-          currentSnapshot.previousMode
-        );
-      } else {
-        await fs.rm(currentSnapshot.targetPath, { force: true });
-        if (currentSnapshot.createdFsmsDir) {
-          await fs.rmdir(currentSnapshot.fsmsDir).catch(() => undefined);
+        if (!currentBytes.equals(currentSnapshot.writtenContent)) {
+          throw new Error(
+            `FSM promotion rollback would overwrite a concurrent change at ${currentSnapshot.targetPath}.`
+          );
         }
-      }
 
-      if (currentSnapshot.rewrittenPeers) {
-        for (const peer of [...currentSnapshot.rewrittenPeers].reverse()) {
-          const peerBytes = await fs.readFile(peer.targetPath).catch(() => undefined);
-          if (peerBytes && peerBytes.equals(peer.writtenContent)) {
-            await writeFileAtomically(peer.targetPath, peer.previousContent, peer.previousMode);
+        if (currentSnapshot.existed && currentSnapshot.previousContent !== undefined) {
+          await writeFileAtomically(
+            currentSnapshot.targetPath,
+            currentSnapshot.previousContent,
+            currentSnapshot.previousMode
+          );
+        } else {
+          await fs.rm(currentSnapshot.targetPath, { force: true });
+          if (currentSnapshot.createdFsmsDir) {
+            await fs.rmdir(currentSnapshot.fsmsDir).catch(() => undefined);
           }
         }
-      }
-      if (currentSnapshot.removedPrevious) {
-        await writeFileAtomically(
-          currentSnapshot.removedPrevious.targetPath,
-          currentSnapshot.removedPrevious.content,
-          currentSnapshot.removedPrevious.mode
-        );
-      }
-      applied = false;
+
+        if (currentSnapshot.rewrittenPeers) {
+          for (const peer of [...currentSnapshot.rewrittenPeers].reverse()) {
+            const peerBytes = await fs.readFile(peer.targetPath).catch(() => undefined);
+            if (peerBytes && peerBytes.equals(peer.writtenContent)) {
+              await writeFileAtomically(peer.targetPath, peer.previousContent, peer.previousMode);
+            }
+          }
+        }
+        if (currentSnapshot.removedPrevious) {
+          await writeFileAtomically(
+            currentSnapshot.removedPrevious.targetPath,
+            currentSnapshot.removedPrevious.content,
+            currentSnapshot.removedPrevious.mode
+          );
+        }
+        applied = false;
+      });
     },
   };
 }
