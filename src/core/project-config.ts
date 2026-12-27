@@ -714,7 +714,7 @@ export interface StorePointerRead {
  * `readProjectConfig`, a malformed value is REPORTED, not dropped —
  * a dropped pointer would silently flip where work lands.
  */
-export function readStorePointer(
+function readStorePointer(
   projectRoot: string,
   options: PlanningDirOverrideOptions = {}
 ): StorePointerRead {

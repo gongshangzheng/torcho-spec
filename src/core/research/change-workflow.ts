@@ -15,7 +15,7 @@ import {
   resolveResearchEnablement,
 } from './research-guidance.js';
 
-export const CHANGE_PLAN_MODES = ['research', 'spec', 'mixed'] as const;
+const CHANGE_PLAN_MODES = ['research', 'spec', 'mixed'] as const;
 
 export type ChangePlanMode = (typeof CHANGE_PLAN_MODES)[number];
 

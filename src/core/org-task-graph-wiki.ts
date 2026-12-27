@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 
-export const WIKI_SCHEMA_VERSION = 1;
+const WIKI_SCHEMA_VERSION = 1;
 
 const VERSION_PROBE_TIMEOUT_MS = 10_000;
 const DESIGN_PRINCIPLES_TIMEOUT_MS = 10_000;

@@ -29,9 +29,9 @@ export type OrgWorkflowNodeKind = (typeof ORG_WORKFLOW_NODE_KINDS)[number];
 export const ORG_JOIN_MODES = ['all', 'best_of_n'] as const;
 export type OrgJoinMode = (typeof ORG_JOIN_MODES)[number];
 
-export const ORG_WORKFLOW_BRANCH_PREFIX = 'BRANCH_';
+const ORG_WORKFLOW_BRANCH_PREFIX = 'BRANCH_';
 
-export const ORG_WORKFLOW_NODE_KEYS = {
+const ORG_WORKFLOW_NODE_KEYS = {
   task: {
     required: [] as const,
     optional: ['REVISITS', 'MAX_ROUNDS', 'UNTIL', 'ROUND'] as const,

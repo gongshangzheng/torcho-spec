@@ -103,13 +103,13 @@ function buildReport(
   };
 }
 
-export function getTransitionEdgeKey(
+function getTransitionEdgeKey(
   transition: Pick<StateMachineTransition, 'from' | 'event' | 'guard'>,
 ): string {
   return [transition.from, transition.event ?? '', transition.guard ?? ''].join('\0');
 }
 
-export function formatTransitionEdgeKey(
+function formatTransitionEdgeKey(
   transition: Pick<StateMachineTransition, 'from' | 'event' | 'guard'>,
 ): string {
   const event = transition.event ?? '';

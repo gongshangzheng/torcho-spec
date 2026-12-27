@@ -38,7 +38,7 @@ export interface CommandInvocation {
 }
 
 /** The form these docs, command bodies, and skill templates are authored in. */
-export const CANONICAL_INVOCATION: CommandInvocation = { style: 'namespaced', prefix: '/' };
+const CANONICAL_INVOCATION: CommandInvocation = { style: 'namespaced', prefix: '/' };
 
 /**
  * Classifies a generated command file by the name the tool will answer to.

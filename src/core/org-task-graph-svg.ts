@@ -4,8 +4,8 @@ import type { OrgTaskGraphLayout, OrgTaskGraphLayoutNode } from './org-task-grap
 import { buildOrgTaskGraphTimeline } from './org-task-graph-svg-timeline.js';
 import type { OrgTaskGraphTimeline } from './org-task-graph-svg-timeline.js';
 
-export const ORG_TASK_GRAPH_SVG_TEMPLATE_VERSION = 'org-task-graph-svg-v2';
-export const ORG_TASK_GRAPH_SVG_DEFAULT_MAX_NODES = 400;
+const ORG_TASK_GRAPH_SVG_TEMPLATE_VERSION = 'org-task-graph-svg-v2';
+const ORG_TASK_GRAPH_SVG_DEFAULT_MAX_NODES = 400;
 
 export interface RenderOrgTaskGraphSvgOptions {
   depth?: number;

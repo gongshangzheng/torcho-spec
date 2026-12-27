@@ -16,7 +16,7 @@ export const ORG_SKILL_GUIDANCE = [
   `- ${FSM_CREATION_RULE}`,
 ].join('\n');
 
-export const LIVING_CHANGE_HINT =
+const LIVING_CHANGE_HINT =
   'Change documents and tasks are living: when new facts, constraints, errors, or missed tasks appear, check and update proposal, design, specs, and tasks as needed (including inserting or splitting tasks), following Org syntax and existing CLI steps.';
 
 export const LIVING_CHANGE_GUIDANCE = `**Living change:** ${LIVING_CHANGE_HINT}`;

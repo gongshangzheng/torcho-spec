@@ -23,7 +23,7 @@ export type ForbiddenLegacyBridgeKey = (typeof FORBIDDEN_LEGACY_BRIDGE_KEYS)[num
 
 const FORBIDDEN_LEGACY_BRIDGE_KEY_SET: ReadonlySet<string> = new Set(FORBIDDEN_LEGACY_BRIDGE_KEYS);
 
-export const ACCEPTANCE_ACTIONS = [
+const ACCEPTANCE_ACTIONS = [
   'research.read',
   'experiment.run',
   'evidence.export',
