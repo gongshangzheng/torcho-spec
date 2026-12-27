@@ -728,7 +728,7 @@ describe('Pi extension lifecycle harness', () => {
         "const args = process.argv.slice(2);",
         "const out = (payload) => process.stdout.write(JSON.stringify(payload));",
         "if (args.includes('list')) out({ changes: [{ name: 'ready-check' }], root: { path: process.cwd() } });",
-        "else if (args.includes('status')) out({ isPlanningComplete: true, artifacts: [] });",
+        "else if (args.includes('show')) out({ changes: [{ change: 'ready-check', artifacts: [] }] });",
         "else if (args.includes('next')) out({ runnable: { state: 'all_done', startable: [], resumable: [], blocked: [] } });",
         "else if (args.includes('ready')) out({ ready: false, verifiedDoneCount: 0, total: 1, issues: [{ code: 'missing_evidence', taskId: 't1', message: 'Missing pass evidence.' }] });",
         '',

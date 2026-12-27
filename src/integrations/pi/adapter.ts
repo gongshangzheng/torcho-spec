@@ -763,9 +763,9 @@ async function buildHarnessSnapshot(
 ): Promise<PiHarnessSnapshot | undefined> {
   const store = active.store;
   const storeArgs = harnessStoreArgs(store);
-  let status: Record<string, unknown>;
+  let shown: Record<string, unknown>;
   try {
-    status = await runTspecJson(['status', '--change', change, '--json', ...storeArgs], {
+    shown = await runTspecJson(['change', 'show', change, '--artifacts', '--json', ...storeArgs], {
       cwd,
       signal,
       timeoutMs: HARNESS_TIMEOUT_MS,
@@ -773,10 +773,19 @@ async function buildHarnessSnapshot(
   } catch {
     return undefined;
   }
-  const isPlanningComplete = status.isPlanningComplete;
-  if (typeof isPlanningComplete !== 'boolean') return undefined;
+  const changeEntry = asHarnessRecord(asHarnessArray(shown.changes)[0]);
+  if (!changeEntry) return undefined;
+  const artifacts = asHarnessArray(changeEntry.artifacts);
+  const isPlanningComplete = artifacts.every((item) => {
+    const record = asHarnessRecord(item);
+    return (
+      !record ||
+      record.optional === true ||
+      record.status === 'created' ||
+      record.status === 'skipped'
+    );
+  });
   if (!isPlanningComplete) {
-    const artifacts = asHarnessArray(status.artifacts);
     let target: Record<string, unknown> | undefined;
     for (const item of artifacts) {
       const record = asHarnessRecord(item);
@@ -806,7 +815,7 @@ async function buildHarnessSnapshot(
     if (!target) {
       for (const item of artifacts) {
         const record = asHarnessRecord(item);
-        if (record && record.status !== 'done' && record.status !== 'skipped') {
+        if (record && record.status !== 'created' && record.status !== 'skipped') {
           target = record;
           break;
         }
@@ -816,7 +825,18 @@ async function buildHarnessSnapshot(
     const artifactId = asHarnessString(target.id);
     if (!artifactId) return undefined;
     const artifactStatus = asHarnessString(target.status) || 'unknown';
-    const outputPath = asHarnessString(target.outputPath) || '';
+    let outputPath = asHarnessString(target.outputPath) || '';
+    if (outputPath.length === 0) {
+      try {
+        const outputDetail = await runTspecJson(
+          ['instructions', artifactId, '--change', change, '--detail', 'outputPath', '--json', ...storeArgs],
+          { cwd, signal, timeoutMs: HARNESS_TIMEOUT_MS }
+        );
+        outputPath = asHarnessString(asHarnessRecord(outputDetail.detail)?.value) || '';
+      } catch {
+        outputPath = '';
+      }
+    }
     const missingDeps = asHarnessArray(target.missingDeps).filter(
       (value): value is string => typeof value === 'string'
     );
