@@ -111,9 +111,7 @@ run `tspec spec list` for the project's capability inventory, then
 `tspec spec show "<spec-id>" --json` for the requirement catalog, or add `--req <name>` for requirement text for any that
 look related - that returns a capability's purpose and requirement texts
 without pulling whole spec files into context. Append `--store "<id>"` to
-both commands only for a registered standalone store, and keep `--type
-spec`: a change and a spec sharing a name is otherwise an ambiguous-item
-error. `tspec spec list` lists main specifications; `tspec change list` lists in-flight changes, not
+both commands only for a registered standalone store. `tspec spec list` lists main specifications; `tspec change list` lists in-flight changes, not
 specs - it never shows what the project already covers. Reuse an existing
 capability's exact path instead of introducing a near-duplicate name.
 The filtered read is only an overview. Before deciding what is already
