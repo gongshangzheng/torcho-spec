@@ -45,7 +45,21 @@ describe('capstone persona journeys (6.1)', () => {
     writeSpec(
       storeRoot,
       'billing-rules',
-      '## Purpose\n\nAll invoices are immutable after issue.\n'
+      [
+        '## Purpose',
+        '',
+        'All invoices are immutable after issue.',
+        '',
+        '## Requirements',
+        '',
+        '### Requirement: Immutable invoices',
+        'All invoices are immutable after issue.',
+        '',
+        '#### Scenario: Modifying an issued invoice',
+        '- **WHEN** a caller attempts to modify an issued invoice',
+        '- **THEN** the modification is rejected',
+        '',
+      ].join('\n')
     );
     await registerStore({
       id: 'product-requirements',
@@ -57,29 +71,33 @@ describe('capstone persona journeys (6.1)', () => {
     const appRepo = path.join(tempDir, 'billing-service');
     createOpenSpecRoot(appRepo);
     fs.writeFileSync(
-      path.join(appRepo, 'openspec', 'config.yaml'),
+      path.join(appRepo, 'tspec', 'config.yaml'),
       'schema: spec-driven\nreferences:\n  - product-requirements\n'
     );
 
     // Discovery: the relationship comes from config, not insider
-    // knowledge — instructions and context both surface it.
-    const contextResult = await runCLI(['context', '--json'], { cwd: appRepo, env });
-    expect(contextResult.exitCode).toBe(0);
-    const member = JSON.parse(contextResult.stdout).members[0];
+    // knowledge — instructions and doctor both surface it.
+    const doctorResult = await runCLI(['doctor', '--json'], { cwd: appRepo, env });
+    expect(doctorResult.exitCode).toBe(0);
+    const member = JSON.parse(doctorResult.stdout).workingSet.members[0];
     expect(member).toEqual(
       expect.objectContaining({
         role: 'referenced_store',
         id: 'product-requirements',
         path: storeRoot,
-        fetch: 'tspec show <spec-id> --type spec --store product-requirements',
+        fetch: 'tspec spec show <spec-id> --store product-requirements',
       })
     );
 
-    // Citation: the agent follows the fetch recipe verbatim.
+    // Citation: the agent follows the fetch recipe verbatim, then expands the requirement.
     const fetch = member.fetch.replace('<spec-id>', 'billing-rules').split(' ').slice(1);
     const cited = await runCLI(fetch, { cwd: appRepo, env });
     expect(cited.exitCode).toBe(0);
-    expect(cited.stdout).toContain('All invoices are immutable after issue.');
+    expect(cited.stdout).toContain('Spec: billing-rules');
+    expect(cited.stdout).toContain('Immutable invoices');
+    const expanded = await runCLI([...fetch, '--req', 'Immutable invoices'], { cwd: appRepo, env });
+    expect(expanded.exitCode).toBe(0);
+    expect(expanded.stdout).toContain('All invoices are immutable after issue.');
 
     // Low-level design lands in the app repo's own root, not the store.
     const created = await runCLI(
@@ -89,17 +107,17 @@ describe('capstone persona journeys (6.1)', () => {
     expect(created.exitCode).toBe(0);
     const changeDir = path.join(
       appRepo,
-      'openspec',
+      'tspec',
       'changes',
       'implement-invoice-immutability'
     );
     expect(fs.existsSync(changeDir)).toBe(true);
     expect(
-      fs.existsSync(path.join(storeRoot, 'openspec', 'changes', 'implement-invoice-immutability'))
+      fs.existsSync(path.join(storeRoot, 'tspec', 'changes', 'implement-invoice-immutability'))
     ).toBe(false);
 
     // The store stayed read-only context throughout.
-    const storeChanges = fs.readdirSync(path.join(storeRoot, 'openspec', 'changes'));
+    const storeChanges = fs.readdirSync(path.join(storeRoot, 'tspec', 'changes'));
     expect(storeChanges.filter((name) => name !== 'archive' && name !== '.gitkeep')).toEqual([]);
   }, JOURNEY_TIMEOUT_MS);
 
@@ -110,9 +128,9 @@ describe('capstone persona journeys (6.1)', () => {
 
     // A code repo with NO local root, only the fallback declaration.
     const codeRepo = path.join(tempDir, 'api-server');
-    fs.mkdirSync(path.join(codeRepo, 'openspec'), { recursive: true });
+    fs.mkdirSync(path.join(codeRepo, 'tspec'), { recursive: true });
     fs.writeFileSync(
-      path.join(codeRepo, 'openspec', 'config.yaml'),
+      path.join(codeRepo, 'tspec', 'config.yaml'),
       'store: team-planning\n'
     );
 
@@ -122,7 +140,7 @@ describe('capstone persona journeys (6.1)', () => {
       { cwd: codeRepo, env }
     );
     expect(created.exitCode).toBe(0);
-    const changeDir = path.join(storeRoot, 'openspec', 'changes', 'add-rate-limits');
+    const changeDir = path.join(storeRoot, 'tspec', 'changes', 'add-rate-limits');
     expect(fs.existsSync(changeDir)).toBe(true);
 
     const status = await runCLI(['status', '--change', 'add-rate-limits', '--json'], {
@@ -172,11 +190,11 @@ describe('capstone persona journeys (6.1)', () => {
     );
     expect(archived.exitCode).toBe(0);
     expect(fs.existsSync(changeDir)).toBe(false);
-    const archiveDir = path.join(storeRoot, 'openspec', 'changes', 'archive');
+    const archiveDir = path.join(storeRoot, 'tspec', 'changes', 'archive');
     const archivedNames = fs.readdirSync(archiveDir);
     expect(archivedNames.some((name) => name.endsWith('add-rate-limits'))).toBe(true);
 
     // The code repo never grew planning state.
-    expect(fs.readdirSync(path.join(codeRepo, 'openspec'))).toEqual(['config.yaml']);
+    expect(fs.readdirSync(path.join(codeRepo, 'tspec'))).toEqual(['config.yaml']);
   }, JOURNEY_TIMEOUT_MS);
 });
