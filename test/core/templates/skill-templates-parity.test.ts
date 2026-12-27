@@ -63,7 +63,7 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'tspec': 'b99757e67baaf814da5c991598aa90ccc45c08261ac7e9509d18820e030aea94',
+  'tspec': 'd2383f48ff8c092b08f56f1a7750d01af7e81dff9867267668bf7c91a2e76920',
 };
 
 const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [

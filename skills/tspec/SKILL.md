@@ -17,11 +17,14 @@ Use this skill whenever the user asks to start, inspect, revise, execute, valida
 
 ## CLI Entry Points
 
-- `tspec change list --json` — list active changes
+- `tspec change list [--state <planning|active|aborted|completed|cancelled>] --json` — list changes (filter by exact lifecycle state; counts stay invariant)
 - `tspec change new "<name>"` — print clarification prompt; add `--clarified` to create (and `--artifacts proposal,specs,design,tasks` to generate schema templates)
 - `tspec status --change "<name>" --json` — inspect artifact status and next step
 - `tspec instructions <artifact-id|apply|archive> --change "<name>" --json` — one-line description (`{ key, description }` in JSON); read semantic instruction pages with `tspec instructions <key> --content`, or one workflow field with `--detail <key>`
 - `tspec change show "<slug...>" [--actions] [--artifacts|--artifact <id,...>] --json` — state, leaf progress, startable count, visible upstream dependencies, and task issues; read proposal or artifact source text with READ
+- `tspec change activate|abort|reopen <slug> --json` — transition change lifecycle (`planning -> active`, `active -> aborted`, `aborted -> active`)
+- `tspec change cancel <slug...> --json` — cancel `planning` or `aborted` changes and archive them without publishing specs or FSMs
+- `tspec change dependency list|add|remove|set <slug> [dep...] [--clear] --json` — inspect or atomically update change-level `depends_on` links
 - `tspec spec show "<spec-id>" --json` — requirement catalog; add `--req <name>` for one requirement and its scenarios
 - `tspec spec diff <capability> --change "<slug>" --json` — diff one capability between a change delta spec and the main spec without modifying files
 - `tspec fsm list --json` / `tspec fsm show <slug> [--state <id>] [--event <name>] --json` — slug, lifecycle, states and counts; expand matching transitions with `--state` or `--event`, and add `--change <id>` to either command to read only that change
@@ -29,6 +32,7 @@ Use this skill whenever the user asks to start, inspect, revise, execute, valida
 - `tspec task list <handle|short-id> --change "<name>" --sections criteria,evidences --json` — list direct Criteria or Evidences entry titles and short slugs (selector-less global `task list` is rejected)
 - `tspec task next --change "<name>" --json` — next leaf task using short handles and short IDs
 - `tspec task show <handle|short-id> --change "<name>" --json` — one task by handle, short ID, or `id:<uuid>`; `--sections` selects body parts, or `--criterion <slug,...>` / `--evidence <slug,...>` expands selected entry bodies (mutually exclusive with `--sections`)
+- `tspec task create --change "<name>" --input <json>|--input-file <path> --json` — atomically create one or more Org tasks from JSON (mutually exclusive with single-item flags)
 - `tspec task criterion add|edit <handle|short-id> --change "<name>" ...` — manage stable Criterion entries (`--verifier script:<path>|intelligence`, optional single-line JSON `--input` for `script:`); see `tspec instructions task.criterion.script --content` for the script protocol
 - `tspec spec list --json` / `tspec spec search <query> --json` — list specs or search symbols and error codes
 - `tspec decide <slug> --change "<name>" --reason "<why>"` — resolve a pending decision node
