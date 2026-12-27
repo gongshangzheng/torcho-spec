@@ -138,11 +138,12 @@ Accepted by write-boundary-verifier after independent verification.
 :END:
 比较两次拆分前后的 ID、标准、输入与历史，尝试用旧运行签核，验证 ~Scenario: 验收叶等待全部工作子树~、~Scenario: 旧裁决不能完成新验收~。
 
-* TODO 接入依赖和成员的集合编辑与查询
+* VERIFY 接入依赖和成员的集合编辑与查询
 :PROPERTIES:
 :ID: 0844507d-365c-470f-af5a-78972a3781bb
 :HANDLE: dependency-member-edit-query
 :DEPENDS_ON: efb18f1b-e391-4796-b350-235dd4a4e121
+:DRIVER: orca
 :END:
 实现两组集合操作与来源查询，衔接任务树筛选和命令定义源。迁移旧编辑入口。
 ** Criteria
@@ -153,6 +154,16 @@ Accepted by write-boundary-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 在隔离项目中运行增删、替换、清空与反查，核对 ~Scenario: 直接边与标签声明可分别调整~、~Scenario: 整组替换与清空必须显式~、~Scenario: 标签筛选与依赖方向对应~。
+** Evidences
+*** [PASS] 2026-12-27T02:12:11.806Z Implemented task dependency/tag CLI and create --tags (org-task-dependency-tag-cli 3/3, command-definitions 10/10, 8-file suite 128/128)
+:PROPERTIES:
+:ID: 97652a07-0f6f-4180-9320-7e164ef1b584
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 2e768d003ca98a45d0c3dc86c903c69dafa595d591c7aecbd26c96c8ffe872c1
+:RECORDED_AT: 2026-12-27T02:12:11.806Z
+:END:
+Added --tags on ~tspec task create~ and implemented ~tspec task dependency {list|add|remove|set}~ (with --expand, --reverse, --clear, --force) and ~tspec task tag {list|add|remove|set}~ (with --clear, --force) across ~src/commands/task.ts~, ~src/cli/commands/task.ts~, and ~src/cli/command-definitions/registry.ts~. All mutations route through ~taskMutateCommand~/~applyOrgTaskMutation~ so cycle, dangling, cross-change, execution-conflict, and --force rules apply uniformly; set enforces explicit replacement or standalone --clear; invalid batches reject with zero write. Added unmocked E2E CLI tests in ~test/commands/org-task-dependency-tag-cli.test.ts~ (3/3 passed) covering all 3 scenarios of ~显式管理依赖与标签~ plus execution-conflict/--force. Verification on 7607373e: ~pnpm run build && pnpm exec tsc --noEmit~ passed; targeted vitest passed 8/8 files (128/128 tests: org-task-dependency-tag-cli 3/3, command-definitions 10/10, org-task-dynamic-dependencies 1/1, org-task-dynamic-archive-readiness 1/1, org-task-dependencies 6/6, org-task-write-boundary 3/3, org-task-editor 77/77, org-task-execution 27/27); ~tspec change validate --all --strict --no-cache~ passed 32/32 with 0 warnings. Submitted to VERIFY for independent acceptance.
 
 * TODO 联合验证拆分与动态依赖的完整流程
 :PROPERTIES:

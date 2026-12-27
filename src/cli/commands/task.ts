@@ -9,6 +9,8 @@ import type {
   TaskCreateOptions,
   TaskCriterionAddOptions,
   TaskCriterionEditOptions,
+  TaskDependencyListOptions,
+  TaskDependencyMutateOptions,
   TaskEditOptions,
   TaskEvidenceOptions,
   TaskGateCheckOptions,
@@ -26,6 +28,8 @@ import type {
   TaskReviseOptions,
   TaskSplitOptions,
   TaskSubmitOptions,
+  TaskTagListOptions,
+  TaskTagMutateOptions,
   TaskUnstartOptions,
 } from '../../commands/task.js';
 
@@ -228,6 +232,7 @@ export function registerTaskCommand(
         .option('--description <org>', 'Task description body')
         .option('--criteria <org>', 'Acceptance criteria body (required before recording evidence or marking DONE)')
         .option('--depends-on <ids>', 'Comma-separated dependency task selectors')
+        .option('--tags <slugs>', 'Comma-separated explicit Org task tags')
         .option('--files <patterns>', 'Comma-separated repository-relative file patterns')
         .option('--resources <names>', 'Comma-separated exclusive resource names')
         .option('--driver <name>', 'Preferred dispatch driver')
@@ -560,6 +565,98 @@ export function registerTaskCommand(
     await runTaskAction<TaskMigrateHandlesOptions>(migrateHandlesCmd, async (options) => {
       const { taskMigrateHandlesCommand } = await import('../../commands/task.js');
       await taskMigrateHandlesCommand(options);
+    });
+  });
+
+  const dependencyCmd = task
+    .command('dependency')
+    .description('List and explicitly manage direct and tag dependencies on an Org task');
+  const depListCmd = addSharedOrgTaskFlags(
+    dependencyCmd
+      .command('list <task-id>')
+      .description('List declared dependencies or reverse dependents for one task')
+      .option('--expand', 'Expand current members and satisfaction status')
+      .option('--reverse', 'List tasks currently referencing this task, distinguishing direct and tag sources')
+  );
+  depListCmd.action(async (taskId: string) => {
+    await runTaskAction<TaskDependencyListOptions>(depListCmd, async (options) => {
+      const { taskDependencyListCommand } = await import('../../commands/task.js');
+      await taskDependencyListCommand(taskId, options);
+    });
+  });
+  for (const op of ['add', 'remove'] as const) {
+    const depMutCmd = addMutationPreviewFlags(
+      addSharedOrgTaskFlags(
+        dependencyCmd
+          .command(`${op} <task-id> <values...>`)
+          .description(`${op === 'add' ? 'Add' : 'Remove'} explicit direct or tag dependencies on one task`)
+          .option('--force', 'Accept new execution conflicts without altering task state or evidence')
+      )
+    );
+    depMutCmd.action(async (taskId: string, values: string[]) => {
+      await runTaskAction<TaskDependencyMutateOptions>(depMutCmd, async (options) => {
+        const { taskDependencyMutateCommand } = await import('../../commands/task.js');
+        await taskDependencyMutateCommand(op, taskId, values, options);
+      });
+    });
+  }
+  const depSetCmd = addMutationPreviewFlags(
+    addSharedOrgTaskFlags(
+      dependencyCmd
+        .command('set <task-id> [values...]')
+        .description('Replace the entire dependency set, or pass --clear alone to empty it')
+        .option('--clear', 'Explicitly clear all dependencies (cannot be combined with values)')
+        .option('--force', 'Accept new execution conflicts without altering task state or evidence')
+    )
+  );
+  depSetCmd.action(async (taskId: string, values: string[]) => {
+    await runTaskAction<TaskDependencyMutateOptions>(depSetCmd, async (options) => {
+      const { taskDependencyMutateCommand } = await import('../../commands/task.js');
+      await taskDependencyMutateCommand('set', taskId, values, options);
+    });
+  });
+
+  const tagCmd = task
+    .command('tag')
+    .description('List and explicitly manage Org headline tags on a task');
+  const tagListCmd = addSharedOrgTaskFlags(
+    tagCmd.command('list <task-id>').description('List explicit tags on one task')
+  );
+  tagListCmd.action(async (taskId: string) => {
+    await runTaskAction<TaskTagListOptions>(tagListCmd, async (options) => {
+      const { taskTagListCommand } = await import('../../commands/task.js');
+      await taskTagListCommand(taskId, options);
+    });
+  });
+  for (const op of ['add', 'remove'] as const) {
+    const tagMutCmd = addMutationPreviewFlags(
+      addSharedOrgTaskFlags(
+        tagCmd
+          .command(`${op} <task-id> <tags...>`)
+          .description(`${op === 'add' ? 'Add' : 'Remove'} explicit tags on one task`)
+          .option('--force', 'Accept new execution conflicts without altering task state or evidence')
+      )
+    );
+    tagMutCmd.action(async (taskId: string, tags: string[]) => {
+      await runTaskAction<TaskTagMutateOptions>(tagMutCmd, async (options) => {
+        const { taskTagMutateCommand } = await import('../../commands/task.js');
+        await taskTagMutateCommand(op, taskId, tags, options);
+      });
+    });
+  }
+  const tagSetCmd = addMutationPreviewFlags(
+    addSharedOrgTaskFlags(
+      tagCmd
+        .command('set <task-id> [tags...]')
+        .description('Replace the entire tag set, or pass --clear alone to empty it')
+        .option('--clear', 'Explicitly clear all tags (cannot be combined with values)')
+        .option('--force', 'Accept new execution conflicts without altering task state or evidence')
+    )
+  );
+  tagSetCmd.action(async (taskId: string, tags: string[]) => {
+    await runTaskAction<TaskTagMutateOptions>(tagSetCmd, async (options) => {
+      const { taskTagMutateCommand } = await import('../../commands/task.js');
+      await taskTagMutateCommand('set', taskId, tags, options);
     });
   });
 
