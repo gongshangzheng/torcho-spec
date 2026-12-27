@@ -21,7 +21,16 @@ function writeChange(name: string, bodyLines: readonly string[]): { changeDir: s
   fs.mkdirSync(changeDir, { recursive: true });
   fs.writeFileSync(
     path.join(changeDir, '.tspec.yaml'),
-    'schema: spec-driven-org\nskip_specs: true\ntask_model: workflow-v1\n',
+    [
+      'schema: spec-driven-org',
+      'id: 00000000-0000-4000-8000-000000000101',
+      `slug: ${name}`,
+      'state: active',
+      'created: 2026-12-27',
+      'skip_specs: true',
+      'task_model: workflow-v1',
+      '',
+    ].join('\n'),
     'utf-8'
   );
   const tasksPath = path.join(changeDir, 'tasks.org');

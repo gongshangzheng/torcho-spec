@@ -177,7 +177,7 @@ it('completes the cross-platform Org evidence gate, criteria invalidation, and r
     const readyPass1 = await runJson(['task', 'ready', '--change', 'org-change']);
     expect(readyPass1).toMatchObject({ ready: true, total: 2, doneCount: 2, verifiedDoneCount: 2 });
 
-    // 4. Criteria edit on t1 invalidates readiness (2 DONE, 0 verified DONE) while keeping old [PASS].
+    // 4. Criteria edit on t1 (with --force because DONE dependent t2 triggers execution_conflict) invalidates readiness (2 DONE, 0 verified DONE) while keeping old [PASS].
     await runJson([
       'task',
       'edit',
@@ -186,6 +186,7 @@ it('completes the cross-platform Org evidence gate, criteria invalidation, and r
       'org-change',
       '--criteria',
       'Unit checks + Windows CRLF checks pass.',
+      '--force',
     ]);
     const staleReady = await runCLI(['task', 'ready', '--change', 'org-change', '--json'], {
       cwd: nested,

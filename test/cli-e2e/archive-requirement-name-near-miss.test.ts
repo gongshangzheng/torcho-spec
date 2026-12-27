@@ -81,9 +81,9 @@ async function seededProject() {
   const cli = (args: string[]) => runCLI(args, { cwd: project, env, timeoutMs: 60_000 });
 
   expect((await cli(['init', '--tools', 'claude'])).exitCode).toBe(0);
-  await fs.writeFile(path.join(project, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+  await fs.writeFile(path.join(project, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
   expect((await cli(['change', 'new', 'seed', '--clarified'])).exitCode).toBe(0);
-  const seedDir = path.join(project, 'openspec', 'changes', 'seed');
+  const seedDir = path.join(project, 'tspec', 'changes', 'seed');
   await fs.mkdir(path.join(seedDir, 'specs', 'billing'), { recursive: true });
   await fs.writeFile(path.join(seedDir, 'proposal.md'), PROPOSAL);
   await fs.writeFile(path.join(seedDir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
@@ -91,12 +91,12 @@ async function seededProject() {
   expect((await cli(['archive', 'seed', '--yes'])).exitCode).toBe(0);
 
   expect((await cli(['change', 'new', 'edit', '--clarified'])).exitCode).toBe(0);
-  const editDir = path.join(project, 'openspec', 'changes', 'edit');
+  const editDir = path.join(project, 'tspec', 'changes', 'edit');
   await fs.mkdir(path.join(editDir, 'specs', 'billing'), { recursive: true });
   await fs.writeFile(path.join(editDir, 'proposal.md'), PROPOSAL);
   await fs.writeFile(path.join(editDir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
 
-  const mainSpec = path.join(project, 'openspec', 'specs', 'billing', 'spec.md');
+  const mainSpec = path.join(project, 'tspec', 'specs', 'billing', 'spec.md');
   return {
     cli,
     editDir,

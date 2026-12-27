@@ -24,26 +24,26 @@ describe('tspec validate reports scenarios a MODIFIED block would drop (#1477)',
     tempRoots.push(base);
     projectDir = path.join(base, 'project');
     await fs.mkdir(projectDir, { recursive: true });
-    await write('openspec/config.yaml', 'schema: spec-driven\n');
+    await write('tspec/config.yaml', 'schema: spec-driven\n');
 
     await write(
-      'openspec/specs/widgets/spec.md',
+      'tspec/specs/widgets/spec.md',
       `# widgets Specification\n\n## Purpose\nDefine widget behavior for the end-to-end check.\n\n## Requirements\n\n### Requirement: Widget state\nThe system SHALL report the widget state.\n\n#### Scenario: Existing scenario\n- **WHEN** queried\n- **THEN** the state is reported\n\n#### Scenario: Second scenario\n- **WHEN** idle\n- **THEN** idle is reported\n`
     );
     await write(
-      'openspec/changes/drops-a-scenario/proposal.md',
+      'tspec/changes/drops-a-scenario/proposal.md',
       `# Drops a scenario\n\n## Why\nExercise the check.\n\n## What Changes\n- Rewrite one scenario\n`
     );
     await write(
-      'openspec/changes/drops-a-scenario/specs/widgets/spec.md',
+      'tspec/changes/drops-a-scenario/specs/widgets/spec.md',
       `## MODIFIED Requirements\n\n### Requirement: Widget state\nThe system SHALL report the widget state.\n\n#### Scenario: Existing scenario\n- **WHEN** queried\n- **THEN** the state is reported\n`
     );
     await write(
-      'openspec/changes/keeps-every-scenario/proposal.md',
+      'tspec/changes/keeps-every-scenario/proposal.md',
       `# Keeps every scenario\n\n## Why\nControl case.\n\n## What Changes\n- Reword the requirement\n`
     );
     await write(
-      'openspec/changes/keeps-every-scenario/specs/widgets/spec.md',
+      'tspec/changes/keeps-every-scenario/specs/widgets/spec.md',
       `## MODIFIED Requirements\n\n### Requirement: Widget state\nThe system SHALL report the widget state promptly.\n\n#### Scenario: Existing scenario\n- **WHEN** queried\n- **THEN** the state is reported\n\n#### Scenario: Second scenario\n- **WHEN** idle\n- **THEN** idle is reported\n`
     );
   });
@@ -53,7 +53,7 @@ describe('tspec validate reports scenarios a MODIFIED block would drop (#1477)',
   });
 
   it('fails `validate <change>` with exit code 1 and names the dropped scenario', async () => {
-    const result = await runCLI(['validate', '--type', 'change', 'drops-a-scenario'], { cwd: projectDir });
+    const result = await runCLI(['change', 'validate', 'drops-a-scenario'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('MODIFIED "Widget state" omits scenario(s)');
@@ -62,7 +62,7 @@ describe('tspec validate reports scenarios a MODIFIED block would drop (#1477)',
 
   it('fails the same way under --strict, and reports it in --json', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'drops-a-scenario', '--strict', '--json'],
+      ['change', 'validate', 'drops-a-scenario', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -76,7 +76,7 @@ describe('tspec validate reports scenarios a MODIFIED block would drop (#1477)',
   });
 
   it('reports it in bulk `validate --changes`', async () => {
-    const result = await runCLI(['validate', '--changes', '--json'], { cwd: projectDir });
+    const result = await runCLI(['change', 'validate', '--all', '--json'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(1);
     const report = JSON.parse(result.stdout);
@@ -88,7 +88,7 @@ describe('tspec validate reports scenarios a MODIFIED block would drop (#1477)',
   });
 
   it('leaves a change that carries every scenario over passing', async () => {
-    const result = await runCLI(['validate', '--type', 'change', 'keeps-every-scenario', '--strict'], {
+    const result = await runCLI(['change', 'validate', 'keeps-every-scenario', '--strict'], {
       cwd: projectDir,
     });
 

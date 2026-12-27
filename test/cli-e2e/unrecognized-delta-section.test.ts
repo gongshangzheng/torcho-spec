@@ -41,9 +41,9 @@ async function probeProject() {
   const home = path.join(base, 'home');
   const project = path.join(base, 'project');
   await fs.mkdir(home, { recursive: true });
-  await fs.mkdir(path.join(project, 'openspec', 'changes', 'probe', 'specs', 'probe'), { recursive: true });
-  await fs.writeFile(path.join(project, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
-  await fs.writeFile(path.join(project, 'openspec', 'changes', 'probe', 'specs', 'probe', 'spec.md'), DELTA);
+  await fs.mkdir(path.join(project, 'tspec', 'changes', 'probe', 'specs', 'probe'), { recursive: true });
+  await fs.writeFile(path.join(project, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
+  await fs.writeFile(path.join(project, 'tspec', 'changes', 'probe', 'specs', 'probe', 'spec.md'), DELTA);
   const env = {
     HOME: home,
     USERPROFILE: home,
@@ -58,7 +58,7 @@ async function probeProject() {
 describe('unrecognized requirement-bearing delta section (#2195)', () => {
   it('fails validate --all', async () => {
     const { cli } = await probeProject();
-    const result = await cli(['validate', '--all']);
+    const result = await cli(['change', 'validate', '--all']);
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toMatch(
       /ERROR.*Requirement "Ignored requirement" is under "## DEPRECATED Requirements"/
@@ -73,8 +73,8 @@ describe('unrecognized requirement-bearing delta section (#2195)', () => {
     ]) {
       const result = await cli(args);
       expect(result.exitCode).toBe(1);
-      await expect(fs.access(path.join(project, 'openspec', 'specs', 'probe', 'spec.md'))).rejects.toThrow();
-      await expect(fs.access(path.join(project, 'openspec', 'changes', 'probe'))).resolves.toBeUndefined();
+      await expect(fs.access(path.join(project, 'tspec', 'specs', 'probe', 'spec.md'))).rejects.toThrow();
+      await expect(fs.access(path.join(project, 'tspec', 'changes', 'probe'))).resolves.toBeUndefined();
     }
   }, TIMEOUT);
 });

@@ -33,7 +33,7 @@ describe('wrapped task text (#2227)', () => {
     tempRoots.push(base);
     const home = path.join(base, 'home');
     const project = path.join(base, 'project');
-    const changeDir = path.join(project, 'openspec', 'changes', 'repro-multiline-tasks');
+    const changeDir = path.join(project, 'tspec', 'changes', 'repro-multiline-tasks');
     await fs.mkdir(home, { recursive: true });
     await fs.mkdir(changeDir, { recursive: true });
     await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven\n');

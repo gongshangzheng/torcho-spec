@@ -67,14 +67,15 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
     base = await fs.mkdtemp(path.join(tmpdir(), 'openspec-spec-symlink-e2e-'));
     projectDir = path.join(base, 'repo');
     docsSpec = path.join(projectDir, 'docs', 'auth', 'specs', 'login.md');
-    linkedSpec = path.join(projectDir, 'openspec', 'specs', 'login', 'spec.md');
+    linkedSpec = path.join(projectDir, 'tspec', 'specs', 'login', 'spec.md');
 
-    await write(path.join('openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await write(path.join('tspec', 'config.yaml'), 'schema: spec-driven\n');
     await write(path.join('docs', 'auth', 'specs', 'login.md'), MAIN_SPEC);
-    await write(path.join('openspec', 'changes', 'add-mfa', 'proposal.md'),
+    await write(path.join('tspec', 'changes', 'add-mfa', '.tspec.yaml'), 'schema: spec-driven\n');
+    await write(path.join('tspec', 'changes', 'add-mfa', 'proposal.md'),
       '# Add MFA\n\n## Why\nAccounts need a second factor.\n\n## What Changes\n- Require a second factor\n');
-    await write(path.join('openspec', 'changes', 'add-mfa', 'tasks.md'), '## 1. Work\n- [x] 1.1 Ship it\n');
-    await write(path.join('openspec', 'changes', 'add-mfa', 'specs', 'login', 'spec.md'), DELTA);
+    await write(path.join('tspec', 'changes', 'add-mfa', 'tasks.md'), '## 1. Work\n- [x] 1.1 Ship it\n');
+    await write(path.join('tspec', 'changes', 'add-mfa', 'specs', 'login', 'spec.md'), DELTA);
     await fs.mkdir(path.dirname(linkedSpec), { recursive: true });
   });
 
@@ -91,22 +92,22 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
     });
 
     it('lists the capability', async () => {
-      const result = await runCLI(['list', '--specs'], { cwd: projectDir });
+      const result = await runCLI(['spec', 'list'], { cwd: projectDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('login');
     });
 
     it('shows the linked file as the spec', async () => {
-      const result = await runCLI(['show', 'login', '--type', 'spec'], { cwd: projectDir });
+      const result = await runCLI(['spec', 'show', 'login', '--req', 'Sign in'], { cwd: projectDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('Users sign in with their credentials');
     });
 
     it('validates the capability, by id and as part of --specs', async () => {
-      const byId = await runCLI(['validate', 'login', '--type', 'spec'], { cwd: projectDir });
+      const byId = await runCLI(['spec', 'validate', 'login'], { cwd: projectDir });
       expect(byId.exitCode).toBe(0);
 
-      const all = await runCLI(['validate', '--specs'], { cwd: projectDir });
+      const all = await runCLI(['spec', 'validate', '--all'], { cwd: projectDir });
       expect(all.exitCode).toBe(0);
       expect(`${all.stdout}${all.stderr}`).not.toContain('outside the allowed directory');
     });
@@ -134,10 +135,10 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
     });
 
     it.each([
-      ['list', ['list', '--specs']],
-      ['show', ['show', 'login', '--type', 'spec']],
-      ['validate by id', ['validate', 'login', '--type', 'spec']],
-      ['validate --specs', ['validate', '--specs']],
+      ['list', ['spec', 'list']],
+      ['show', ['spec', 'show', 'login']],
+      ['validate by id', ['spec', 'validate', 'login']],
+      ['validate --specs', ['spec', 'validate', '--all']],
     ])('refuses it in %s', async (_label, args) => {
       const result = await runCLI(args, { cwd: projectDir });
       expect(result.exitCode).not.toBe(0);
@@ -151,7 +152,7 @@ describeWithSymlinks('a main spec that is a symlink into the project (#2100)', (
       await expect(fs.readFile(outside, 'utf-8')).resolves.toBe(MAIN_SPEC);
       // The change is still there to retry once the link is corrected.
       await expect(
-        fs.access(path.join(projectDir, 'openspec', 'changes', 'add-mfa'))
+        fs.access(path.join(projectDir, 'tspec', 'changes', 'add-mfa'))
       ).resolves.toBeUndefined();
     });
   });

@@ -58,7 +58,7 @@ it('keeps implicit help routing and nested gate help complete', async () => {
 
 it.each([
   ['next', 'List startable leaf tasks by visible Active Change', '--change <slug,...>', ['--start', '--runnable', '--role']],
-  ['split', 'Split a task into children or sibling replacements', '--change <id>', ['--preview-hash']],
+  ['split', 'Split a TODO leaf task in place into child work items', '--change <id>', ['--preview-hash']],
   ['create', 'Create a new Org task', '--change <id>', ['--title', '--preview-hash']],
 ] as const)('keeps %s leaf help complete', async (name, description, changeFlag, options) => {
   const leaf = await runCLI(['task', name, '--help']);
