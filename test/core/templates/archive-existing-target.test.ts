@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getArchiveChangeSkillTemplate,
-  getOpsxArchiveCommandTemplate,
-} from '../../../src/core/templates/skill-templates.js';
+import { getOpsxArchiveCommandTemplate } from '../../../src/core/templates/skill-templates.js';
 
 const bodies: Array<[string, string]> = [
-  ['skill', getArchiveChangeSkillTemplate().instructions],
   ['command', getOpsxArchiveCommandTemplate().content],
 ];
 

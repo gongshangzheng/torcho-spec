@@ -4,12 +4,9 @@ import { fileURLToPath } from 'url';
 import { describe, expect, it } from 'vitest';
 
 import {
-  getOpsxProposeSkillTemplate,
   getOpsxProposeCommandTemplate,
-  getFfChangeSkillTemplate,
   getOpsxFfCommandTemplate,
 } from '../../../src/core/templates/skill-templates.js';
-import { generateSkillContent } from '../../../src/core/shared/skill-generation.js';
 import { loadSchema } from '../../../src/core/artifact-graph/schema.js';
 import { CommandAdapterRegistry } from '../../../src/core/command-generation/registry.js';
 import { generateCommand } from '../../../src/core/command-generation/generator.js';
@@ -22,20 +19,15 @@ import { MAX_CONTEXT_SIZE } from '../../../src/core/project-config.js';
 import { ALL_WORKFLOWS } from '../../../src/core/profiles.js';
 import { parseTaskLines } from '../../../src/utils/task-progress.js';
 
-// The bodies every workflow profile receives: the text does not vary with the
-// profile.
-const proposeSkillBody = getOpsxProposeSkillTemplate().instructions;
 const proposeCommandBody = getOpsxProposeCommandTemplate().content;
 
 const proposeBodies: Array<[string, string]> = [
-  ['propose skill', generateSkillContent(getOpsxProposeSkillTemplate(), 'TEST')],
   ['propose command', proposeCommandBody],
 ];
 
 // ff runs the byte-identical artifact loop, so it carries the identical guards.
 const loopBodies: Array<[string, string]> = [
   ...proposeBodies,
-  ['ff skill', getFfChangeSkillTemplate().instructions],
   ['ff command', getOpsxFfCommandTemplate().content],
 ];
 
@@ -212,10 +204,10 @@ describe('propose project context', () => {
   it('reads the resolved root and keeps explicit store selection', () => {
     for (const [label, body] of proposeBodies) {
       const section = contextSection(body);
-      expect(section, label).toContain('`tspec context --json`');
-      expect(section, label).toContain('`tspec context --json --store "<store-id>"`');
+      expect(section, label).toContain('`tspec doctor --json`');
+      expect(section, label).toContain('`tspec doctor --json --store "<store-id>"`');
       expect(section, label).toContain('returned `root.path`');
-      expect(section, label).toContain('`<root.path>/openspec/config.yaml`');
+      expect(section, label).toContain('`<root.path>/tspec/config.yaml`');
       expect(section, label).toContain('Only when context returns a resolved `root.path`');
     }
   });
@@ -252,7 +244,7 @@ describe('propose project context', () => {
       const section = contextSection(body);
       expect(section, label).toContain('For any other context failure, stop');
       expect(section, label).toContain('do not fall back to the current directory');
-      expect(section, label).toContain('run later OpenSpec commands without the selected store');
+      expect(section, label).toContain('run later tspec commands without the selected store');
     }
   });
 
@@ -284,7 +276,7 @@ describe('planning code inspection (#339)', () => {
 
       const guidance = body.slice(inspection, delegation);
       expect(guidance, label).toContain('Read `context` and `rules` first');
-      expect(guidance, label).toContain('relevant implementation, nearby tests, configuration, and documentation outside `openspec/`');
+      expect(guidance, label).toContain('relevant implementation, nearby tests, configuration, and documentation outside `tspec/`');
       expect(guidance, label).toContain('Keep inspection read-only and proportional to the change');
       expect(guidance, label).toContain('reuse findings for later artifacts');
       expect(guidance, label).toContain('Do this discovery now');
@@ -371,7 +363,6 @@ describe('propose implementation boundary', () => {
   });
 
   it('stops for review and gives a next step that works without optional skills', () => {
-    expect(proposeSkillBody).toContain('The plan is ready for review. When you’re ready, ask me to apply it.');
     for (const command of [proposeCommandBody, getOpsxFfCommandTemplate().content]) {
       expect(command).toContain('tspec instructions apply --change "<name>" --json');
     }
@@ -431,7 +422,7 @@ describe('propose schema selection', () => {
       expect(createSection, label).toContain('template examples do not set the writing language');
       expect(createSection, label).toContain('do not copy it into artifacts');
       expect(createSection, label).toContain(
-        'If a registered store is selected, append `--store "<store-id>"` to that command and each later OpenSpec command shown below that accepts `--store`'
+        'If a registered store is selected, append `--store "<store-id>"` to that command and each later tspec command shown below that accepts `--store`'
       );
       expect(createSection, label).not.toContain('every follow-up command');
     }
@@ -445,7 +436,7 @@ describe('propose schema selection', () => {
 
       expect(schemaSection, label).toContain('Use the configured default schema');
       expect(schemaSection, label).toContain('Explicitly requests a specific schema by name');
-      const contextCommand = schemaSection.indexOf('`tspec context --json`');
+      const contextCommand = schemaSection.indexOf('`tspec doctor --json`');
       const schemasCommand = schemaSection.indexOf('`tspec schemas --json`');
       expect(contextCommand, `${label} is missing root resolution`).toBeGreaterThanOrEqual(0);
       expect(schemasCommand, `${label} lists schemas before resolving the root`).toBeGreaterThan(
@@ -453,7 +444,7 @@ describe('propose schema selection', () => {
       );
       expect(schemaSection, label).toContain('from the current working directory');
       expect(schemaSection, label).toContain(
-        '`tspec context --json --store "<store-id>"`'
+        '`tspec doctor --json --store "<store-id>"`'
       );
       expect(schemaSection, label).toContain(
         'run `tspec schemas --json` with its working directory'
@@ -537,8 +528,8 @@ describe('artifact loop guards (propose and ff)', () => {
   // `skip_specs` (#1399) — a decision the tool makes, never the agent.
   it('permits skipping only artifacts their own instruction marks conditional', () => {
     for (const [label, body] of loopBodies) {
-      expect(body, label).toContain(
-        'or when its own `instruction` says it is conditional'
+      expect(body, label).toMatch(
+        /or when its (?:own `instruction`|instruction detail) says it is conditional/
       );
       expect(body, label).toContain('do not reconsider it');
     }
@@ -560,8 +551,8 @@ describe('artifact loop guards (propose and ff)', () => {
   // otherwise a momentum-driven agent can skip specs without ever checking.
   it('makes the agent fetch and read the instruction field before skipping', () => {
     for (const [label, body] of loopBodies) {
-      expect(body, label).toContain(
-        'run `tspec instructions <artifact-id> --change "<name>" --json` and skip only if its `instruction` field marks it optional'
+      expect(body, label).toMatch(
+        /run `tspec instructions <artifact-id> --change "<name>"(?: --detail instruction)? --json` and skip only if its (?:`instruction` field|`detail\.value`) marks it optional/
       );
       expect(body, label).toContain('never by your own judgment');
     }
