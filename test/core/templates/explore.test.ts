@@ -1,29 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getSkillReferenceTransformer,
-  transformCommandInvocations,
-  transformToCodexCompatibleSkillReferences,
-  transformToSkillReferences,
-} from '../../../src/utils/command-references.js';
-import { CommandAdapterRegistry } from '../../../src/core/command-generation/registry.js';
-import {
-  formatCommandInvocation,
-  getInvocationForAdapter,
-} from '../../../src/core/command-generation/invocation.js';
-import { AI_TOOLS } from '../../../src/core/config.js';
-import {
-  generateSkillContent,
-  getCommandContents,
-  getCommandTemplates,
-  getSkillTemplates,
-} from '../../../src/core/shared/skill-generation.js';
-import { generateCommands } from '../../../src/core/command-generation/generator.js';
-import { getProfileWorkflows } from '../../../src/core/profiles.js';
+import { getCommandTemplates } from '../../../src/core/shared/skill-generation.js';
+import { getExploreSkillTemplate } from '../../../src/core/templates/workflows/explore.js';
 
 // Bodies as generated. The text is the same for every profile; the handoffs'
 // "if installed" wording is covered separately below.
-const skill = getSkillTemplates().find(e => e.workflowId === 'explore')!.template;
+const skill = getExploreSkillTemplate();
 const command = getCommandTemplates().find(e => e.id === 'explore')!.template;
 
 // Both delivery surfaces must carry the same contract; every behavioral
@@ -80,7 +62,7 @@ describe('explore templates', () => {
   it('investigates repository facts before asking while acknowledging missing evidence (#1017)', () => {
     for (const [label, body] of bodies) {
       expect(body, label).toContain('Before asking a factual question, follow the context discovery below');
-      expect(body, label).toContain('relevant OpenSpec artifacts, source, tests, docs, and configuration');
+      expect(body, label).toContain('relevant tspec artifacts, source, tests, docs, and configuration');
       expect(body, label).toContain('Do not ask the user to repeat facts you can verify');
       expect(body, label).toContain('If evidence is missing, conflicting, or inaccessible');
       expect(body, label).toContain('ask only for the clarification needed to proceed');
@@ -133,7 +115,7 @@ describe('explore templates', () => {
   // rules every artifact-creating workflow already receives.
   it('loads project context from the OpenSpec config at startup (#696)', () => {
     for (const [label, body] of bodies) {
-      expect(body, label).toContain('openspec/config.yaml');
+      expect(body, label).toContain('tspec/config.yaml');
       expect(body, label).toContain('`context`: project background');
       expect(body, label).toContain('`rules`: keyed by artifact id');
     }
@@ -141,8 +123,8 @@ describe('explore templates', () => {
 
   it('resolves the config through the reported root rather than assuming a repo-local path (#696)', () => {
     for (const [label, body] of bodies) {
-      expect(body, label).toContain('tspec list --json');
-      expect(body, label).toContain('<root.path>/openspec/config.yaml');
+      expect(body, label).toContain('tspec change list --json');
+      expect(body, label).toContain('<root.path>/tspec/config.yaml');
       expect(body, label).toContain('root.path');
     }
   });
@@ -199,13 +181,13 @@ describe('explore templates', () => {
   it('treats workflow configuration and write-capable commands as changes (#1715)', () => {
     for (const [label, body] of bodies) {
       expect(body, label).toContain(
-        'creating or editing schemas, templates, or `openspec/config.yaml` is a change'
+        'creating or editing schemas, templates, or `tspec/config.yaml` is a change'
       );
       expect(body, label).toContain(
         'including `tspec change new` or another command that writes files'
       );
       expect(body, label).toContain(
-        'Creating or updating OpenSpec change artifacts within the confirmed scope is fine, writing anything else is not'
+        'Creating or updating tspec change artifacts within the confirmed scope is fine, writing anything else is not'
       );
     }
   });
@@ -307,7 +289,7 @@ describe('explore templates', () => {
         'Accepting an answer or a batch of recommendations is not permission to write'
       );
       expect(body, label).toContain(
-        'creating or editing schemas, templates, or `openspec/config.yaml` is a change'
+        'creating or editing schemas, templates, or `tspec/config.yaml` is a change'
       );
     }
   });
@@ -330,7 +312,7 @@ describe('explore templates', () => {
 
   const SANCTIONED_CONSENT = [
     // The stance paragraph: the rule, then the carve-out.
-    /You MAY create or update OpenSpec change artifacts .* within a confirmed scope/,
+    /You MAY create or update tspec change artifacts .* within a confirmed scope/,
     /Before the first write-capable action, name the artifacts or files you would change/,
     /An explicit request from the user to capture the exploration as a new change is itself that confirmation/,
     // The capture branch: the carve-out and both of its fences.
@@ -392,7 +374,7 @@ describe('explore templates', () => {
 
       expect(transition, label).toContain('tspec change new "<name>"');
       expect(transition, label).toContain(
-        'Never create a new change directory under `openspec/changes/` by hand'
+        'Never create a new change directory under `tspec/changes/` by hand'
       );
       expect(transition, label).toContain('`.tspec.yaml`');
       expect(transition, label).not.toContain(
@@ -430,7 +412,7 @@ describe('explore templates', () => {
 
       expect(transition, label).toContain('tspec status --change "<name>" --json');
       expect(transition, label).toContain(
-        'tspec instructions "<artifact-id>" --change "<name>" --json'
+        'tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json'
       );
       expect(transition, label).toContain('Capture the artifact(s) the user requested');
       expect(transition, label).toContain(
@@ -533,7 +515,7 @@ describe('explore templates', () => {
       const transition = newChangeTransition(body, label);
 
       expect(transition, label).toContain(
-        'Read completed dependency files listed in `dependencies`'
+        'Read completed dependency files listed in the `detail.value` of `dependencies`'
       );
       expect(transition, label).toContain('apply `context` and `rules` as constraints');
       expect(transition, label).toContain('without copying them into the artifact');
@@ -547,7 +529,7 @@ describe('explore templates', () => {
         'For each requested artifact that is `ready`, run `tspec instructions'
       );
       const evaluateRequestedCondition = transition.indexOf(
-        'Before creating a requested artifact, evaluate any condition in its own `instruction`'
+        'evaluate any condition in the returned `detail.value`'
       );
       const inspectPrerequisite = transition.indexOf(
         'run `tspec instructions "<prerequisite-id>"'
@@ -566,7 +548,7 @@ describe('explore templates', () => {
       );
 
       expect(transition, label).toContain(
-        'run `tspec instructions "<prerequisite-id>" --change "<name>" --json` (append the confirmed `--store "<id>"` only for a registered standalone store) for that prerequisite whether it is `ready` or `blocked`'
+        'run `tspec instructions "<prerequisite-id>" --change "<name>" --detail instruction --json` (append the confirmed `--store "<id>"` only for a registered standalone store) for that prerequisite whether it is `ready` or `blocked`'
       );
       expect(transition, label).toContain(
         'record a deliberate skip instead when the condition does not apply'
@@ -579,12 +561,12 @@ describe('explore templates', () => {
       );
       expect(transition, label).toContain('Do not create an unrequested prerequisite');
       expect(transition, label).toContain(
-        'deliberately skipped because its own `instruction` stated a condition that did not apply'
+        'deliberately skipped because its own `--detail instruction` value stated a condition that did not apply'
       );
       expect(transition, label).toContain('remember it, and do not reconsider it');
       expect(transition, label).toContain('Dependencies are enablers, not gates');
       expect(transition, label).toContain(
-        'run `tspec instructions "<artifact-id>" --change "<name>" --json` (append the confirmed `--store "<id>"` only for a registered standalone store) despite the blocked status'
+        'run `tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json` (append the confirmed `--store "<id>"` only for a registered standalone store) despite the blocked status'
       );
       expect(transition, label).toContain(
         'only when those recorded conditional skips are its sole missing dependencies'

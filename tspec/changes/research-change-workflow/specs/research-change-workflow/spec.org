@@ -20,12 +20,12 @@ Change SHALL 声明 ~research~、~spec~ 或 ~mixed~ 计划模式。~research~ SH
 - *THEN* 研究闭包和规格契约分别闭合；通用任务按上游 Criterion/Evidence 契约结算，研究结论不能替代规格场景、Evidence 或权限
 
 ** Requirement: 领域增量合并与并发归档
-本地校验 SHALL 合并全局 Domain、QUESTION、推理记录、规格、FSM、任务与 Evidence，并按各自契约检查。归档 SHALL 在发布独占锁内读取最新全局基线，重算基线哈希并重验全部引用、版本、支持路径、声明发布的研究闭包、FSM 与上游 Criterion/Evidence 归档前置。基线变化、UUID 冲突、当前研究发布闭包内的新反证、待复核反证或研究失效 SHALL 在写入可见发布状态前中止。研究闭包外的待复核异常 SHALL 保持待复核，SHALL NOT 阻塞归档。mixed 模式的领域增量、规格、FSM 和推理记录 SHALL 发布为同一活动清单代际。
+本地校验 SHALL 合并全局 Domain、QUESTION、推理记录、规格、FSM、任务与 Evidence，并按各自契约检查。归档 SHALL 读取规划根最新全局基线并构建内存快照，重算基线哈希并重验全部引用、版本、支持路径、声明发布的研究闭包、FSM 与上游 Criterion/Evidence 归档前置；写入前与移动前 SHALL 再次核对基线未发生外部变化。基线变化、UUID 冲突、当前研究发布闭包内的新反证、待复核反证或研究失效 SHALL 在写入或移动前中止并输出差异。研究闭包外的待复核异常 SHALL 保持待复核，SHALL NOT 阻塞归档。mixed 模式的领域增量、规格、FSM 和推理记录 SHALL 同时满足校验，任一失败时中止并回滚本次混合写入。系统 SHALL NOT 维护 ~publication~ / ~current.yaml~ 清单、提交日志或发布独占锁；并发协调与回滚由写域边界与 Git 负责。
 
 *** Scenario: 两个研究 Change 并发归档
 - *GIVEN* 两个 Change 基于同一音频领域基线分别通过本地校验
-- *WHEN* 第一个归档改变基线，第二个获得锁
-- *THEN* 第二个重算基线并重验；无冲突且研究闭包仍闭合时发布，有新反证或范围冲突时中止并保留恢复日志
+- *WHEN* 第一个归档改变基线，第二个在写入前重算基线快照
+- *THEN* 第二个重验最新基线；无冲突且研究闭包仍闭合时发布，有新反证、范围冲突或基线哈希差异时中止并报告差异
 
 *** Scenario: 无关开放 HYP 不阻塞
 - *GIVEN* 目标研究发布闭包闭合，但领域内另有未被 CONC/Answer 引用的 open HYP 或 planned EXP
@@ -37,10 +37,10 @@ Change SHALL 声明 ~research~、~spec~ 或 ~mixed~ 计划模式。~research~ SH
 - *WHEN* 请求归档目标研究 Change
 - *THEN* 归档成功；异常保持 review_pending，不派生反证，也不阻塞无关结论复用
 
-*** Scenario: 混合增量禁止半代际发布
+*** Scenario: 混合增量禁止半完成写入
 - *GIVEN* mixed Change 的研究链和规格场景分别通过本地校验
-- *WHEN* 归档发布时其中一个增量在锁内重验失败
-- *THEN* 两个增量都不替换活动清单；系统保持旧代际完整可见并写入恢复日志
+- *WHEN* 归档写入或移动前重验其中一个增量失败
+- *THEN* 两个增量都不进入完成状态；本次混合写入中止并回滚，旧基线保持完整且不创建 ~publication~ / ~current.yaml~ 清单
 
 ** Requirement: 负面研究与失败运行成功归档
 目标 HYP 到达 ~refuted~ 或 ~inconclusive~，或 QUESTION 答案明确排除一个解释时，研究 Change SHALL 可作为成功贡献归档。负结果、失败运行、反证复核和撤回计划 SHALL 保留；系统 SHALL NOT 把“未得到偏好结论”判定为研究失败，也 SHALL NOT 删除失败证据。
@@ -56,14 +56,14 @@ Change SHALL 声明 ~research~、~spec~ 或 ~mixed~ 计划模式。~research~ SH
 - *THEN* 归档成功并说明不确定原因、样本范围和复用限制；不把 inconclusive 改写为 confirmed 或 refuted
 
 ** Requirement: 归档失败恢复与冲突保护
-锁冲突、进程中断、清单替换失败或基线哈希变化 SHALL 进入恢复记录。恢复 SHALL 幂等重放日志中的已完成检查，并在重读最新基线后继续；冲突、新反证、手工编辑或锁持有者状态不可判定 SHALL 失败关闭。系统 SHALL NOT 自动抢锁、静默合并、回滚已发布新代际或删除历史。
+进程中断、写入失败或基线哈希变化 SHALL 失败关闭并报告受影响文件差异。恢复 SHALL 重读最新规划根基线并重新核对哈希；冲突、新反证或外部编辑 SHALL 失败关闭。系统 SHALL NOT 维护 ~publication~ / ~current.yaml~ 清单、提交日志或发布独占锁，也 SHALL NOT 静默合并或删除历史；并发冲突与回滚由写域边界与 Git 负责。
 
-*** Scenario: 恢复日志重放未完成归档
-- *GIVEN* 归档在写入领域基线后、移动 Change 前中断，提交日志完整
-- *WHEN* 恢复流程重读最新基线且哈希一致
-- *THEN* 系统幂等完成剩余移动和收尾；已完成校验按日志复用，历史记录与已发布状态保留
+*** Scenario: 恢复重验未完成归档
+- *GIVEN* 归档在写入领域基线后、移动 Change 前中断
+- *WHEN* 恢复流程重读最新基线且预期基线哈希一致
+- *THEN* 系统重新核对并完成剩余检查；基线差异为零时允许继续，历史记录保持完整且不依赖落盘提交日志
 
-*** Scenario: 手工编辑导致失败关闭
-- *GIVEN* 恢复前有人绕过锁修改全局领域文件
+*** Scenario: 外部编辑导致失败关闭
+- *GIVEN* 恢复前有人修改全局领域文件导致基线哈希变化
 - *WHEN* 恢复流程重算基线哈希
-- *THEN* 哈希不匹配，系统停止恢复并列出差异；不覆盖编辑、不合并冲突、不抢锁
+- *THEN* 哈希不匹配，系统停止恢复并列出差异；不覆盖编辑、不合并冲突、不删除历史
