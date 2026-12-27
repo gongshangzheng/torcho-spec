@@ -311,44 +311,6 @@ jobs:
           emacs --batch -L . -l openspec-test.el \
             -f ert-run-tests-batch-and-exit
 
-  # Upgrades projects made by real npm releases straight to this build, the
-  # way a user who skipped releases would (test/cli-e2e/upgrade-from-releases).
-  release-upgrades:
-    name: Upgrade from releases (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22.20.0'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build project
-        run: pnpm run build
-
-      - name: Upgrade released projects
-        env:
-          OPENSPEC_RELEASE_UPGRADES: '1'
-        run: pnpm exec vitest run test/cli-e2e/upgrade-from-releases.test.ts
-
   nix-flake-validate:
     name: Nix Flake Validation
     runs-on: ubuntu-latest

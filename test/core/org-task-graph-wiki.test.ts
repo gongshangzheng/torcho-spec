@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import {
   WIKI_UNAVAILABLE_MESSAGES,
   readWikiCore,
@@ -13,6 +14,16 @@ import {
 } from '../../src/core/org-task-graph-wiki.js';
 
 const tempRoots: string[] = [];
+let winLauncherDir: string | null = null;
+let winLauncherBytes: Buffer | null = null;
+
+afterAll(async () => {
+  if (winLauncherDir !== null) {
+    await fs.rm(winLauncherDir, { recursive: true, force: true });
+    winLauncherDir = null;
+    winLauncherBytes = null;
+  }
+});
 
 afterEach(async () => {
   while (tempRoots.length > 0) {
@@ -20,6 +31,64 @@ afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+function coreFileName(name: string): string {
+  return process.platform === 'win32' && !name.endsWith('.exe') ? `${name}.exe` : name;
+}
+
+function getWindowsLauncherBytes(): Buffer {
+  if (winLauncherBytes !== null) return winLauncherBytes;
+  const winDir = process.env.WINDIR ?? 'C:\\Windows';
+  const candidates = [
+    path.join(winDir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+    path.join(winDir, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe'),
+  ];
+  const csc = candidates.find((candidate) => fsSync.existsSync(candidate));
+  if (!csc) {
+    throw new Error(`Unable to locate csc.exe to build Windows test fixture launcher (checked: ${candidates.join(', ')})`);
+  }
+  winLauncherDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'wiki-win-launcher-'));
+  const sourcePath = path.join(winLauncherDir, 'launcher.cs');
+  const exePath = path.join(winLauncherDir, 'launcher.exe');
+  const escapedNode = process.execPath.replaceAll('"', '""');
+  const source = [
+    'using System;',
+    'using System.Diagnostics;',
+    'using System.Reflection;',
+    'using System.Text;',
+    'class Launcher {',
+    '  static string Quote(string arg) {',
+    '    if (arg.Length > 0 && arg.IndexOfAny(new[] { \' \', \'\\t\', \'"\' }) < 0) return arg;',
+    '    var sb = new StringBuilder();',
+    '    sb.Append(\'"\');',
+    '    int bs = 0;',
+    '    foreach (char c in arg) {',
+    '      if (c == \'\\\\\') { bs++; continue; }',
+    '      if (c == \'"\') { sb.Append(\'\\\\\', bs * 2 + 1); sb.Append(\'"\'); bs = 0; continue; }',
+    '      if (bs > 0) { sb.Append(\'\\\\\', bs); bs = 0; }',
+    '      sb.Append(c);',
+    '    }',
+    '    if (bs > 0) sb.Append(\'\\\\\', bs * 2);',
+    '    sb.Append(\'"\');',
+    '    return sb.ToString();',
+    '  }',
+    '  static int Main(string[] args) {',
+    '    var scriptPath = Assembly.GetExecutingAssembly().Location + ".js";',
+    '    var fullArgs = new StringBuilder(Quote(scriptPath));',
+    '    foreach (var arg in args) { fullArgs.Append(\' \'); fullArgs.Append(Quote(arg)); }',
+    `    var psi = new ProcessStartInfo(@"${escapedNode}", fullArgs.ToString()) { UseShellExecute = false };`,
+    '    using (var proc = Process.Start(psi)) {',
+    '      proc.WaitForExit();',
+    '      return proc.ExitCode;',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n');
+  fsSync.writeFileSync(sourcePath, source, 'utf8');
+  execFileSync(csc, ['/nologo', '/target:exe', `/out:${exePath}`, sourcePath]);
+  winLauncherBytes = fsSync.readFileSync(exePath);
+  return winLauncherBytes;
+}
 
 async function makeDir(label: string): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), `wiki-${label}-`));
@@ -91,8 +160,13 @@ async function installCore(dir: string, name: string, spec: CoreFixtureSpec = {}
     '}',
     'process.exit(1);',
   ];
-  const file = path.join(dir, name);
-  await fs.writeFile(file, [`#!${process.execPath}`, ...body, ''].join('\n'), { mode: 0o755 });
+  const file = path.join(dir, coreFileName(name));
+  if (process.platform === 'win32') {
+    await fs.writeFile(file, getWindowsLauncherBytes());
+    await fs.writeFile(`${file}.js`, [...body, ''].join('\n'), 'utf8');
+  } else {
+    await fs.writeFile(file, [`#!${process.execPath}`, ...body, ''].join('\n'), { mode: 0o755 });
+  }
   return file;
 }
 
@@ -230,7 +304,7 @@ describe('explicit active core', () => {
     const content = await writeContentFile(adjacent, 'ok.org', DOCUMENT_A);
     await installCore(adjacent, 'hc', { contentFile: content });
 
-    const result = await readWikiCore({ torchoCore: path.join(repoBin, 'hc'), cwd: repo });
+    const result = await readWikiCore({ torchoCore: path.join(repoBin, coreFileName('hc')), cwd: repo });
     expect(result).toEqual({ status: 'unavailable', reason: 'active_core_outside_repository' });
     expect(await markerInvocations(marker)).toEqual([]);
   });
@@ -238,7 +312,7 @@ describe('explicit active core', () => {
   it('rejects a symlink resolving inside the git worktree top before any execution', async () => {
     const { repo, repoBin, adjacent } = await makeLayout();
     const target = await installCore(repoBin, 'hc', { marker: path.join(repoBin, 'inside.marker') });
-    const link = path.join(adjacent, 'hc');
+    const link = path.join(adjacent, coreFileName('hc'));
     await fs.symlink(target, link);
 
     const result = await readWikiCore({ torchoCore: link, worktreeTop: repo });
@@ -280,7 +354,7 @@ describe('explicit active core', () => {
     expect(await markerInvocations(marker)).toEqual([]);
   });
 
-  it('does not fall back to PATH when the explicit candidate is not executable', async () => {
+  it.skipIf(process.platform === 'win32')('does not fall back to PATH when the explicit candidate is not executable', async () => {
     const { adjacent } = await makeLayout();
     const pathDir = await makeDir('valid-path');
     const content = await writeContentFile(pathDir, 'b.org', DOCUMENT_B);
@@ -303,7 +377,7 @@ describe('explicit active core', () => {
     const pathMarker = path.join(pathDir, 'path.marker');
     await installCore(pathDir, 'hc', { contentFile: content, marker: pathMarker });
 
-    const result = await readWikiCore({ torchoCore: path.join(adjacent, 'hc'), worktreeTop: null, env: pathEnv(pathDir) });
+    const result = await readWikiCore({ torchoCore: path.join(adjacent, coreFileName('hc')), worktreeTop: null, env: pathEnv(pathDir) });
     expect(result).toEqual({ status: 'unavailable', reason: 'active_core_unavailable' });
     expect(await markerInvocations(marker)).toEqual(['--version']);
     expect(await markerInvocations(pathMarker)).toEqual([]);
@@ -312,10 +386,10 @@ describe('explicit active core', () => {
   it('does not fall back to PATH when the version banner is not hc or lacks a version', async () => {
     const { adjacent } = await makeLayout();
     await installCore(adjacent, 'hc', { versionStdout: 'core 9.9.1\n' });
-    const result = await readWikiCore({ torchoCore: path.join(adjacent, 'hc'), worktreeTop: null, env: pathEnv() });
+    const result = await readWikiCore({ torchoCore: path.join(adjacent, coreFileName('hc')), worktreeTop: null, env: pathEnv() });
     expect(result).toEqual({ status: 'unavailable', reason: 'active_core_unavailable' });
     await installCore(adjacent, 'hc', { versionStdout: 'hc   \n' });
-    const blank = await readWikiCore({ torchoCore: path.join(adjacent, 'hc'), worktreeTop: null, env: pathEnv() });
+    const blank = await readWikiCore({ torchoCore: path.join(adjacent, coreFileName('hc')), worktreeTop: null, env: pathEnv() });
     expect(blank).toEqual({ status: 'unavailable', reason: 'active_core_unavailable' });
   });
 
@@ -392,7 +466,7 @@ describe('standalone PATH resolution', () => {
     const targetMarker = path.join(repoBin, 'sym-inside.marker');
     const target = await installCore(repoBin, 'herdr-core', { marker: targetMarker });
     const linkDir = await makeDir('sym-path');
-    await fs.symlink(target, path.join(linkDir, 'herdr-core'));
+    await fs.symlink(target, path.join(linkDir, coreFileName('herdr-core')));
 
     const alone = await readWikiCore({ env: pathEnv(linkDir), worktreeTop: repo });
     expect(alone).toEqual({ status: 'unavailable', reason: 'active_core_outside_repository' });
@@ -425,7 +499,7 @@ describe('standalone PATH resolution', () => {
     expect(await markerInvocations(insideMarker)).toEqual([]);
   });
 
-  it('skips a non-executable candidate on PATH and reports not_executable when alone', async () => {
+  it.skipIf(process.platform === 'win32')('skips a non-executable candidate on PATH and reports not_executable when alone', async () => {
     const badDir = await makeDir('nonexec-path');
     const inert = path.join(badDir, 'herdr-core');
     await fs.writeFile(inert, '#!/bin/sh\nexit 0\n', { mode: 0o644 });
@@ -493,7 +567,7 @@ describe('standalone PATH resolution', () => {
 
   it('executes a candidate whose directory name contains shell metacharacters', async () => {
     const base = await makeDir('shell-safe');
-    const dir = path.join(base, `dir's "quoted" $path`);
+    const dir = path.join(base, process.platform === 'win32' ? "dir's & (quoted) $path" : `dir's "quoted" $path`);
     await fs.mkdir(dir, { recursive: true });
     const content = await writeContentFile(dir, 'a.org', DOCUMENT_A);
     await installCore(dir, 'hc', { contentFile: content });
@@ -513,7 +587,7 @@ describe('content reading and validation', () => {
     const dir = await makeDir('ready-core');
     const content = await writeContentFile(dir, 'doc.org', DOCUMENT_A);
     await installCore(dir, 'hc', { contentFile: content, version: '1.2.3', coreVersion: '1.2.3' });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({
       status: 'ready',
       schemaVersion: 1,
@@ -539,7 +613,7 @@ describe('content reading and validation', () => {
     const dir = await makeDir('read-fail');
     const marker = path.join(dir, 'run.marker');
     await installCore(dir, 'hc', { designExit: 3, marker });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({ status: 'unavailable', reason: 'design_principles_read_failed' });
     expect(await markerInvocations(marker)).toEqual(['--version', 'design-principles']);
   });
@@ -547,7 +621,7 @@ describe('content reading and validation', () => {
   it('maps non-JSON output to invalid output', async () => {
     const dir = await makeDir('bad-json');
     await installCore(dir, 'hc', { rawOutput: 'not json at all' });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({ status: 'unavailable', reason: 'design_principles_invalid_output' });
   });
 
@@ -559,7 +633,7 @@ describe('content reading and validation', () => {
       { schemaVersion: 1, coreVersion: '9.9.1', contentSha256: 'A'.repeat(64), content: 'x' },
     ]) {
       await installCore(dir, 'hc', { rawOutput: JSON.stringify(payload) });
-      const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+      const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
       expect(result).toEqual({ status: 'unavailable', reason: 'design_principles_invalid_output' });
     }
   });
@@ -584,7 +658,7 @@ describe('content reading and validation', () => {
     await installCore(dir, 'hc', {
       rawOutput: JSON.stringify({ schemaVersion: 2, contentSha256: '0'.repeat(64), content: 'hidden' }),
     });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({
       status: 'version-mismatch',
       receivedSchemaVersion: 2,
@@ -599,7 +673,7 @@ describe('content reading and validation', () => {
     const dir = await makeDir('bad-sha');
     const content = await writeContentFile(dir, 'doc.org', DOCUMENT_A);
     await installCore(dir, 'hc', { contentFile: content, contentSha: '0'.repeat(64) });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({ status: 'unavailable', reason: 'design_principles_checksum_mismatch' });
   });
 
@@ -607,7 +681,7 @@ describe('content reading and validation', () => {
     const dir = await makeDir('schema-2');
     const content = await writeContentFile(dir, 'doc.org', DOCUMENT_A);
     await installCore(dir, 'hc', { contentFile: content, schemaVersion: 2 });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({
       status: 'version-mismatch',
       receivedSchemaVersion: 2,
@@ -622,7 +696,7 @@ describe('content reading and validation', () => {
     const dir = await makeDir('version-drift');
     const content = await writeContentFile(dir, 'doc.org', DOCUMENT_A);
     await installCore(dir, 'hc', { version: '0.1.23', coreVersion: '0.1.22', contentFile: content });
-    const result = await readWikiCore({ torchoCore: path.join(dir, 'hc'), worktreeTop: null });
+    const result = await readWikiCore({ torchoCore: path.join(dir, coreFileName('hc')), worktreeTop: null });
     expect(result).toEqual({
       status: 'version-mismatch',
       receivedSchemaVersion: 1,
@@ -673,7 +747,7 @@ describe('app mode', () => {
     const marker = path.join(dir, 'never.marker');
     await installCore(dir, 'hc', { contentFile: content, marker });
     const result = await readWikiCore({
-      torchoCore: path.join(dir, 'hc'),
+      torchoCore: path.join(dir, coreFileName('hc')),
       coreMode: 'app',
       coreStatus: 'active_core_unavailable',
       env: pathEnv(dir),
