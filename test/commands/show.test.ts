@@ -1,220 +1,175 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
-import { execFileSync, spawnSync } from 'child_process';
+import { spawnSync } from 'child_process';
 
-describe('top-level show command', () => {
+describe('change show and spec show commands', () => {
   const projectRoot = process.cwd();
-  const testDir = path.join(projectRoot, 'test-show-command-tmp');
-  const changesDir = path.join(testDir, 'openspec', 'changes');
-  const specsDir = path.join(testDir, 'openspec', 'specs');
-  const openspecBin = path.join(projectRoot, 'bin', 'tspec.js');
-
+  const tspecBin = path.join(projectRoot, 'bin', 'tspec.js');
+  let testDir: string;
+  let changesDir: string;
+  let specsDir: string;
 
   beforeEach(async () => {
+    testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-show-command-'));
+    changesDir = path.join(testDir, 'tspec', 'changes');
+    specsDir = path.join(testDir, 'tspec', 'specs');
     await fs.mkdir(changesDir, { recursive: true });
     await fs.mkdir(specsDir, { recursive: true });
-    await fs.writeFile(path.join(testDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    await fs.writeFile(path.join(testDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
 
-    const changeContent = `# Change: Demo\n\n## Why\nBecause reasons.\n\n## What Changes\n- **auth:** Add requirement\n`;
-    await fs.mkdir(path.join(changesDir, 'demo'), { recursive: true });
-    await fs.writeFile(path.join(changesDir, 'demo', 'proposal.md'), changeContent, 'utf-8');
+    const demoDir = path.join(changesDir, 'demo');
+    await fs.mkdir(demoDir, { recursive: true });
+    await fs.writeFile(
+      path.join(demoDir, '.tspec.yaml'),
+      [
+        'schema: spec-driven',
+        'id: 11111111-1111-4111-8111-111111111111',
+        'slug: demo',
+        'state: active',
+        'created: 2026-12-27',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    await fs.writeFile(
+      path.join(demoDir, 'proposal.md'),
+      '# Change: Demo\n\n## Why\nBecause reasons.\n\n## What Changes\n- **auth:** Add requirement\n',
+      'utf-8'
+    );
 
-    const specContent = `## Purpose\nAuth spec.\n\n## Requirements\n\n### Requirement: User Authentication\nText\n`;
     await fs.mkdir(path.join(specsDir, 'auth'), { recursive: true });
-    await fs.writeFile(path.join(specsDir, 'auth', 'spec.md'), specContent, 'utf-8');
+    await fs.writeFile(
+      path.join(specsDir, 'auth', 'spec.md'),
+      [
+        '## Purpose',
+        'Auth spec.',
+        '',
+        '## Requirements',
+        '',
+        '### Requirement: User Authentication',
+        'The system SHALL authenticate users.',
+        '',
+        '#### Scenario: Valid login',
+        '- **WHEN** credentials are valid',
+        '- **THEN** authentication succeeds',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
   });
 
   afterEach(async () => {
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
-  it('prints hint and non-zero exit when no args and non-interactive', () => {
-    const originalCwd = process.cwd();
-    const originalEnv = { ...process.env };
-    try {
-      process.chdir(testDir);
-      process.env.OPEN_SPEC_INTERACTIVE = '0';
-      let err: any;
-      try {
-        execFileSync('node', [openspecBin, 'show'], { encoding: 'utf-8' });
-      } catch (e) { err = e; }
-      expect(err).toBeDefined();
-      expect(err.status).not.toBe(0);
-      const stderr = err.stderr.toString();
-      expect(stderr).toContain('Nothing to show.');
-      expect(stderr).toContain('tspec show <item>');
-      expect(stderr).toContain('tspec spec show');
-    } finally {
-      process.chdir(originalCwd);
-      process.env = originalEnv;
-    }
-  });
-
-  it('auto-detects change id and supports --json', () => {
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      const output = execFileSync('node', [openspecBin, 'show', 'demo', '--json'], { encoding: 'utf-8' });
-      const json = JSON.parse(output);
-      expect(json.id).toBe('demo');
-      expect(Array.isArray(json.deltas)).toBe(true);
-    } finally {
-      process.chdir(originalCwd);
-    }
-  });
-
-  it('does not warn about spec-only flags that were never passed', () => {
-    // commander defaults `scenarios` to true for --no-scenarios, so a plain
-    // `show <change>` must not warn about a flag the user never typed.
-    const res = spawnSync('node', [openspecBin, 'show', 'demo', '--json'], {
+  function run(args: string[], env: NodeJS.ProcessEnv = {}) {
+    return spawnSync(process.execPath, [tspecBin, ...args], {
       encoding: 'utf-8',
       cwd: testDir,
+      env: { ...process.env, NO_COLOR: '1', OPEN_SPEC_INTERACTIVE: '0', ...env },
     });
-    expect(res.status).toBe(0);
-    expect(res.stderr).not.toContain('not applicable');
+  }
+
+  it('rejects retired top-level show command', () => {
+    const res = run(['show', 'demo']);
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain("unknown command 'show'");
   });
 
-  it('still warns when --no-scenarios is explicitly passed for a change', () => {
-    const res = spawnSync(
-      'node',
-      [openspecBin, 'show', 'demo', '--json', '--no-scenarios'],
-      { encoding: 'utf-8', cwd: testDir }
-    );
-    expect(res.status).toBe(0);
-    expect(res.stderr).toContain('Ignoring flags not applicable to change: scenarios');
+  it('shows change summary as JSON and text', () => {
+    const jsonRes = run(['change', 'show', 'demo', '--json']);
+    expect(jsonRes.status, jsonRes.stderr).toBe(0);
+    const payload = JSON.parse(jsonRes.stdout);
+    expect(payload.changes).toHaveLength(1);
+    expect(payload.changes[0]).toMatchObject({
+      change: 'demo',
+      state: 'active',
+    });
+    expect(Array.isArray(payload.changes[0].dependencies)).toBe(true);
+    expect(Array.isArray(payload.changes[0].taskIssues)).toBe(true);
+    expect(payload.root).toBeTruthy();
+
+    const textRes = run(['change', 'show', 'demo']);
+    expect(textRes.status, textRes.stderr).toBe(0);
+    expect(textRes.stdout).toContain('demo');
+    expect(textRes.stdout).toContain('active');
   });
 
-  it('auto-detects spec id and supports spec-only flags', () => {
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      const output = execFileSync('node', [openspecBin, 'show', 'auth', '--json', '--requirements'], { encoding: 'utf-8' });
-      const json = JSON.parse(output);
-      expect(json.id).toBe('auth');
-      expect(Array.isArray(json.requirements)).toBe(true);
-    } finally {
-      process.chdir(originalCwd);
-    }
+  it('supports --artifacts and --actions on change show and rejects --artifacts with --artifact', () => {
+    const artifactsRes = run(['change', 'show', 'demo', '--artifacts', '--json']);
+    expect(artifactsRes.status, artifactsRes.stderr).toBe(0);
+    const artifactsPayload = JSON.parse(artifactsRes.stdout);
+    expect(Array.isArray(artifactsPayload.changes[0].artifacts)).toBe(true);
+
+    const actionsRes = run(['change', 'show', 'demo', '--actions', '--json']);
+    expect(actionsRes.status, actionsRes.stderr).toBe(0);
+    const actionsPayload = JSON.parse(actionsRes.stdout);
+    expect(Array.isArray(actionsPayload.changes[0].actions)).toBe(true);
+
+    const conflictRes = run(['change', 'show', 'demo', '--artifacts', '--artifact', 'proposal', '--json']);
+    expect(conflictRes.status).not.toBe(0);
+    expect(conflictRes.stdout).toContain('mutually exclusive');
   });
 
-  it('handles ambiguity and suggests --type', async () => {
-    // create matching spec and change named 'foo'
-    await fs.mkdir(path.join(changesDir, 'foo'), { recursive: true });
-    await fs.writeFile(path.join(changesDir, 'foo', 'proposal.md'), '# Change: Foo\n\n## Why\n\n## What Changes\n', 'utf-8');
-    await fs.mkdir(path.join(specsDir, 'foo'), { recursive: true });
-    await fs.writeFile(path.join(specsDir, 'foo', 'spec.md'), '## Purpose\n\n## Requirements\n\n### Requirement: R\nX', 'utf-8');
+  it('rejects unknown and traversing change slugs', () => {
+    const missingRes = run(['change', 'show', 'missing-change']);
+    expect(missingRes.status).not.toBe(0);
+    expect(missingRes.stderr).toContain("Change 'missing-change' is unavailable in this planning root.");
 
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      let err: any;
-      try {
-        execFileSync('node', [openspecBin, 'show', 'foo'], { encoding: 'utf-8' });
-      } catch (e) { err = e; }
-      expect(err).toBeDefined();
-      expect(err.status).not.toBe(0);
-      const stderr = err.stderr.toString();
-      expect(stderr).toContain('Ambiguous item');
-      expect(stderr).toContain('--type change|spec');
-    } finally {
-      process.chdir(originalCwd);
-    }
+    const traversalRes = run(['change', 'show', '..']);
+    expect(traversalRes.status).not.toBe(0);
+    expect(traversalRes.stderr).toContain("Change '..' is unavailable in this planning root.");
   });
 
-  it('resolves a scaffolded change that has no proposal.md yet', async () => {
-    // `tspec change new <name>` writes only .tspec.yaml, so `show` must
-    // resolve the change the same way `list` and `status` already do.
-    await fs.mkdir(path.join(changesDir, 'scaffolded'), { recursive: true });
-    await fs.writeFile(path.join(changesDir, 'scaffolded', '.tspec.yaml'), 'schema: spec-driven\n', 'utf-8');
-
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      let err: any;
-      try {
-        execFileSync('node', [openspecBin, 'show', 'scaffolded'], { encoding: 'utf-8' });
-      } catch (e) { err = e; }
-      expect(err).toBeDefined();
-      const stderr = err.stderr.toString();
-      // Resolved as a change, not rejected as an unknown item.
-      expect(stderr).not.toContain('Unknown item');
-      expect(stderr).toContain('has no proposal.md yet');
-      expect(stderr).toContain('tspec status --change scaffolded');
-    } finally {
-      process.chdir(originalCwd);
-    }
+  it('requires <spec-id> for spec show when non-interactive', () => {
+    const res = run(['spec', 'show']);
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain('Missing required argument <spec-id>');
   });
 
-  it('reports a namespace folder as such instead of a proposal-less change (#1846)', async () => {
-    // `changes/mobile/refresh-token/` is not a layout OpenSpec supports: the
-    // nested change is invisible and the folder around it reads as an empty
-    // change. Saying "no proposal.md yet" would send the user to a second dead
-    // end (`status --change mobile`).
-    await fs.mkdir(path.join(changesDir, 'mobile', 'refresh-token'), { recursive: true });
-    await fs.writeFile(
-      path.join(changesDir, 'mobile', 'refresh-token', 'proposal.md'),
-      '# Refresh token\n',
-      'utf-8'
-    );
+  it('lists spec requirements in JSON and text', () => {
+    const jsonRes = run(['spec', 'show', 'auth', '--json']);
+    expect(jsonRes.status, jsonRes.stderr).toBe(0);
+    const payload = JSON.parse(jsonRes.stdout);
+    expect(payload).toMatchObject({
+      id: 'auth',
+      requirementCount: 1,
+      requirements: ['User Authentication'],
+    });
+    expect(payload.root).toBeTruthy();
 
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      let err: any;
-      try {
-        execFileSync('node', [openspecBin, 'show', 'mobile'], { encoding: 'utf-8' });
-      } catch (e) { err = e; }
-      expect(err).toBeDefined();
-      expect(err.status).not.toBe(0);
-      const stderr = err.stderr.toString();
-      expect(stderr).toContain('"mobile" is not a change');
-      expect(stderr).toContain('openspec/changes/mobile/refresh-token/');
-      expect(stderr).toContain('mobile-refresh-token');
-      expect(stderr).not.toContain('has no proposal.md yet');
-    } finally {
-      process.chdir(originalCwd);
-    }
+    const textRes = run(['spec', 'show', 'auth']);
+    expect(textRes.status, textRes.stderr).toBe(0);
+    expect(textRes.stdout).toContain('Spec: auth');
+    expect(textRes.stdout).toContain('User Authentication');
   });
 
-  it('reports a namespace folder from "status --change" too (#1846)', async () => {
-    await fs.mkdir(path.join(changesDir, 'mobile', 'refresh-token'), { recursive: true });
-    await fs.writeFile(
-      path.join(changesDir, 'mobile', 'refresh-token', 'tasks.md'),
-      '- [ ] Not done\n',
-      'utf-8'
-    );
+  it('expands a single requirement with --req and reports missing requirements', () => {
+    const jsonRes = run(['spec', 'show', 'auth', '--req', 'User Authentication', '--json']);
+    expect(jsonRes.status, jsonRes.stderr).toBe(0);
+    const payload = JSON.parse(jsonRes.stdout);
+    expect(payload.requirementCount).toBe(1);
+    expect(payload.requirements[0]).toMatchObject({ name: 'User Authentication' });
+    expect(payload.requirements[0].scenarios).toHaveLength(1);
 
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      const result = spawnSync('node', [openspecBin, 'status', '--change', 'mobile'], {
-        encoding: 'utf-8',
-      });
-      expect(result.status).not.toBe(0);
-      expect(`${result.stderr}${result.stdout}`).toContain('"mobile" is not a change');
-    } finally {
-      process.chdir(originalCwd);
-    }
+    const textRes = run(['spec', 'show', 'auth', '--req', 'User Authentication']);
+    expect(textRes.status, textRes.stderr).toBe(0);
+    expect(textRes.stdout).toContain('Requirement: User Authentication');
+    expect(textRes.stdout).toContain('Scenario: Valid login');
+
+    const missRes = run(['spec', 'show', 'auth', '--req', 'Nonexistent']);
+    expect(missRes.status).not.toBe(0);
+    expect(missRes.stderr).toContain("Requirement 'Nonexistent' not found");
   });
 
-  it('prints nearest matches when not found', () => {
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(testDir);
-      let err: any;
-      try {
-        execFileSync('node', [openspecBin, 'show', 'unknown-item'], { encoding: 'utf-8' });
-      } catch (e) { err = e; }
-      expect(err).toBeDefined();
-      expect(err.status).not.toBe(0);
-      const stderr = err.stderr.toString();
-      expect(stderr).toContain("Unknown item 'unknown-item'");
-      expect(stderr).toContain('Did you mean:');
-    } finally {
-      process.chdir(originalCwd);
-    }
+  it('rejects path traversal on spec show', async () => {
+    await fs.mkdir(path.join(testDir, 'secret'), { recursive: true });
+    await fs.writeFile(path.join(testDir, 'secret', 'spec.md'), '## Purpose\nSecret\n', 'utf-8');
+
+    const res = run(['spec', 'show', '../../secret']);
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain('outside the allowed directory');
   });
 });
-
-
