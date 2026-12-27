@@ -240,6 +240,15 @@ Audit update on origin/main 0a7b4fcd (following record-5). Newly merged and veri
 :RECORDED_AT: 2026-12-27T06:54:56.201Z
 :END:
 Audit update on origin/main 9ade1619 (following record-6). Newly merged for ~entry-13~: (a) ~entry-13~ sha256 preservation and ~edit --force~ confirmation invalidation tests (220b2d57 / c591fe3a; 20/20 pass); (b) composed global ~checkCrossMachineCalls()~ validation in ~src/core/models-apply.ts~ ~planFsmPromotions()~ accounting for UUID rename rewrites, plus two unmocked regression tests in ~test/core/model/fsm-archive-rename.test.ts~ (7e4a0bad / 6d93bdf4; 26/26 pass across ~fsm-archive-rename~, ~fsm-write~, and ~models-apply~). Keeping fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) honestly pending final non-preempted Windows and Linux CI confirmation (~entry-15~) and noting no cross-change lock file exists yet in ~fsm.ts~ or ~models-apply.ts~. Validation run in this update checks ~change validate --all --strict --no-cache~.
+*** [PARTIAL] 2026-12-27T07:01:07.687Z Re-verified on origin/main 9f972e77 (following record-7): exclusive FSM promotion lock and lock-time cross-call recheck landed (b542eda5/c82f5194); org-archive-lifecycle 7/7 green
+:PROPERTIES:
+:ID: 3ba187db-c855-467e-ac36-30aae6998477
+:SLUG: record-8
+:RESULT: partial
+:CRITERIA_SHA256: b9fe54f8632e2642ffcb67225eab24d3292bd62e2074f788542e8ff9dfde922f
+:RECORDED_AT: 2026-12-27T07:01:07.687Z
+:END:
+Audit update on origin/main 9f972e77 (following record-7). Newly merged on main: (a) ~main-spec-paths~ and ~workflow-verb-triggers~ template tests aligned (56bcf50e / b5295c05); (b) final retired ~tspec status~ calls migrated in Pi adapter and ~org-archive-lifecycle.test.ts~ (01d24ac9 / cba9d205; 44/44 cli-e2e per merge commit); (c) ~entry-13~ exclusive FSM promotion lock and lock-time cross-call recheck in ~src/core/models-apply.ts~ (b542eda5 / c82f5194; 72/72 pass per merge commit); (d) archive ~changes.active~ and downstream ~startable~ net count deltas (ecc4109d / 9f972e77). Verified locally on 9f972e77: ~pnpm run build~ exits 0 and ~test/cli-e2e/org-archive-lifecycle.test.ts~ passes 7/7. All local ~entry-13~ code gaps are now closed; keeping fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) honestly pending non-preempted Windows, macOS, and Linux CI runs (~entry-15~).
 * DONE 将 tester 角色统一改名为 verifier
 :PROPERTIES:
 :ID: 2e6124d5-ff8b-46a4-8a45-0db234132646

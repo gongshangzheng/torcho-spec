@@ -163,6 +163,15 @@ Audit update on origin/main 72d9169c (superseding gap list in record-5). Newly m
 :RECORDED_AT: 2026-12-27T06:54:56.195Z
 :END:
 Audit update on origin/main 9ade1619 (superseding gap list in record-6). Newly merged on main: (a) ~entry-7~ top-level ~tspec status~ retired (e72c9bf9 / a2ef7fde; 60 files, -1278 lines) with ~SKILL.md~ and parity hashes regenerated (f86a1882); (b) cli+commands suites reported green (78/78 files, 797/797 tests per coordinator audit); (c) final 42 internal-only ~src/core~ exports dropped (2f3bbcff / 82fd71e7; 167/167 pass per merge commit, following 9bb965db and a5fc3e12); (d) ~packages/spec-viz/pnpm-workspace.yaml~ added allowing ~esbuild@0.28.2~ build script (4723f4bc / 9ade1619; 19/19 pass per merge commit). All local CLI entity/lifecycle retirement items are now landed; keeping 9009ff4a in VERIFY (not DONE) honestly pending final non-preempted Windows and Linux CI confirmation. Validation run in this update checks ~change validate --all --strict --no-cache~.
+*** [PARTIAL] 2026-12-27T07:01:07.771Z Audit update on origin/main 9f972e77 (superseding record-7): archive count deltas (entry-6), final retired status migrations, and template test alignment landed; org-archive-lifecycle 7/7 green
+:PROPERTIES:
+:ID: 5cfb989a-0890-46d3-90f0-4b5f22df2ae2
+:SLUG: record-8
+:RESULT: partial
+:CRITERIA_SHA256: fa7383a02d438c1b683669acba25ad9fffad04d9b49a73ef72938e61d670a521
+:RECORDED_AT: 2026-12-27T07:01:07.771Z
+:END:
+Audit update on origin/main 9f972e77 (superseding gap list in record-7). Newly merged on main: (a) ~main-spec-paths~ and ~workflow-verb-triggers~ template tests aligned to ~tspec~ paths and retired ~status~ (56bcf50e / b5295c05); (b) final retired ~tspec status~ calls migrated in Pi adapter and ~org-archive-lifecycle.test.ts~ (01d24ac9 / cba9d205; 44/44 cli-e2e per merge commit); (c) exclusive FSM promotion lock and lock-time cross-call recheck (b542eda5 / c82f5194; 72/72 pass per merge commit); (d) ~entry-6~ archive ~changes.active~ and downstream ~byChange.<slug>.startable~ net count deltas in ~src/core/archive.ts~ with ~state: active~ -> ~completed~ transition and unmocked tests in ~test/commands/archive-org.test.ts~ (ecc4109d / 9f972e77). Verified locally on 9f972e77: ~pnpm run build~ exits 0 and ~test/cli-e2e/org-archive-lifecycle.test.ts~ passes 7/7. Remaining open items keeping 9009ff4a in VERIFY (not DONE): downstream shell completion leaf ~b8f9e4d8~ (~src/cli/completion.ts~) and non-preempted Windows/macOS/Linux CI runs.
 
 * TODO 从命令定义源派生 shell 补全与 Skill 及模型面无裸 hc 静态校验
 :PROPERTIES:
