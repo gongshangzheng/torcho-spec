@@ -3,11 +3,12 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* VERIFY 实现独立 Windows graph 定向工作流
+* DONE 实现独立 Windows graph 定向工作流
 :PROPERTIES:
 :ID: 0f37a1d2-6f1c-4f97-8250-c6d3388f17fa
 :HANDLE: implement-windows-graph-workflow
 :KIND: task
+:DRIVER: orca
 :END:
 新建独立 ~workflow_dispatch~ 工作流和证据助手，定义 ~windows-graph~ 固定目标、冷/热缓存执行面、锁文件安装、构建、固定测试命令、job summary 输出和 14 天 artifact 上传。
 实现验证基于 commit ~456837ce~：build、tsc、eslint 和 21 项测试通过。
@@ -19,6 +20,26 @@
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: 手动触发运行固定组合目标~、~Scenario: Windows 仓库相对测试路径保持固定~、~Scenario: 阶段结果和耗时可审计~、~Scenario: 阶段边界对应固定执行命令~、~Scenario: 两种缓存模式可比较~、~Scenario: 定向入口与完整门禁隔离~ 和 ~Scenario: 受限输入与发布边界~ 检查工作流；固定命令、测试清单、四阶段证据、两种缓存模式、job summary 和 14 天 artifact 契约全部落地。
+** Evidences
+*** [PASS] 2026-12-27T01:56:53.034Z Independent verifier (ci-batch-verifier) pass on 72efecbe
+:PROPERTIES:
+:ID: d9b9c834-2c26-45eb-a97a-97eba02e95c0
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: f63772a4588e7e44264a13d75d9ac8d37f96ed45652643b6bd83affb83d66f22
+:RECORDED_AT: 2026-12-27T01:56:53.034Z
+:END:
+Independent verification by ci-batch-verifier on HEAD/main 72efecbe. Verified .github/workflows/targeted-windows-verification.yml, scripts/ci/targeted-verification-evidence.mjs, test/targeted-ci-verification.test.ts, test/targeted-ci-verification-invalid-cache.test.ts, and test/helpers/targeted-verification-evidence.ts against all 7 spec scenarios in ci-targeted-verification/spec.org (plus design.org). Confirmed: workflow_dispatch-only with no inputs, no release/publish/changeset steps, minimal actions:read and contents:read permissions, and full isolation from other workflows in .github/workflows/; cold and warm windows-latest jobs both target windows-graph with fixed pnpm install --frozen-lockfile, pnpm run build, and combined pnpm exec vitest run test/commands/graph.test.ts test/core/org-task-graph-changes.test.ts test/core/org-task-graph-svg-sample.test.ts; cold disables cache and passes --cache-hit false while warm uses explicit actions/cache on pnpm store path and passes outputs.cache-hit == true; Open queue/init stage uses literal block scalar | (fix commit 0f11632b); all 4 stages (queue/init, install, build, test) record UTC ISO-8601 startedAt/endedAt, integer durationMs, and result; artifact and job summary receive identical JSON and upload-artifact sets if-no-files-found: error and retention-days: 14; action SHAs match .github/workflows/ci.yml. Verification commands run on macOS host: node bin/tspec.js change validate fast-targeted-ci-verification --strict --no-cache passed; pnpm exec vitest run test/targeted-ci-verification.test.ts test/targeted-ci-verification-invalid-cache.test.ts passed (2/2 files, 6/6 tests); pnpm exec vitest run test/commands/graph.test.ts test/core/org-task-graph-changes.test.ts test/core/org-task-graph-svg-sample.test.ts passed (3/3 files, 17/17 tests); pnpm exec eslint scripts/ci/targeted-verification-evidence.mjs exited 0 (0 errors; test/*.ts ignored by eslint config). Minor non-blocking notes: design.org prose writes schema_version while the helper outputs camelCase schemaVersion matching all other JSON keys (spec.org does not mandate snake_case); test/targeted-ci-verification-invalid-cache.test.ts has an unused helperPath constant. Real Windows runner execution is tracked by downstream task 7f30dbcd.
+*** [PASS] 2026-12-27T01:58:21.450Z Accepted by ci-batch-verifier
+:PROPERTIES:
+:ID: ce84abdb-2c2a-49b8-8bca-276b57fc6fcc
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: f63772a4588e7e44264a13d75d9ac8d37f96ed45652643b6bd83affb83d66f22
+:RECORDED_AT: 2026-12-27T01:58:21.450Z
+:RECORDER: ci-batch-verifier
+:END:
+Accepted by ci-batch-verifier after independent verification.
 
 * TODO 取得真实冷热缓存证据
 :PROPERTIES:
