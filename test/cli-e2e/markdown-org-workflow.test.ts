@@ -20,13 +20,13 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
   try {
     const init = await run(['init', '--tools', 'none']);
     expect(init.exitCode, init.stdout + init.stderr).toBe(0);
-    await fs.writeFile(path.join(cwd, 'openspec', 'config.yaml'), `schema: ${org ? 'spec-driven-org' : 'spec-driven'}\n`);
+    await fs.writeFile(path.join(cwd, 'tspec', 'config.yaml'), `schema: ${org ? 'spec-driven-org' : 'spec-driven'}\n`);
     const created = await json(['change', 'new', name, '--clarified']);
     expect(created.change.schema).toBe(org ? 'spec-driven-org' : 'spec-driven');
     const changeDir = created.change.path;
     const status = () => json(['status', '--change', name]);
     expect((await status()).artifacts.map(({ status }: { status: string }) => status)).toEqual(
-      org ? ['ready', 'blocked', 'blocked', 'blocked', 'blocked'] : ['ready', 'blocked', 'blocked', 'blocked']
+      org ? ['done', 'ready', 'ready', 'blocked', 'blocked'] : ['done', 'ready', 'ready', 'blocked']
     );
 
     const heading = (level: number) => org ? '*'.repeat(level) : '#'.repeat(level + 1);
@@ -43,7 +43,7 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
     ].join(eol);
     await fs.writeFile(path.join(changeDir, `proposal.${extension}`), proposal);
     const deltaDir = path.join(changeDir, 'specs', 'platform', 'session');
-    const mainDir = path.join(cwd, 'openspec', 'specs', 'platform', 'session');
+    const mainDir = path.join(cwd, 'tspec', 'specs', 'platform', 'session');
     await fs.mkdir(deltaDir, { recursive: true });
     await fs.mkdir(mainDir, { recursive: true });
     const deltaPath = path.join(deltaDir, `spec.${extension}`);
@@ -57,14 +57,14 @@ it.each(['markdown', 'org'] as const)('plans and validates a nested capability u
     const planned = await status();
     expect(planned.artifactPaths.specs.existingOutputPaths).toEqual([deltaPath]);
     expect(planned.artifactPaths.tasks.outputPath).toBe(`tasks.${extension}`);
-    expect((await json(['list', '--specs'])).specs).toEqual([{ id: capability, requirementCount: 1 }]);
-    expect((await json(['show', capability])).requirements[0].text).toBe(body);
-    expect((await json(['show', name])).deltas).toMatchObject([{ spec: capability, operation: 'ADDED' }]);
-    const raw = await run(['show', name]);
+    expect((await json(['spec', 'list'])).specs).toEqual([{ id: capability, requirementCount: 1 }]);
+    expect((await json(['spec', 'show', capability])).requirements[0].text).toBe(body);
+    expect((await json(['change', 'show', name])).deltas).toMatchObject([{ spec: capability, operation: 'ADDED' }]);
+    const raw = await run(['change', 'show', name]);
     expect(raw.exitCode).toBe(0);
     expect(raw.stdout.trimEnd()).toBe(proposal);
-    await json(['validate', name, '--strict']);
-    await json(['validate', capability, '--strict']);
+    await json(['change', 'validate', name, '--strict']);
+    await json(['spec', 'validate', capability, '--strict']);
   } finally {
     await fs.rm(cwd, { recursive: true, force: true });
   }

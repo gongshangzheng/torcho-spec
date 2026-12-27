@@ -10,9 +10,9 @@ const tempRoots: string[] = [];
 async function prepareNonEnglishSpec(): Promise<string> {
   const projectDir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-i18n-validation-'));
   tempRoots.push(projectDir);
-  const specDir = path.join(projectDir, 'openspec', 'specs', '日志记录');
+  const specDir = path.join(projectDir, 'tspec', 'specs', '日志记录');
   await fs.mkdir(specDir, { recursive: true });
-  await fs.writeFile(path.join(projectDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+  await fs.writeFile(path.join(projectDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
   await fs.writeFile(
     path.join(specDir, 'spec.md'),
     `# 日志记录
@@ -39,14 +39,14 @@ async function prepareNonEnglishChange(): Promise<string> {
   tempRoots.push(projectDir);
   const specDir = path.join(
     projectDir,
-    'openspec',
+    'tspec',
     'changes',
     '添加日志',
     'specs',
     '日志记录'
   );
   await fs.mkdir(specDir, { recursive: true });
-  await fs.writeFile(path.join(projectDir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+  await fs.writeFile(path.join(projectDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n');
   await fs.writeFile(
     path.join(specDir, 'spec.md'),
     `# 日志记录变更
@@ -73,7 +73,7 @@ describe('non-English validation (#243)', () => {
     const projectDir = await prepareNonEnglishSpec();
 
     const normal = await runCLI(
-      ['validate', '日志记录', '--type', 'spec', '--no-interactive'],
+      ['spec', 'validate', '日志记录'],
       { cwd: projectDir }
     );
     expect(normal.exitCode).toBe(0);
@@ -81,7 +81,7 @@ describe('non-English validation (#243)', () => {
     expect(normal.stdout).toContain('is valid');
 
     const normalJson = await runCLI(
-      ['validate', '日志记录', '--type', 'spec', '--json', '--no-interactive'],
+      ['spec', 'validate', '日志记录', '--json'],
       { cwd: projectDir }
     );
     const report = JSON.parse(normalJson.stdout);
@@ -96,20 +96,27 @@ describe('non-English validation (#243)', () => {
     );
 
     const strict = await runCLI(
-      ['validate', '日志记录', '--type', 'spec', '--strict', '--no-interactive'],
+      ['spec', 'validate', '日志记录', '--strict'],
       { cwd: projectDir }
     );
     expect(strict.exitCode).toBe(1);
-    const strictOutput = `${strict.stdout}${strict.stderr}`;
+    expect(`${strict.stdout}${strict.stderr}`).toContain('has issues');
+
+    const strictFindings = await runCLI(
+      ['spec', 'validate', '日志记录', '--strict', '--report', 'findings'],
+      { cwd: projectDir }
+    );
+    expect(strictFindings.exitCode).toBe(1);
+    const strictOutput = `${strictFindings.stdout}${strictFindings.stderr}`;
     expect(strictOutput).toContain('should contain SHALL or MUST');
-    expect(strictOutput).toContain('has issues');
+    expect(strictOutput).toContain('[WARNING]');
   });
 
   it('validates a non-English change delta normally but not in strict mode', async () => {
     const projectDir = await prepareNonEnglishChange();
 
     const normalJson = await runCLI(
-      ['validate', '添加日志', '--type', 'change', '--json', '--no-interactive'],
+      ['change', 'validate', '添加日志', '--json'],
       { cwd: projectDir }
     );
     const normalReport = JSON.parse(normalJson.stdout);
@@ -128,7 +135,7 @@ describe('non-English validation (#243)', () => {
     );
 
     const strictJson = await runCLI(
-      ['validate', '添加日志', '--type', 'change', '--strict', '--json', '--no-interactive'],
+      ['change', 'validate', '添加日志', '--strict', '--json'],
       { cwd: projectDir }
     );
     const strictReport = JSON.parse(strictJson.stdout);

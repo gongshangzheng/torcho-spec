@@ -48,14 +48,14 @@ describe('tspec validate checks task numbering (#1520)', () => {
 
   beforeAll(async () => {
     projectDir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-task-numbering-e2e-'));
-    await write('openspec/config.yaml', 'schema: spec-driven\n');
+    await write('tspec/config.yaml', 'schema: spec-driven\n');
 
     await write(
-      'openspec/changes/bad-numbering/specs/tasks/spec.md',
+      'tspec/changes/bad-numbering/specs/tasks/spec.md',
       validDelta
     );
     await write(
-      'openspec/changes/bad-numbering/tasks.md',
+      'tspec/changes/bad-numbering/tasks.md',
       [
         '## 10. First release',
         '',
@@ -73,11 +73,11 @@ describe('tspec validate checks task numbering (#1520)', () => {
     );
 
     await write(
-      'openspec/changes/valid-numbering/specs/tasks/spec.md',
+      'tspec/changes/valid-numbering/specs/tasks/spec.md',
       validDelta
     );
     await write(
-      'openspec/changes/valid-numbering/tasks.md',
+      'tspec/changes/valid-numbering/tasks.md',
       [
         '# Tasks',
         '- [ ] an unnumbered task before any numbered group',
@@ -93,21 +93,21 @@ describe('tspec validate checks task numbering (#1520)', () => {
       ].join('\n')
     );
 
-    await write('openspec/schemas/glob-tasks/schema.yaml', globTasksSchema);
+    await write('tspec/schemas/glob-tasks/schema.yaml', globTasksSchema);
     await write(
-      'openspec/changes/nested-numbering/.tspec.yaml',
+      'tspec/changes/nested-numbering/.tspec.yaml',
       'schema: glob-tasks\n'
     );
     await write(
-      'openspec/changes/nested-numbering/specs/tasks/spec.md',
+      'tspec/changes/nested-numbering/specs/tasks/spec.md',
       validDelta
     );
     await write(
-      'openspec/changes/nested-numbering/backend/tasks.md',
+      'tspec/changes/nested-numbering/backend/tasks.md',
       '## 2. Backend\n- [ ] 3.1 wrong group\n'
     );
     await write(
-      'openspec/changes/nested-numbering/frontend/tasks.md',
+      'tspec/changes/nested-numbering/frontend/tasks.md',
       '## 4. Frontend\n- [ ] 4.1 correct group\n'
     );
   });
@@ -118,7 +118,7 @@ describe('tspec validate checks task numbering (#1520)', () => {
 
   it('reports duplicate full ids and group mismatches under --strict', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'bad-numbering', '--strict', '--json'],
+      ['change', 'validate', 'bad-numbering', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -148,7 +148,7 @@ describe('tspec validate checks task numbering (#1520)', () => {
 
   it('keeps warnings non-blocking without --strict', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'bad-numbering', '--json'],
+      ['change', 'validate', 'bad-numbering', '--json'],
       { cwd: projectDir }
     );
 
@@ -162,7 +162,7 @@ describe('tspec validate checks task numbering (#1520)', () => {
 
   it('allows full-depth ids, suffixes, gaps, and unnumbered sections', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'valid-numbering', '--strict'],
+      ['change', 'validate', 'valid-numbering', '--strict'],
       { cwd: projectDir }
     );
 
@@ -171,7 +171,7 @@ describe('tspec validate checks task numbering (#1520)', () => {
   });
 
   it('applies the same warnings to bulk validation', async () => {
-    const result = await runCLI(['validate', '--changes', '--strict', '--json'], {
+    const result = await runCLI(['change', 'validate', '--all', '--strict', '--json'], {
       cwd: projectDir,
     });
 
@@ -187,7 +187,7 @@ describe('tspec validate checks task numbering (#1520)', () => {
 
   it('does not apply the built-in numbering grammar to a custom schema', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'nested-numbering', '--strict', '--json'],
+      ['change', 'validate', 'nested-numbering', '--strict', '--json'],
       { cwd: projectDir }
     );
 

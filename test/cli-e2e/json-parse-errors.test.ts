@@ -18,7 +18,7 @@ const CASES: ParseErrorCase[] = [
   { name: 'missing required option', args: ['task', 'show', '--json'], code: 'missing_argument' },
   {
     name: 'invalid option value',
-    args: ['task', 'split', '--mode', 'bogus', '--json'],
+    args: ['research', 'query', '--type', 'bogus', '--json'],
     code: 'invalid_argument',
   },
   {

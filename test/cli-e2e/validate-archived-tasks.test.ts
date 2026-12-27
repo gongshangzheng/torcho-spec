@@ -18,13 +18,13 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
 
     // Fully completed archived change.
     await write(
-      'openspec/changes/archive/2026-01-01-done-change/tasks.md',
+      'tspec/changes/archive/2026-01-01-done-change/tasks.md',
       ['# Tasks', '', '- [x] 1.1 do a', '- [x] 1.2 do b', ''].join('\n')
     );
 
     // Archived change with an unchecked nested sub-task.
     await write(
-      'openspec/changes/archive/2026-01-02-incomplete-change/tasks.md',
+      'tspec/changes/archive/2026-01-02-incomplete-change/tasks.md',
       [
         '# Tasks',
         '',
@@ -37,7 +37,7 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
 
     // An active change with unchecked tasks must NOT be scanned by --archived.
     await write(
-      'openspec/changes/active-change/tasks.md',
+      'tspec/changes/active-change/tasks.md',
       ['# Tasks', '', '- [ ] 1.1 still in progress', ''].join('\n')
     );
   });
@@ -47,7 +47,7 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
   });
 
   it('fails when an archived change has unchecked tasks and passes the complete one', async () => {
-    const result = await runCLI(['validate', '--archived', '--json'], {
+    const result = await runCLI(['change', 'validate', '--archived', '--json'], {
       cwd: projectDir,
     });
 
@@ -79,12 +79,12 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
     await fs.rm(
       path.join(
         projectDir,
-        'openspec/changes/archive/2026-01-02-incomplete-change'
+        'tspec/changes/archive/2026-01-02-incomplete-change'
       ),
       { recursive: true, force: true }
     );
 
-    const result = await runCLI(['validate', '--archived'], { cwd: projectDir });
+    const result = await runCLI(['change', 'validate', '--archived'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('✓ change/2026-01-01-done-change');
@@ -92,10 +92,10 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
 
   it('exits 0 with a friendly message when there is no archive directory', async () => {
     const emptyDir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-no-archive-e2e-'));
-    await fs.mkdir(path.join(emptyDir, 'openspec', 'changes'), { recursive: true });
-    await fs.mkdir(path.join(emptyDir, 'openspec', 'specs'), { recursive: true });
+    await fs.mkdir(path.join(emptyDir, 'tspec', 'changes'), { recursive: true });
+    await fs.mkdir(path.join(emptyDir, 'tspec', 'specs'), { recursive: true });
 
-    const result = await runCLI(['validate', '--archived'], { cwd: emptyDir });
+    const result = await runCLI(['change', 'validate', '--archived'], { cwd: emptyDir });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('No archived changes found.');
@@ -104,15 +104,15 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
 
   it('fails instead of passing silently when the archive path is not a directory', async () => {
     const dir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-archive-notdir-e2e-'));
-    await fs.mkdir(path.join(dir, 'openspec', 'changes'), { recursive: true });
-    await fs.mkdir(path.join(dir, 'openspec', 'specs'), { recursive: true });
+    await fs.mkdir(path.join(dir, 'tspec', 'changes'), { recursive: true });
+    await fs.mkdir(path.join(dir, 'tspec', 'specs'), { recursive: true });
     // A real read failure (ENOTDIR) must not read as "no archived changes".
     await fs.writeFile(
-      path.join(dir, 'openspec', 'changes', 'archive'),
+      path.join(dir, 'tspec', 'changes', 'archive'),
       'not a directory\n'
     );
 
-    const result = await runCLI(['validate', '--archived'], { cwd: dir });
+    const result = await runCLI(['change', 'validate', '--archived'], { cwd: dir });
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout).not.toContain('No archived changes found.');
@@ -121,14 +121,14 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
 
   it('fails when an archived tasks file exists but cannot be read', async () => {
     const dir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-archive-unreadable-e2e-'));
-    await fs.mkdir(path.join(dir, 'openspec', 'specs'), { recursive: true });
+    await fs.mkdir(path.join(dir, 'tspec', 'specs'), { recursive: true });
     // A tasks.md that is a directory triggers a non-ENOENT read error (EISDIR)
     // on every platform, standing in for a genuinely unreadable file. It must
     // be reported, not silently counted as "no tasks".
     await fs.mkdir(
       path.join(
         dir,
-        'openspec',
+        'tspec',
         'changes',
         'archive',
         'unreadable-change',
@@ -137,7 +137,7 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
       { recursive: true }
     );
 
-    const result = await runCLI(['validate', '--archived', '--json'], {
+    const result = await runCLI(['change', 'validate', '--archived', '--json'], {
       cwd: dir,
     });
 
@@ -151,7 +151,7 @@ describe('tspec validate --archived checks archived task completion (#205)', () 
       expect.objectContaining({
         level: 'ERROR',
         // Pathed like every other validate issue: POSIX, root-relative.
-        path: 'openspec/changes/archive/unreadable-change/tasks.md',
+        path: 'tspec/changes/archive/unreadable-change/tasks.md',
         message: 'could not read task file',
       })
     );

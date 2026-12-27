@@ -81,42 +81,42 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
 
   beforeAll(async () => {
     projectDir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-task-checkboxes-e2e-'));
-    await write('openspec/config.yaml', 'schema: spec-driven\n');
+    await write('tspec/config.yaml', 'schema: spec-driven\n');
 
-    await write('openspec/changes/bullet-tasks/specs/tasks/spec.md', validDelta);
+    await write('tspec/changes/bullet-tasks/specs/tasks/spec.md', validDelta);
     await write(
-      'openspec/changes/bullet-tasks/tasks.md',
+      'tspec/changes/bullet-tasks/tasks.md',
       ['# Tasks', '', '## 1. Implementation', '', '- Add the parser', '- Add the tests', ''].join(
         '\n'
       )
     );
 
-    await write('openspec/changes/checkbox-tasks/specs/tasks/spec.md', validDelta);
+    await write('tspec/changes/checkbox-tasks/specs/tasks/spec.md', validDelta);
     await write(
-      'openspec/changes/checkbox-tasks/tasks.md',
+      'tspec/changes/checkbox-tasks/tasks.md',
       ['## 1. Implementation', '', '- [ ] 1.1 Add the parser', '- A supporting note', ''].join('\n')
     );
 
-    await write('openspec/schemas/glob-tasks/schema.yaml', globTasksSchema);
-    await write('openspec/changes/nested-bullets/.tspec.yaml', 'schema: glob-tasks\n');
-    await write('openspec/changes/nested-bullets/specs/tasks/spec.md', validDelta);
-    await write('openspec/changes/nested-bullets/backend/tasks.md', '- build the api\n');
-    await write('openspec/changes/nested-bullets/frontend/tasks.md', '- [ ] 2.1 build the ui\n');
+    await write('tspec/schemas/glob-tasks/schema.yaml', globTasksSchema);
+    await write('tspec/changes/nested-bullets/.tspec.yaml', 'schema: glob-tasks\n');
+    await write('tspec/changes/nested-bullets/specs/tasks/spec.md', validDelta);
+    await write('tspec/changes/nested-bullets/backend/tasks.md', '- build the api\n');
+    await write('tspec/changes/nested-bullets/frontend/tasks.md', '- [ ] 2.1 build the ui\n');
 
-    await write('openspec/changes/nested-all-bullets/.tspec.yaml', 'schema: glob-tasks\n');
-    await write('openspec/changes/nested-all-bullets/specs/tasks/spec.md', validDelta);
-    await write('openspec/changes/nested-all-bullets/backend/tasks.md', '- build the api\n');
-    await write('openspec/changes/nested-all-bullets/frontend/tasks.md', '- build the ui\n');
+    await write('tspec/changes/nested-all-bullets/.tspec.yaml', 'schema: glob-tasks\n');
+    await write('tspec/changes/nested-all-bullets/specs/tasks/spec.md', validDelta);
+    await write('tspec/changes/nested-all-bullets/backend/tasks.md', '- build the api\n');
+    await write('tspec/changes/nested-all-bullets/frontend/tasks.md', '- build the ui\n');
 
-    await write('openspec/schemas/implicit-tasks/schema.yaml', implicitTasksSchema);
-    await write('openspec/changes/implicit-tracking/.tspec.yaml', 'schema: implicit-tasks\n');
-    await write('openspec/changes/implicit-tracking/specs/tasks/spec.md', validDelta);
-    await write('openspec/changes/implicit-tracking/tasks.md', '- build the api\n');
+    await write('tspec/schemas/implicit-tasks/schema.yaml', implicitTasksSchema);
+    await write('tspec/changes/implicit-tracking/.tspec.yaml', 'schema: implicit-tasks\n');
+    await write('tspec/changes/implicit-tracking/specs/tasks/spec.md', validDelta);
+    await write('tspec/changes/implicit-tracking/tasks.md', '- build the api\n');
 
-    await write('openspec/schemas/no-tasks-artifact/schema.yaml', untrackedTasksSchema);
-    await write('openspec/changes/untracked-tasks/.tspec.yaml', 'schema: no-tasks-artifact\n');
-    await write('openspec/changes/untracked-tasks/specs/tasks/spec.md', validDelta);
-    await write('openspec/changes/untracked-tasks/tasks.md', '- an untracked bullet\n');
+    await write('tspec/schemas/no-tasks-artifact/schema.yaml', untrackedTasksSchema);
+    await write('tspec/changes/untracked-tasks/.tspec.yaml', 'schema: no-tasks-artifact\n');
+    await write('tspec/changes/untracked-tasks/specs/tasks/spec.md', validDelta);
+    await write('tspec/changes/untracked-tasks/tasks.md', '- an untracked bullet\n');
   });
 
   afterAll(async () => {
@@ -125,7 +125,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
 
   it('reports a bullet-only task list and names the counting consequence', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'bullet-tasks', '--strict', '--json'],
+      ['change', 'validate', 'bullet-tasks', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -142,14 +142,14 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
   });
 
   it('agrees with the progress the same change reports', async () => {
-    const result = await runCLI(['list', '--changes'], { cwd: projectDir });
+    const result = await runCLI(['change', 'list'], { cwd: projectDir });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/bullet-tasks\s+No tasks/);
   });
 
   it('keeps the warning non-blocking without --strict', async () => {
-    const result = await runCLI(['validate', '--type', 'change', 'bullet-tasks', '--json'], {
+    const result = await runCLI(['change', 'validate', 'bullet-tasks', '--json'], {
       cwd: projectDir,
     });
 
@@ -158,7 +158,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
   });
 
   it('stays silent when the change has a real checklist', async () => {
-    const result = await runCLI(['validate', '--type', 'change', 'checkbox-tasks', '--strict'], {
+    const result = await runCLI(['change', 'validate', 'checkbox-tasks', '--strict'], {
       cwd: projectDir,
     });
 
@@ -168,7 +168,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
 
   it('checks the whole tracked set of a custom schema, not each file alone', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'nested-bullets', '--strict', '--json'],
+      ['change', 'validate', 'nested-bullets', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -181,7 +181,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
 
   it('reports each nested file with a POSIX path when none of them has a checkbox', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'nested-all-bullets', '--strict', '--json'],
+      ['change', 'validate', 'nested-all-bullets', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -195,7 +195,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
 
   it('ignores a tasks file no artifact tracks', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'untracked-tasks', '--strict', '--json'],
+      ['change', 'validate', 'untracked-tasks', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -205,7 +205,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
 
   it('follows the tracked-tasks artifact when a schema declares no apply block', async () => {
     const result = await runCLI(
-      ['validate', '--type', 'change', 'implicit-tracking', '--strict', '--json'],
+      ['change', 'validate', 'implicit-tracking', '--strict', '--json'],
       { cwd: projectDir }
     );
 
@@ -227,12 +227,12 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
         await fs.writeFile(file, content, 'utf-8');
         return file;
       };
-      await writeIn('openspec/schemas/glob-tasks/schema.yaml', globTasksSchema);
-      await writeIn('openspec/changes/half-read/.tspec.yaml', 'schema: glob-tasks\n');
-      await writeIn('openspec/changes/half-read/specs/tasks/spec.md', validDelta);
-      await writeIn('openspec/changes/half-read/backend/tasks.md', '- build the api\n');
+      await writeIn('tspec/schemas/glob-tasks/schema.yaml', globTasksSchema);
+      await writeIn('tspec/changes/half-read/.tspec.yaml', 'schema: glob-tasks\n');
+      await writeIn('tspec/changes/half-read/specs/tasks/spec.md', validDelta);
+      await writeIn('tspec/changes/half-read/backend/tasks.md', '- build the api\n');
       const locked = await writeIn(
-        'openspec/changes/half-read/frontend/tasks.md',
+        'tspec/changes/half-read/frontend/tasks.md',
         '- [ ] 2.1 build the ui\n'
       );
       await fs.chmod(locked, 0o000);
@@ -244,7 +244,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
         await expect(fs.readFile(locked, 'utf-8')).rejects.toThrow();
 
         const result = await runCLI(
-          ['validate', '--type', 'change', 'half-read', '--strict', '--json'],
+          ['change', 'validate', 'half-read', '--strict', '--json'],
           { cwd: dir }
         );
 
@@ -258,7 +258,7 @@ describe('tspec validate checks task checkbox formatting (#354)', () => {
   );
 
   it('applies the warning in bulk validation', async () => {
-    const result = await runCLI(['validate', '--changes', '--strict', '--json'], {
+    const result = await runCLI(['change', 'validate', '--all', '--strict', '--json'], {
       cwd: projectDir,
     });
 
