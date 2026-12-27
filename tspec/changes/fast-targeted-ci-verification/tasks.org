@@ -97,7 +97,7 @@ Independent verification by targeted-ci-verifier on origin/main 898f791b (includ
 :END:
 Accepted by targeted-ci-verifier after independent verification.
 
-* VERIFY 严格校验并审计 CI 隔离边界
+* DONE 严格校验并审计 CI 隔离边界
 :PROPERTIES:
 :ID: c944825d-ea6c-4470-89f1-27a5c147e84c
 :HANDLE: validate-targeted-ci-boundary
@@ -124,3 +124,22 @@ Accepted by targeted-ci-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:26:02.199Z
 :END:
 Completed final boundary audit for fast-targeted-ci-verification/c944825d on origin/main da83753b. Watched real GitHub Actions Windows runner workflow_dispatch run 52044005998 (commit 898f791bdf07de699be9b11b174d83e63e484483, attempt 1, cold job 160919189151, warm job 160919188903) to success, downloaded both artifacts to a temp directory, verified schemaVersion 1 fields, and removed the temp directory. Cold (requestedMode=cold, observedHit=false): queue/init 43994ms, install 12166ms, build 8840ms, test 7580ms (stage sum 72580ms). Warm (requestedMode=warm, observedHit=true): queue/init 62013ms, install 12517ms, build 10435ms, test 9208ms (stage sum 94173ms). Single-sample result recorded factually without claiming speedup: restoring the pnpm store cache hit but lengthened queue/init and did not reduce install/build/test durations on windows-latest. Static boundary audit of ~.github/workflows/targeted-windows-verification.yml~ confirmed: workflow_dispatch-only with zero inputs, read-only permissions (actions:read, contents:read), fixed install/build/vitest commands and 3-file test list, zero release/publish/changeset steps, unreferenced by any other workflow in .github/workflows/, and upload-artifact configured with if-no-files-found: error and retention-days: 14. Strict validation ~node bin/tspec.js change validate fast-targeted-ci-verification --strict --no-cache~ valid (exit 0). Set :DRIVER: orca and submitted c944825d to VERIFY.
+*** [PASS] 2026-12-27T02:26:53.739Z Independent verifier (targeted-ci-final-verifier) pass on 3f0cba1f (run 52044005998 artifacts re-verified)
+:PROPERTIES:
+:ID: 148a2281-4def-4200-9e69-76e53b5aed12
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 4bb339198b08a02eade7df0d9a4382f3807adb7b96056eb3edd4398c571550e3
+:RECORDED_AT: 2026-12-27T02:26:53.739Z
+:END:
+Independent verification by targeted-ci-final-verifier on origin/main 3f0cba1f (including 9ad09199). Re-fetched GitHub Actions run 52044005998 (event workflow_dispatch, headSha 898f791bdf07de699be9b11b174d83e63e484483, attempt 1, conclusion success; warm job 160919188903, cold job 160919189151) and inspected both downloaded artifacts in a temp directory removed on exit. Verified cold (requestedMode=cold, observedHit=false: queue/init 43994ms, install 12166ms, build 8840ms, test 7580ms, overallResult=success) and warm (requestedMode=warm, observedHit=true: queue/init 62013ms, install 12517ms, build 10435ms, test 9208ms, overallResult=success) match schemaVersion 1 with identical commitSha, targetId (windows-graph), 3-file test list, vitest command, and 4 stage names; no speedup claim made. Audited ~.github/workflows/targeted-windows-verification.yml~: workflow_dispatch-only with zero inputs, read-only permissions (actions: read, contents: read), persist-credentials: false, fixed commands/paths, zero release/publish/changeset steps, retention-days: 14 and if-no-files-found: error on both upload-artifact steps, and zero cross-workflow references across .github/workflows/. Re-ran ~pnpm exec vitest run test/targeted-ci-verification.test.ts test/targeted-ci-verification-invalid-cache.test.ts~ (2/2 files, 7/7 tests passed) and ~node bin/tspec.js change validate fast-targeted-ci-verification --strict --no-cache~ (valid, exit 0).
+*** [PASS] 2026-12-27T02:26:53.891Z Accepted by targeted-ci-final-verifier
+:PROPERTIES:
+:ID: 945be582-9228-4feb-9c98-c4a1f75743b4
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 4bb339198b08a02eade7df0d9a4382f3807adb7b96056eb3edd4398c571550e3
+:RECORDED_AT: 2026-12-27T02:26:53.891Z
+:RECORDER: targeted-ci-final-verifier
+:END:
+Accepted by targeted-ci-final-verifier after independent verification.
