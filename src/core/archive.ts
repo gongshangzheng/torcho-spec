@@ -31,6 +31,14 @@ import {
   type FsmPromotionTransaction,
 } from './models-apply.js';
 import { evaluateOrgTaskExecution } from './org-task-execution.js';
+import {
+  buildChangeSnapshot,
+  readChangeLifecycleMetadata,
+  resolveDependency,
+} from './change-metadata/lifecycle.js';
+import { DEFAULT_CHANGE_TASK_MODEL } from './change-metadata/schema.js';
+import type { WriteCountDeltas } from './org-task-editor.js';
+import { projectOrgTaskGraph, selectRunnableOrgTasks } from './org-task-graph.js';
 import { OrgTaskParseError, parseOrgTasksDocument } from './parsers/org-tasks.js';
 import {
   diffResearchArchiveBaselines,
@@ -304,6 +312,144 @@ async function prepareQuickCompletedMetadata(
     originalMetadata,
     completedMetadata: doc.toString(),
   };
+}
+
+async function prepareActiveCompletedMetadata(
+  changeDir: string
+): Promise<QuickCompletedMetadata | undefined> {
+  const metadataPath = path.join(changeDir, METADATA_FILENAME);
+  let originalMetadata: string;
+  try {
+    originalMetadata = await fs.readFile(metadataPath, 'utf-8');
+  } catch (error) {
+    if (isMissingPathError(error)) return undefined;
+    throw error;
+  }
+  const doc = yaml.parseDocument(originalMetadata);
+  if (doc.errors.length > 0 || !yaml.isMap(doc.contents) || doc.get('state') !== 'active') {
+    return undefined;
+  }
+  doc.set('state', 'completed');
+  return {
+    originalMetadata,
+    completedMetadata: doc.toString(),
+  };
+}
+
+interface ArchiveLifecycleSnapshot {
+  active: number;
+  startableBySlug: Map<string, number | null>;
+}
+
+async function captureArchiveLifecycleSnapshot(
+  root: ResolvedOpenSpecRoot
+): Promise<ArchiveLifecycleSnapshot> {
+  const liveNames = await listActiveChangeNames(root.changesDir).catch((error: unknown) => {
+    if (isMissingPathError(error)) return [];
+    throw error;
+  });
+  const archiveEntries = await fs
+    .readdir(root.archiveDir, { withFileTypes: true })
+    .catch((error: unknown) => {
+      if (isMissingPathError(error)) return [];
+      throw error;
+    });
+  const liveStatuses = liveNames.map((name) => {
+    const changeDir = path.join(root.changesDir, name);
+    return { changeDir, status: readChangeLifecycleMetadata(changeDir) };
+  });
+  const archivedStatuses = archiveEntries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map(({ name }) => {
+      const changeDir = path.join(root.archiveDir, name);
+      return { changeDir, status: readChangeLifecycleMetadata(changeDir) };
+    });
+  const liveDirs = new Set(liveStatuses.map(({ changeDir }) => changeDir));
+  const snapshot = buildChangeSnapshot([...liveStatuses, ...archivedStatuses]);
+  let active = 0;
+  const startableBySlug = new Map<string, number | null>();
+
+  for (const entry of snapshot.bySlug.values()) {
+    if (!liveDirs.has(entry.changeDir) || entry.state !== 'active') continue;
+    active += 1;
+    if (resolveSchemaArtifactFormat(entry.metadata.schema, root.path) !== 'org') continue;
+    const hasUnsatisfiedDeps = (entry.metadata.depends_on ?? []).some(
+      (depId) => resolveDependency(snapshot, depId).kind !== 'satisfied'
+    );
+    const taskFiles = resolveTaskFilesForChange(entry.changeDir, root.path);
+    const sourcePath = taskFiles[0] ?? path.join(entry.changeDir, 'tasks.org');
+    let content: string | undefined;
+    try {
+      content = await fs.readFile(sourcePath, 'utf-8');
+    } catch (error) {
+      if (!isMissingPathError(error)) {
+        startableBySlug.set(entry.slug, null);
+        continue;
+      }
+    }
+    if (content === undefined) {
+      startableBySlug.set(entry.slug, 0);
+      continue;
+    }
+    try {
+      const doc = parseOrgTasksDocument(content, sourcePath, {
+        expectedTaskModel: entry.metadata.task_model ?? DEFAULT_CHANGE_TASK_MODEL,
+      });
+      const graph = projectOrgTaskGraph(doc);
+      if (graph.cycleEdges.length > 0) {
+        startableBySlug.set(entry.slug, null);
+      } else if (hasUnsatisfiedDeps) {
+        startableBySlug.set(entry.slug, 0);
+      } else {
+        startableBySlug.set(entry.slug, selectRunnableOrgTasks(graph).startable.length);
+      }
+    } catch {
+      startableBySlug.set(entry.slug, null);
+    }
+  }
+  return { active, startableBySlug };
+}
+
+function computeArchiveCountDeltas(
+  before: ArchiveLifecycleSnapshot,
+  after: ArchiveLifecycleSnapshot
+): WriteCountDeltas | undefined {
+  const changes: WriteCountDeltas = {};
+  if (before.active !== after.active) {
+    changes.active = { before: before.active, after: after.active };
+  }
+  const byChange: NonNullable<WriteCountDeltas['byChange']> = {};
+  const slugs = [...after.startableBySlug.keys()].sort((a, b) => a.localeCompare(b));
+  for (const slug of slugs) {
+    const beforeCount = before.startableBySlug.get(slug);
+    const afterCount = after.startableBySlug.get(slug);
+    if (
+      beforeCount !== undefined &&
+      beforeCount !== null &&
+      afterCount !== undefined &&
+      afterCount !== null &&
+      beforeCount !== afterCount
+    ) {
+      byChange[slug] = { startable: { before: beforeCount, after: afterCount } };
+    }
+  }
+  if (Object.keys(byChange).length > 0) {
+    changes.byChange = byChange;
+  }
+  return changes.active !== undefined || changes.byChange !== undefined ? changes : undefined;
+}
+
+function printArchiveCountDeltas(changes: WriteCountDeltas | undefined): void {
+  if (!changes) return;
+  if (changes.active) {
+    console.log(`Active changes: ${changes.active.before} → ${changes.active.after}`);
+  }
+  for (const [slug, delta] of Object.entries(changes.byChange ?? {})) {
+    if (delta.startable) {
+      console.log(slug);
+      console.log(`Startable: ${delta.startable.before} → ${delta.startable.after}`);
+    }
+  }
 }
 
 export interface ArchiveResult {
@@ -1574,11 +1720,24 @@ export class ArchiveCommand {
 
     if (json) {
       try {
+        const beforeSnapshot = await captureArchiveLifecycleSnapshot(root);
         const result = await this.run(changeName, options, root, true);
         if (!result) {
           return;
         }
-        console.log(JSON.stringify({ archive: result, root: toRootOutput(root) }, null, 2));
+        const afterSnapshot = await captureArchiveLifecycleSnapshot(root);
+        const changes = computeArchiveCountDeltas(beforeSnapshot, afterSnapshot);
+        console.log(
+          JSON.stringify(
+            {
+              archive: result,
+              root: toRootOutput(root),
+              ...(changes ? { changes } : {}),
+            },
+            null,
+            2
+          )
+        );
       } catch (error) {
         this.printJsonFailure(root, toArchiveDiagnostic(error));
       }
@@ -1586,7 +1745,13 @@ export class ArchiveCommand {
     }
 
     emitStoreRootBanner(root);
-    await this.run(changeName, options, root, false);
+    const beforeSnapshot = await captureArchiveLifecycleSnapshot(root);
+    const result = await this.run(changeName, options, root, false);
+    if (!result) {
+      return;
+    }
+    const afterSnapshot = await captureArchiveLifecycleSnapshot(root);
+    printArchiveCountDeltas(computeArchiveCountDeltas(beforeSnapshot, afterSnapshot));
   }
 
   /**
@@ -2310,7 +2475,7 @@ export class ArchiveCommand {
 
     const quickMetadata = internal?.transitionToCompleted
       ? await prepareQuickCompletedMetadata(changeDir, changeName)
-      : undefined;
+      : await prepareActiveCompletedMetadata(changeDir);
 
     try {
       // Handle spec updates unless skipSpecs flag is set
