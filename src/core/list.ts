@@ -79,7 +79,7 @@ async function readChangeDirectoryEntries(changesDir: string): Promise<Dirent[]>
  * Falls back to the directory's own mtime if no files are found.
  * Archived links use their own mtime: moving a change can break relative targets.
  */
-async function getLastModified(dirPath: string, archived: boolean = false): Promise<Date> {
+export async function getChangeLastModified(dirPath: string, archived: boolean = false): Promise<Date> {
   async function walk(dir: string): Promise<Date | null> {
     const entries = await fs.readdir(dir, { withFileTypes: true });
     const times = await Promise.all(entries.map(async (entry): Promise<Date | null> => {
@@ -206,7 +206,7 @@ export class ListCommand {
           const changePath = path.join(changeDir.parent, changeDir.name);
           const [progress, lastModified] = await Promise.all([
             getListedTaskProgress(changeDir.parent, changeDir.name, targetPath, caches),
-            getLastModified(changePath, changeDir.archived),
+            getChangeLastModified(changePath, changeDir.archived),
           ]);
           const nested = !changeDir.archived ? nestedByName.get(changeDir.name)?.nested : undefined;
           let priority: OrgTaskPriority | undefined;

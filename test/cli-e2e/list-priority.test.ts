@@ -19,11 +19,14 @@ describe('tspec change list --sort priority e2e', () => {
     await fs.rm(rootDir, { recursive: true, force: true });
   });
 
+  let nextId = 1;
   async function writeChange(name: string, metadata: string, mtimeIso: string): Promise<string> {
     const dir = path.join(changesDir, name);
     await fs.mkdir(dir, { recursive: true });
     const metaPath = path.join(dir, '.tspec.yaml');
-    await fs.writeFile(metaPath, metadata, 'utf-8');
+    const id = `20000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
+    const fullMeta = `${metadata}id: ${id}\nslug: ${name}\nstate: active\ncreated: 2026-12-27\n`;
+    await fs.writeFile(metaPath, fullMeta, 'utf-8');
     const mtime = new Date(mtimeIso);
     await fs.utimes(metaPath, mtime, mtime);
     await fs.utimes(dir, mtime, mtime);

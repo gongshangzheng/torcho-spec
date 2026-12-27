@@ -36,10 +36,25 @@ describe('ListCommand', () => {
 
   it('lists each change using its selected task file, without a Markdown fallback for Org', async () => {
     const changes = path.join(tempDir, 'tspec', 'changes');
+    const ids: Record<string, string> = {
+      'org-change': '10000000-0000-4000-8000-000000000001',
+      'org-empty': '10000000-0000-4000-8000-000000000002',
+      'markdown-change': '10000000-0000-4000-8000-000000000003',
+    };
     for (const name of ['org-change', 'org-empty', 'markdown-change']) {
       const dir = path.join(changes, name);
       await fs.mkdir(dir, { recursive: true });
-      await fs.writeFile(path.join(dir, '.tspec.yaml'), `schema: ${name.startsWith('org-') ? 'spec-driven-org' : 'spec-driven'}\n`);
+      await fs.writeFile(
+        path.join(dir, '.tspec.yaml'),
+        [
+          `schema: ${name.startsWith('org-') ? 'spec-driven-org' : 'spec-driven'}`,
+          `id: ${ids[name]}`,
+          `slug: ${name}`,
+          'state: active',
+          'created: 2026-12-27',
+          '',
+        ].join('\n')
+      );
       await fs.writeFile(path.join(dir, 'tasks.md'), '- [x] Markdown task\n');
     }
     const orgText = [
@@ -693,6 +708,17 @@ Regular text that should be ignored
 
     it.skipIf(process.platform === 'win32')('keeps list --json working end to end', async () => {
       const changeDir = await writeChange('cli-change');
+      await fs.writeFile(
+        path.join(changeDir, '.tspec.yaml'),
+        [
+          'schema: spec-driven',
+          'id: 10000000-0000-4000-8000-000000000004',
+          'slug: cli-change',
+          'state: active',
+          'created: 2026-12-27',
+          '',
+        ].join('\n')
+      );
       await fs.mkdir(path.join(tempDir, 'tspec', 'specs'), { recursive: true });
       await fs.symlink('user@host.4242:1789000000', path.join(changeDir, '.#tasks.md'));
       const home = path.join(tempDir, 'home');
@@ -722,7 +748,17 @@ Regular text that should be ignored
       await fs.mkdir(validDir, { recursive: true });
       await fs.mkdir(legacyDir, { recursive: true });
 
-      await fs.writeFile(path.join(validDir, '.tspec.yaml'), 'schema: spec-driven-org\n');
+      await fs.writeFile(
+        path.join(validDir, '.tspec.yaml'),
+        [
+          'schema: spec-driven-org',
+          'id: 10000000-0000-4000-8000-000000000005',
+          'slug: alpha-valid-leaf',
+          'state: active',
+          'created: 2026-12-27',
+          '',
+        ].join('\n')
+      );
       await fs.writeFile(
         path.join(validDir, 'tasks.org'),
         [
@@ -753,7 +789,17 @@ Regular text that should be ignored
         ].join('\n')
       );
 
-      await fs.writeFile(path.join(legacyDir, '.tspec.yaml'), 'schema: spec-driven-org\n');
+      await fs.writeFile(
+        path.join(legacyDir, '.tspec.yaml'),
+        [
+          'schema: spec-driven-org',
+          'id: 10000000-0000-4000-8000-000000000006',
+          'slug: beta-legacy-org',
+          'state: active',
+          'created: 2026-12-27',
+          '',
+        ].join('\n')
+      );
       await fs.writeFile(
         path.join(legacyDir, 'tasks.org'),
         '* TODO Old format without task model directive\n'
@@ -786,8 +832,12 @@ Regular text that should be ignored
 
       const listText = await runCLI(['change', 'list', '--sort', 'name'], { cwd: tempDir });
       expect(listText.exitCode, listText.stdout + listText.stderr).toBe(0);
+      expect(listText.stdout).toContain('ACTIVE CHANGE');
+      expect(listText.stdout).toContain('PROGRESS');
+      expect(listText.stdout).toContain('STARTABLE');
+      expect(listText.stdout).toContain('ATTENTION');
       expect(listText.stdout).toContain('alpha-valid-leaf');
-      expect(listText.stdout).toContain('1/2 tasks');
+      expect(listText.stdout).toContain('1/2');
       expect(listText.stdout).toContain('beta-legacy-org');
       expect(listText.stdout).toContain('invalid tasks');
       expect(listText.stdout).toContain('Warning: beta-legacy-org: invalid tasks file:');
@@ -820,10 +870,10 @@ Regular text that should be ignored
       await fs.mkdir(changesDir, { recursive: true });
       await fs.writeFile(path.join(tempDir, 'tspec', 'config.yaml'), 'schema: spec-driven\n', 'utf-8');
       const entries = [
-        { name: 'z-low', meta: 'schema: spec-driven\npriority: low\n', mtime: new Date('2026-01-04T00:00:00Z') },
-        { name: 'b-plain', meta: 'schema: spec-driven\n', mtime: new Date('2026-01-03T00:00:00Z') },
-        { name: 'a-normal', meta: 'schema: spec-driven\npriority: normal\n', mtime: new Date('2026-01-02T00:00:00Z') },
-        { name: 'a-high', meta: 'schema: spec-driven\npriority: high\n', mtime: new Date('2026-01-01T00:00:00Z') },
+        { name: 'z-low', meta: 'schema: spec-driven\nid: 10000000-0000-4000-8000-000000000010\nslug: z-low\nstate: active\ncreated: 2026-12-27\npriority: low\n', mtime: new Date('2026-01-04T00:00:00Z') },
+        { name: 'b-plain', meta: 'schema: spec-driven\nid: 10000000-0000-4000-8000-000000000011\nslug: b-plain\nstate: active\ncreated: 2026-12-27\n', mtime: new Date('2026-01-03T00:00:00Z') },
+        { name: 'a-normal', meta: 'schema: spec-driven\nid: 10000000-0000-4000-8000-000000000012\nslug: a-normal\nstate: active\ncreated: 2026-12-27\npriority: normal\n', mtime: new Date('2026-01-02T00:00:00Z') },
+        { name: 'a-high', meta: 'schema: spec-driven\nid: 10000000-0000-4000-8000-000000000013\nslug: a-high\nstate: active\ncreated: 2026-12-27\npriority: high\n', mtime: new Date('2026-01-01T00:00:00Z') },
       ];
       for (const entry of entries) {
         const dir = path.join(changesDir, entry.name);
@@ -869,8 +919,16 @@ Regular text that should be ignored
       const badDir = path.join(changesDir, 'bad-priority');
       await fs.mkdir(goodDir, { recursive: true });
       await fs.mkdir(badDir, { recursive: true });
-      await fs.writeFile(path.join(goodDir, '.tspec.yaml'), 'schema: spec-driven\npriority: high\n', 'utf-8');
-      await fs.writeFile(path.join(badDir, '.tspec.yaml'), 'schema: spec-driven\npriority: urgent\n', 'utf-8');
+      await fs.writeFile(
+        path.join(goodDir, '.tspec.yaml'),
+        'schema: spec-driven\nid: 10000000-0000-4000-8000-000000000020\nslug: good\nstate: active\ncreated: 2026-12-27\npriority: high\n',
+        'utf-8'
+      );
+      await fs.writeFile(
+        path.join(badDir, '.tspec.yaml'),
+        'schema: spec-driven\nid: 10000000-0000-4000-8000-000000000021\nslug: bad-priority\nstate: active\ncreated: 2026-12-27\npriority: urgent\n',
+        'utf-8'
+      );
 
       const defaultRes = await runCLI(['change', 'list', '--sort', 'name', '--json'], { cwd: tempDir });
       expect(defaultRes.exitCode, defaultRes.stdout + defaultRes.stderr).toBe(0);
