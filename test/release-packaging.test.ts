@@ -842,4 +842,32 @@ describe('release packaging', () => {
       })).rejects.toThrow(testCase.expected);
     }
   });
+
+  it('keeps binaries.yml build args, verify matrix, and upload checks aligned 1-to-1 with RELEASE_TARGETS', () => {
+    const workflow = fs.readFileSync(path.resolve('.github/workflows/binaries.yml'), 'utf8');
+    const declaredAssets = RELEASE_TARGETS.map((entry) => entry.asset);
+
+    const matrixAssets = [...workflow.matchAll(/^\s*-\s*\{\s*asset:\s*([a-z0-9-]+),/gm)].map((match) => match[1]);
+    expect(matrixAssets).toHaveLength(declaredAssets.length);
+    expect(new Set(matrixAssets).size).toBe(declaredAssets.length);
+    expect([...matrixAssets].sort()).toEqual([...declaredAssets].sort());
+
+    const buildArgs = [...workflow.matchAll(/bun scripts\/binary\/build\.mjs\s+([^\n]+)/g)]
+      .flatMap((match) => match[1].trim().split(/\s+/))
+      .filter((token) => !token.startsWith('--'));
+    expect(buildArgs).toHaveLength(declaredAssets.length);
+    expect(new Set(buildArgs).size).toBe(declaredAssets.length);
+    expect([...buildArgs].sort()).toEqual([...declaredAssets].sort());
+
+    const releaseIdx = workflow.indexOf('bun scripts/binary/release-package.mjs --all');
+    const verifyIdx = workflow.indexOf('bun scripts/binary/release-package.mjs --verify --all');
+    const checksumIdx = workflow.indexOf('sha256sum --check SHA256SUMS');
+    const manifestUploadIdx = workflow.indexOf('gh release upload "$tag" release-manifest.json release-summary.json');
+    const sumsUploadIdx = workflow.indexOf('gh release upload "$tag" SHA256SUMS');
+    expect(releaseIdx).toBeGreaterThan(-1);
+    expect(verifyIdx).toBeGreaterThan(releaseIdx);
+    expect(checksumIdx).toBeGreaterThan(verifyIdx);
+    expect(manifestUploadIdx).toBeGreaterThan(checksumIdx);
+    expect(sumsUploadIdx).toBeGreaterThan(manifestUploadIdx);
+  });
 });

@@ -89,11 +89,12 @@ Independently verified torcho-spec-release-contract/678c3432 (commit 4049e7bf on
 :END:
 Accepted by cross-verify-wave2 after independent verification.
 
-* TODO 生成可唯一选择的发行清单和整包摘要
+* VERIFY 生成可唯一选择的发行清单和整包摘要
 :PROPERTIES:
 :ID: 47b018a6-e25f-4687-870e-29e8b96f176f
 :HANDLE: release-manifest-package-digest
 :DEPENDS_ON: 678c3432-9912-4b88-b16d-00a9f60f88aa
+:DRIVER: orca
 :END:
 在 ~.github/workflows/binaries.yml~ 按 ~ASSETS~ 记录平台、模块入口、运行要求与校验依据。
 ** Criteria
@@ -121,6 +122,15 @@ Accepted by cross-verify-wave2 after independent verification.
 :RECORDED_AT: 2026-12-27T02:11:38.564Z
 :END:
 Local implementation from 7d541bb9 and 35b44180 is covered by test/release-packaging.test.ts (31/31 passed on 5ebececf), verifying 8 unique RELEASE_TARGETS (including Linux glibc/musl), duplicate/missing/mismatch target rejections, independent SHA-256 recomputation, and digest change when only a packaged graph resource changes. Remains TODO pending upstream 678c3432 reaching DONE and real published multi-platform release archive digests.
+*** [PASS] 2026-12-27T02:18:02.772Z Verified 8-target manifest uniqueness, binaries.yml parity, and package SHA-256 recomputation locally (release-packaging 32/32, install-standalone 26/26, binary-installer 39/39)
+:PROPERTIES:
+:ID: 24627908-8d6b-42bb-a9ae-f6657eb076ec
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 85fdb8f3a25d0d6f217d71d3dc34decd1b0b0e9da92a94af0f4c4a73ddb6847c
+:RECORDED_AT: 2026-12-27T02:18:02.772Z
+:END:
+Advanced torcho-spec-release-contract/47b018a6 (release-manifest-package-digest) on origin/main eca0c01d after upstream 678c3432 reached DONE (cb9ef3ba). Verified local Criteria entry-5 and entry-6 against scripts/binary/release-package.mjs, scripts/binary/build.mjs, and .github/workflows/binaries.yml. Added zero-mock parity test in test/release-packaging.test.ts confirming all 8 unique RELEASE_TARGETS (including Linux glibc/musl) match .github/workflows/binaries.yml build.mjs args and verify matrix 1-to-1 with no missing or duplicate entries, and confirming the ordered release-package --all -> --verify --all -> sha256sum --check SHA256SUMS -> manifest/summary upload -> SHA256SUMS-last sequence. Existing tests in test/release-packaging.test.ts verify duplicate/missing/mismatch target rejections, independent SHA-256 recomputation across all 8 packaged archives, and digest change when only a packaged graph resource changes. Verification: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, vitest passed 3/3 files 97/97 tests (release-packaging 32/32, install-standalone 26/26, binary-installer 39/39). Note: real published multi-platform GitHub Release archives and 3-platform CI runs remain scoped to 153015d8 and were not faked locally. Set :DRIVER: orca and submitted 47b018a6 to VERIFY.
 
 * TODO 在使用安装包前校验来源和完整性
 :PROPERTIES:
