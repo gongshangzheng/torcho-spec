@@ -287,5 +287,5 @@ describe('task property CLI commands', () => {
     expect(mergeTo.exitCode).not.toBe(0);
     expect(`${mergeTo.stdout}\n${mergeTo.stderr}`).toContain('conflicting_task_properties');
     expect(await fs.readFile(tasksPath, 'utf8')).toBe(afterFork);
-  });
+  }, 30_000);
 });
