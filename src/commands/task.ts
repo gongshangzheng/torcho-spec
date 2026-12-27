@@ -89,7 +89,12 @@ import {
 } from '../core/org-task-execution.js';
 import { resolveOrgTaskGraphPaths } from '../core/org-task-graph-store.js';
 import { checkOrgTaskPosition, indexOrgTasks, requireOrgTaskHandle } from '../core/org-task-identity.js';
-import { isValidTaskSlug } from '../core/org-task-dependencies.js';
+import {
+  ORG_TASK_TAG_DEPENDENCY_PREFIX,
+  buildOrgTaskDependencyDeclarations,
+  isValidTaskSlug,
+  resolveOrgTaskDependencyValue,
+} from '../core/org-task-dependencies.js';
 import { isKebabId } from '../core/id.js';
 import { taskNextGroupsCommand } from './task-next-groups.js';
 import {
@@ -172,6 +177,7 @@ export interface TaskCreateOptions extends TaskMutationBaseOptions, TaskWorkflow
   description?: string;
   criteria?: string;
   dependsOn?: string;
+  tags?: string;
   files?: string;
   resources?: string;
   driver?: string;
@@ -207,6 +213,32 @@ export interface TaskSplitOptions extends TaskMutationBaseOptions {
 }
 
 export type TaskDirectMutationOptions = TaskMutationBaseOptions;
+
+export interface TaskDependencyListOptions {
+  change: string;
+  json?: boolean;
+  store?: string;
+  cwd?: string;
+  expand?: boolean;
+  reverse?: boolean;
+}
+
+export interface TaskDependencyMutateOptions extends TaskMutationBaseOptions {
+  clear?: boolean;
+  force?: boolean;
+}
+
+export interface TaskTagListOptions {
+  change: string;
+  json?: boolean;
+  store?: string;
+  cwd?: string;
+}
+
+export interface TaskTagMutateOptions extends TaskMutationBaseOptions {
+  clear?: boolean;
+  force?: boolean;
+}
 
 export interface TaskCriterionAddOptions {
   change: string;
@@ -1416,6 +1448,7 @@ export async function taskCreateCommand(options: TaskCreateOptions): Promise<voi
       ...(options.description !== undefined ? { description: options.description } : {}),
       ...(options.criteria !== undefined ? { criteria: options.criteria } : {}),
       ...(options.dependsOn !== undefined ? { dependsOn: parseDependsOnFlag(options.dependsOn) } : {}),
+      ...(options.tags !== undefined ? { tags: parseDependsOnFlag(options.tags) } : {}),
       ...(options.files !== undefined ? { files: options.files } : {}),
       ...(options.resources !== undefined ? { resources: options.resources } : {}),
       ...(options.driver !== undefined ? { driver: options.driver } : {}),
@@ -1539,6 +1572,300 @@ export async function taskSplitCommand(taskId: string, options: TaskSplitOptions
       parts: parseSplitIntoFlag(options.into),
       mode: options.mode!,
       ...(redirects?.length ? { redirects } : {}),
+    },
+    options
+  );
+}
+
+function validateExplicitSetValues(
+  values: readonly string[],
+  clear: boolean | undefined,
+  label: string
+): void {
+  if (clear && values.length > 0) {
+    throw new OrgTaskEditError(
+      `Cannot combine --clear with ${label} values.`,
+      'conflicting_set_arguments',
+      { fix: `Pass either ${label} values or --clear alone.` }
+    );
+  }
+  if (!clear && values.length === 0) {
+    throw new OrgTaskEditError(
+      `set requires at least one ${label} value or --clear.`,
+      'missing_set_values',
+      { fix: `Pass one or more ${label} values, or pass --clear to empty the set.` }
+    );
+  }
+}
+
+function normalizeTagArgs(values: readonly string[]): string[] {
+  const unique = new Set<string>();
+  for (const raw of values) {
+    const slug = raw.trim();
+    if (!isValidTaskSlug(slug)) {
+      throw new OrgTaskEditError(
+        `Invalid task tag '${raw}': expected letters, digits, '_', or '-'.`,
+        'invalid_task_tag'
+      );
+    }
+    unique.add(slug);
+  }
+  return [...unique];
+}
+
+function normalizeDependencyArg(
+  doc: OrgTasksDocument,
+  raw: string
+): { canonical: string; key: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new OrgTaskEditError(
+      `Invalid dependency value '${raw}': value must not be empty.`,
+      'invalid_dependency'
+    );
+  }
+  if (trimmed.startsWith(ORG_TASK_TAG_DEPENDENCY_PREFIX)) {
+    const slug = trimmed.slice(ORG_TASK_TAG_DEPENDENCY_PREFIX.length);
+    if (!isValidTaskSlug(slug)) {
+      throw new OrgTaskEditError(
+        `Invalid tag dependency '${trimmed}': expected tag:<slug>.`,
+        'invalid_dependency'
+      );
+    }
+    return { canonical: trimmed, key: trimmed };
+  }
+  const target = resolveTaskStructureBySelector(doc, trimmed);
+  return { canonical: `id:${target.task.id}`, key: target.task.id };
+}
+
+function existingDependencyKey(
+  doc: OrgTasksDocument,
+  tasksById: ReadonlyMap<string, OrgTask>,
+  tasksByHandle: ReadonlyMap<string, OrgTask>,
+  declaration: string
+): string {
+  const resolved = resolveOrgTaskDependencyValue(declaration, tasksById, tasksByHandle);
+  if (resolved.type === 'tag') return `${ORG_TASK_TAG_DEPENDENCY_PREFIX}${resolved.tagSlug}`;
+  if (resolved.targetId) return resolved.targetId;
+  return declaration;
+}
+
+export async function taskDependencyListCommand(
+  taskId: string,
+  options: TaskDependencyListOptions
+): Promise<void> {
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, change, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+  const index = buildOrgTaskDependencyDeclarations(doc);
+  const execution = evaluateOrgTaskExecution(doc);
+  const tasksById = new Map(doc.tasks.map(({ task }) => [task.id, task]));
+  const rootOutput = options.json ? { root: toRootOutput(root) } : {};
+
+  if (options.reverse) {
+    const incoming = index.byTargetId.get(target.task.id) ?? [];
+    const dependents = incoming.map((entry) => {
+      const source = tasksById.get(entry.sourceTaskId);
+      return {
+        sourceTaskId: entry.sourceTaskId,
+        ...(source?.handle ? { sourceHandle: source.handle } : {}),
+        ...(source ? { sourceState: source.state } : {}),
+        declaration: entry.declaration,
+        type: entry.type,
+        ...(entry.tagSlug ? { tagSlug: entry.tagSlug } : {}),
+      };
+    });
+    if (options.json) {
+      console.log(
+        JSON.stringify({ change, taskId: target.task.id, dependents, ...rootOutput }, null, 2)
+      );
+      return;
+    }
+    if (dependents.length === 0) {
+      console.log(`No tasks depend on '${target.task.id}'.`);
+      return;
+    }
+    for (const dep of dependents) {
+      const label = dep.sourceHandle ? `${dep.sourceHandle} (${dep.sourceTaskId})` : dep.sourceTaskId;
+      console.log(`${label} [${dep.sourceState ?? 'UNKNOWN'}] via ${dep.type} (${dep.declaration})`);
+    }
+    return;
+  }
+
+  const outgoing = index.bySourceTaskId.get(target.task.id) ?? [];
+  const dependencies = outgoing.map((entry) => {
+    const members = entry.memberIds.map((memberId) => {
+      const member = tasksById.get(memberId);
+      const delivered = execution.byId.get(memberId)?.delivery.delivered === true;
+      return {
+        id: memberId,
+        ...(member?.handle ? { handle: member.handle } : {}),
+        title: member?.title ?? memberId,
+        state: member?.state ?? 'MISSING',
+        delivered,
+      };
+    });
+    const satisfiedCount = members.filter((member) => member.delivered).length;
+    return {
+      declaration: entry.declaration,
+      type: entry.type,
+      ...(entry.targetId ? { targetId: entry.targetId } : {}),
+      ...(entry.tagSlug ? { tagSlug: entry.tagSlug } : {}),
+      memberCount: members.length,
+      satisfiedCount,
+      ...(options.expand ? { members } : {}),
+    };
+  });
+
+  if (options.json) {
+    console.log(
+      JSON.stringify({ change, taskId: target.task.id, dependencies, ...rootOutput }, null, 2)
+    );
+    return;
+  }
+  if (dependencies.length === 0) {
+    console.log(`Task '${target.task.id}' has no declared dependencies.`);
+    return;
+  }
+  for (const dep of dependencies) {
+    console.log(`${dep.declaration} [${dep.type}] ${dep.satisfiedCount}/${dep.memberCount} satisfied`);
+    if (options.expand && dep.members) {
+      for (const member of dep.members) {
+        console.log(`  - ${member.handle ?? member.id} (${member.state}, delivered=${member.delivered})`);
+      }
+    }
+  }
+}
+
+export async function taskDependencyMutateCommand(
+  operation: 'add' | 'remove' | 'set',
+  taskId: string,
+  values: string[],
+  options: TaskDependencyMutateOptions
+): Promise<void> {
+  if (operation === 'set') {
+    validateExplicitSetValues(values, options.clear, 'dependency');
+  } else if (values.length === 0) {
+    throw new OrgTaskEditError(
+      `dependency ${operation} requires at least one dependency value.`,
+      'missing_dependency_values'
+    );
+  }
+
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+  const tasks = doc.tasks.map(({ task }) => task);
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const tasksByHandle = new Map(
+    tasks.flatMap((task) => (task.handle ? [[task.handle, task] as const] : []))
+  );
+
+  let nextDependsOn: string[];
+  if (operation === 'set') {
+    nextDependsOn = options.clear
+      ? []
+      : values.map((value) => normalizeDependencyArg(doc, value).canonical);
+  } else {
+    const normalized = values.map((value) => normalizeDependencyArg(doc, value));
+    const current = target.task.dependencies;
+    if (operation === 'add') {
+      const seenKeys = new Set(current.map((dep) => existingDependencyKey(doc, tasksById, tasksByHandle, dep)));
+      nextDependsOn = [...current];
+      for (const item of normalized) {
+        if (seenKeys.has(item.key)) continue;
+        seenKeys.add(item.key);
+        nextDependsOn.push(item.canonical);
+      }
+    } else {
+      const removeKeys = new Set(normalized.map((item) => item.key));
+      nextDependsOn = current.filter(
+        (dep) => !removeKeys.has(existingDependencyKey(doc, tasksById, tasksByHandle, dep))
+      );
+    }
+  }
+
+  await taskMutateCommand(
+    {
+      type: 'edit',
+      taskId: `id:${target.task.id}`,
+      dependsOn: nextDependsOn,
+      ...(options.force ? { force: true } : {}),
+    },
+    options
+  );
+}
+
+export async function taskTagListCommand(
+  taskId: string,
+  options: TaskTagListOptions
+): Promise<void> {
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, change, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+  const tags = [...(target.task.tags ?? [])];
+  const rootOutput = options.json ? { root: toRootOutput(root) } : {};
+
+  if (options.json) {
+    console.log(JSON.stringify({ change, taskId: target.task.id, tags, ...rootOutput }, null, 2));
+    return;
+  }
+  console.log(tags.length > 0 ? tags.join('\n') : `Task '${target.task.id}' has no explicit tags.`);
+}
+
+export async function taskTagMutateCommand(
+  operation: 'add' | 'remove' | 'set',
+  taskId: string,
+  values: string[],
+  options: TaskTagMutateOptions
+): Promise<void> {
+  if (operation === 'set') {
+    validateExplicitSetValues(values, options.clear, 'tag');
+  } else if (values.length === 0) {
+    throw new OrgTaskEditError(
+      `tag ${operation} requires at least one tag slug.`,
+      'missing_tag_values'
+    );
+  }
+
+  const normalizedTags = options.clear ? [] : normalizeTagArgs(values);
+  const context = await resolveOrgTaskContext(options);
+  if (!context) return;
+  const { root, changeDir, sourcePath } = context;
+  const { taskModel } = await readChangeTaskModel(changeDir, root.path);
+  const raw = await fs.readFile(sourcePath, 'utf-8');
+  const doc = parseOrgTasksDocument(raw, sourcePath, { expectedTaskModel: taskModel });
+  const target = resolveTaskStructureBySelector(doc, taskId);
+  const current = [...(target.task.tags ?? [])];
+
+  let nextTags: string[];
+  if (operation === 'set') {
+    nextTags = normalizedTags;
+  } else if (operation === 'add') {
+    nextTags = [...new Set([...current, ...normalizedTags])];
+  } else {
+    const removeSet = new Set(normalizedTags);
+    nextTags = current.filter((tag) => !removeSet.has(tag));
+  }
+
+  await taskMutateCommand(
+    {
+      type: 'edit',
+      taskId: `id:${target.task.id}`,
+      tags: nextTags,
+      ...(options.force ? { force: true } : {}),
     },
     options
   );
