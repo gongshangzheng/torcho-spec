@@ -325,7 +325,7 @@ export function renderOrgTaskGraphHtml(options: RenderOrgTaskGraphHtmlOptions): 
   const template = options.template ?? TASK_GRAPH_HTML_TEMPLATE;
   assertPlaceholders(template);
   const data = buildData(options);
-  const title = escapeHtml(options.changeName ?? 'OpenSpec task graph');
+  const title = escapeHtml(options.changeName ?? 'torcho-spec task graph');
   const json = escapeJsonForHtml(JSON.stringify(data));
   // One pass over the original template: replacing in sequence would match a
   // placeholder embedded in the title, and function replacers keep `$&`/`$'`

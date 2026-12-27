@@ -341,7 +341,7 @@ describe('update --dry-run plans exactly what a real update changes', () => {
     expect(planned.sort()).toEqual(diff.sort());
 
     // A tool the real update fails on is one the plan reports, not throws.
-    const failedTools = realError?.message.match(/^OpenSpec update failed for: (.*)$/u)?.[1];
+    const failedTools = realError?.message.match(/^torcho-spec update failed for: (.*)$/u)?.[1];
     if (failedTools) {
       expect(planError).toBeUndefined();
       expect(new Set(plan!.failures.map((failure) => failure.tool)).size).toBe(

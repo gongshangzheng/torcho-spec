@@ -35,7 +35,7 @@ import {
   type ResearchEnablement,
 } from './research/research-guidance.js';
 
-const IDENTITY = { product: 'OpenSpec', service: 'task-graph', protocol: 1 } as const;
+const IDENTITY = { product: 'torcho-spec', service: 'task-graph', protocol: 1 } as const;
 const WATCH_DEBOUNCE_MS = 75;
 
 function assertNodeLimit(actual: number, maximum?: number): void {
@@ -292,7 +292,7 @@ function renderUnselectedPage(changes: OrgTaskGraphChangeRecord[]): string {
     .replaceAll('\\u2028', '\\\\u2028')
     .replaceAll('\\u2029', '\\\\u2029');
   return TASK_GRAPH_HTML_TEMPLATE
-    .replace(TASK_GRAPH_HTML_TITLE_PLACEHOLDER, () => 'OpenSpec task graph')
+    .replace(TASK_GRAPH_HTML_TITLE_PLACEHOLDER, () => 'torcho-spec task graph')
     .replace(TASK_GRAPH_HTML_DATA_PLACEHOLDER, () => escaped);
 }
 

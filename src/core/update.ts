@@ -51,7 +51,7 @@ type ToolFailure = { name: string; error: string };
 
 function throwIfUpdateFailed(failedTools: readonly ToolFailure[]): void {
   if (failedTools.length > 0) {
-    throw new Error(`OpenSpec update failed for: ${failedTools.map((tool) => tool.name).join(', ')}`);
+    throw new Error(`torcho-spec update failed for: ${failedTools.map((tool) => tool.name).join(', ')}`);
   }
 }
 
@@ -178,7 +178,7 @@ export class UpdateCommand {
       const hasProjectSkills = projectHasOwnSkills(resolvedProjectPath);
       if (hasProjectSkills && !keepsProjectSkills(resolvedProjectPath)) {
         const scope = await select({
-          message: 'Where should OpenSpec keep this project’s skills?',
+          message: 'Where should torcho-spec keep this project’s skills?',
           choices: [
             { name: 'Keep in this project   Keep the skills in this repo.', value: 'project' },
             { name: 'Switch to global       Install the skills globally, for every project on this machine.', value: 'global' },
@@ -201,7 +201,7 @@ export class UpdateCommand {
           }
         }
       } else if (!hasProjectSkills && !this.hasGlobalSkills && process.env.TSPEC_SKILLS_SCOPE !== 'project' &&
-        await confirm({ message: 'Set up OpenSpec skills for your coding tools on this machine?', default: false })) {
+        await confirm({ message: 'Set up torcho-spec skills for your coding tools on this machine?', default: false })) {
         await new InitCommand({ scope: 'global' }).execute(resolvedProjectPath);
         return;
       }
@@ -227,7 +227,7 @@ export class UpdateCommand {
           const recorder = this.recorder ?? (this.recorder = new UpdatePlanRecorder(resolvedProjectPath));
           recorder.addNote(
             'global-skills',
-            'Update will also refresh the OpenSpec skills installed for this machine in ~/.agents/skills.'
+            'Update will also refresh the torcho-spec skills installed for this machine in ~/.agents/skills.'
           );
           if (this.removedGlobalSkills) recorder.addNote('removed-skills', this.removedGlobalSkills);
 
@@ -570,7 +570,7 @@ export class UpdateCommand {
           if (collisions.length > 0) {
             this.log(
               chalk.dim(
-                `Left your existing ${collisions.join(' and ')} untouched — add the OpenSpec ` +
+                `Left your existing ${collisions.join(' and ')} untouched — add the torcho-spec ` +
                   `install step by hand so the Copilot cloud agent can run tspec.`
               )
             );

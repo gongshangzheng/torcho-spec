@@ -238,7 +238,7 @@ async function resolveStoreRoot(
       );
     case 'unhealthy_root':
       throw new RootSelectionError(
-        `Store '${id}' does not have a healthy OpenSpec root at ${storeRoot}: ${inspection.problems} ${doctorFix(id)}`,
+        `Store '${id}' does not have a healthy tspec root at ${storeRoot}: ${inspection.problems} ${doctorFix(id)}`,
         'unhealthy_store_root',
         { target: 'openspec.root', fix: doctorFix(id) }
       );
@@ -291,7 +291,7 @@ export async function inspectRegisteredStore(
   if (!inspection.healthy) {
     const problems =
       inspection.diagnostics.map((diagnostic) => diagnostic.message).join(' ') ||
-      'OpenSpec root is missing or incomplete.';
+      'tspec root is missing or incomplete.';
     return { kind: 'unhealthy_root', problems };
   }
 
@@ -341,7 +341,7 @@ async function resolveNearestOrDeclaredRoot(
   if (hasPlanningShape) {
     if (pointer.value !== undefined) {
       console.error(
-        `Warning: ${pointer.filePath} declares store '${pointer.value}', but this directory is a real OpenSpec root; the declaration is ignored.`
+        `Warning: ${pointer.filePath} declares store '${pointer.value}', but this directory is a real tspec root; the declaration is ignored.`
       );
     }
     return makeRoot(nearestRoot, 'nearest', undefined, overrideOptions);
@@ -531,7 +531,7 @@ export async function resolveOpenSpecRoot(
     const suggested = await suggestStoreFromGitRemote(startPath, registeredIds);
     if (suggested) {
       throw new RootSelectionError(
-        `No OpenSpec root found ${options.startPath ? `from ${path.resolve(startPath)}` : 'in the current directory'} or its ancestors. This repo's origin name matches the registered store "${suggested}". To use it, rerun with --store ${suggested}, or add "store: ${suggested}" to ${configDisplayPath} so every command here uses it.`,
+        `No tspec root found ${options.startPath ? `from ${path.resolve(startPath)}` : 'in the current directory'} or its ancestors. This repo's origin name matches the registered store "${suggested}". To use it, rerun with --store ${suggested}, or add "store: ${suggested}" to ${configDisplayPath} so every command here uses it.`,
         'no_root_with_registered_stores',
         {
           target: 'openspec.root',
@@ -540,7 +540,7 @@ export async function resolveOpenSpecRoot(
       );
     }
     throw new RootSelectionError(
-      `No OpenSpec root found ${options.startPath ? `from ${path.resolve(startPath)}` : 'in the current directory'} or its ancestors. Registered stores: ${registeredIds.join(', ')}. Pass --store <id> to use one, or run tspec init to create a local root.`,
+      `No tspec root found ${options.startPath ? `from ${path.resolve(startPath)}` : 'in the current directory'} or its ancestors. Registered stores: ${registeredIds.join(', ')}. Pass --store <id> to use one, or run tspec init to create a local root.`,
       'no_root_with_registered_stores',
       {
         target: 'openspec.root',
@@ -551,7 +551,7 @@ export async function resolveOpenSpecRoot(
 
   if (options.allowImplicitRoot === false) {
     throw new RootSelectionError(
-      `No OpenSpec root found from ${options.startPath ? path.resolve(startPath) : 'the current directory'}.`,
+      `No tspec root found from ${options.startPath ? path.resolve(startPath) : 'the current directory'}.`,
       'no_openspec_root',
       { target: 'openspec.root', fix: 'Run tspec init to create a root here.' }
     );
@@ -615,7 +615,7 @@ export function findDeclaringProjectRoot(
  */
 export function emitStoreRootBanner(root: ResolvedOpenSpecRoot): void {
   if (isStoreSelectedRoot(root)) {
-    console.error(`Using OpenSpec root: ${root.storeId} (${root.path})`);
+    console.error(`Using tspec root: ${root.storeId} (${root.path})`);
   }
 }
 

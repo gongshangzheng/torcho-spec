@@ -6,7 +6,7 @@ import { computeOrgTaskGraphLayout } from './org-task-graph-layout.js';
  * dependency edges are a separate thick arrow from prerequisite to dependent.
  */
 const TEMPLATE_HEADER = [
-  '%% OpenSpec Org task tree and dependency graph. Read-only projection of tasks.org.',
+  '%% torcho-spec Org task tree and dependency graph. Read-only projection of tasks.org.',
   '%% Every task and subtask is a node; --> is parent to child, ==> is prerequisite to dependent (DEPENDS_ON).',
   'flowchart TD',
 ];

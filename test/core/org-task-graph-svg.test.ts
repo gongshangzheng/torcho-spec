@@ -49,8 +49,8 @@ describe('renderOrgTaskGraphSvg', () => {
 
     expect(first.source).toBe(second.source);
     expect(first.source).toMatchInlineSnapshot(`
-      "<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OpenSpec task graph sample-change" viewBox="0 0 680 446" width="680" height="446">
-      <title>OpenSpec task graph: sample-change</title>
+      "<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="torcho-spec task graph sample-change" viewBox="0 0 680 446" width="680" height="446">
+      <title>torcho-spec task graph: sample-change</title>
       <desc>Animated read-only task tree and dependency graph. Every task and subtask is a node; columns are tree depth, rows are parent-first preorder, grey arrows are parent to child, and blue arrows are prerequisite to dependent.</desc>
       <metadata>template=org-task-graph-svg-v2; change=sample-change; mode=replay; depth=all; nodes=3; hidden=0; leaves=2; treeEdges=2; timestamped=1; unparsed=0; waves=2; unresolved=0; omitted=0; diagnostics=0</metadata>
       <defs>

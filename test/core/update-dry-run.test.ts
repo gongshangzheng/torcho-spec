@@ -140,7 +140,7 @@ describe('tspec update --dry-run', () => {
     const after = await snapshotTree(testDir);
 
     expect(withoutTool(plan.changes)).toEqual(diffTrees(before, after, testDir));
-    const failedTools = realError?.message.match(/^OpenSpec update failed for: (.*)$/u)?.[1];
+    const failedTools = realError?.message.match(/^torcho-spec update failed for: (.*)$/u)?.[1];
     expect(new Set(plan.failures.map((failure) => failure.tool)).size).toBe(
       failedTools ? failedTools.split(', ').length : 0
     );

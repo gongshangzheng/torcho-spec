@@ -135,9 +135,9 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     const release = path.dirname(process.env.GIT_CONFIG_GLOBAL!);
     for (const name of CORE_SKILLS) {
       expect(lock.skills[name]).toMatchObject({
-        source: 'Fission-AI/OpenSpec',
+        source: 'gongshangzheng/torcho-spec',
         sourceType: 'github',
-        sourceUrl: 'https://github.com/Fission-AI/OpenSpec.git',
+        sourceUrl: 'https://github.com/gongshangzheng/torcho-spec.git',
         ref: `v${version}`,
         skillPath: `skills/${name}/SKILL.md`,
         skillFolderHash: execFileSync('git', ['-C', release, 'rev-parse', `v${version}:skills/${name}`], { encoding: 'utf8' }).trim(),
@@ -160,7 +160,7 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     const lock = JSON.parse(readFileSync(globalLock(), 'utf8'));
     expect(lock.skills['team-skill']).toEqual(other);
-    expect(lock.skills.tspec).toMatchObject({ source: 'Fission-AI/OpenSpec', installedAt: '2026-01-01T00:00:00.000Z' });
+    expect(lock.skills.tspec).toMatchObject({ source: 'gongshangzheng/torcho-spec', installedAt: '2026-01-01T00:00:00.000Z' });
     expect(lock.dismissed).toEqual({ findSkillsPrompt: true });
     expect(lock.lastSelectedAgents).toEqual(['claude-code']);
   });
@@ -349,7 +349,7 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
       expect(JSON.parse(result.stdout).notes).toEqual([
         {
           code: 'global-skills',
-          message: 'Update will also refresh the OpenSpec skills installed for this machine in ~/.agents/skills.',
+          message: 'Update will also refresh the torcho-spec skills installed for this machine in ~/.agents/skills.',
         },
       ]);
       expect(readFileSync(globalSkill('tspec'), 'utf8')).toBe(edited);

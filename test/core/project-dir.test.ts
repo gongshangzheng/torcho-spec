@@ -53,7 +53,7 @@ describe('project-dir planning root resolution', () => {
     expect(projectDir.resolvePlanningRootPath(repo)).toBe(path.join(repo, 'tspec'));
     await expect(
       resolveOpenSpecRoot({ startPath: repo, allowImplicitRoot: false })
-    ).rejects.toThrow(/No OpenSpec root found/);
+    ).rejects.toThrow(/No tspec root found/);
   });
 
   it('uses planningDir from project config', async () => {

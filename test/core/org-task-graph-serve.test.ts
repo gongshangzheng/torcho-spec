@@ -185,7 +185,7 @@ describe('read-only Org task graph HTTP service', () => {
     const identityResponse = await request(service.port, '/api/identity');
     const identity = JSON.parse(identityResponse.body) as Record<string, unknown>;
     expect(identityResponse.status).toBe(200);
-    expect(identity).toMatchObject({ product: 'OpenSpec', service: 'task-graph', protocol: expect.any(Number), root });
+    expect(identity).toMatchObject({ product: 'torcho-spec', service: 'task-graph', protocol: expect.any(Number), root });
     expect(identityResponse.body).not.toContain('PRIVATE_TASK_DESCRIPTION');
     expect(identityResponse.body).not.toContain('Public task title');
 

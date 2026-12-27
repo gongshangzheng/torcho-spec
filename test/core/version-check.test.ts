@@ -1526,7 +1526,7 @@ describe('standalone update check', () => {
     'TSPEC_TELEMETRY',
     'npm_config_registry',
   ] as const;
-  const RELEASES = '/Fission-AI/OpenSpec/releases';
+  const RELEASES = '/gongshangzheng/torcho-spec/releases';
 
   let server: http.Server;
   let requests: string[];
