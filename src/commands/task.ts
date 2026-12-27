@@ -100,13 +100,16 @@ import { taskNextGroupsCommand } from './task-next-groups.js';
 import {
   OrgTaskEditError,
   applyOrgTaskBatch,
+  applyOrgTaskCreateMany,
   applyOrgTaskMutation,
   migrateOrgTaskHandles,
   planOrgTaskBatch,
+  planOrgTaskCreateMany,
   planOrgTaskMutation,
   readOrgTaskProperties,
   validateOrgTaskPropertyKey,
   validateOrgTaskPropertyValue,
+  type CreateOrgTaskMutation,
   type EditOrgTaskCustomSection,
   type OrgTaskBatchAction,
   type OrgTaskBatchPlan,
@@ -178,7 +181,7 @@ export interface TaskCreateOptions extends TaskMutationBaseOptions, TaskWorkflow
   /** Insert as the previous sibling before this task selector. */
   before?: string;
   handle?: string;
-  title: string;
+  title?: string;
   description?: string;
   criteria?: string;
   dependsOn?: string;
@@ -187,6 +190,10 @@ export interface TaskCreateOptions extends TaskMutationBaseOptions, TaskWorkflow
   resources?: string;
   driver?: string;
   priority?: string;
+  input?: string;
+  inputFile?: string;
+  taskRole?: string;
+  effort?: string;
 }
 
 export interface TaskEditOptions extends TaskMutationBaseOptions, TaskWorkflowOptions {
@@ -1478,7 +1485,308 @@ export async function taskCheckIdCommand(position: string, options: TaskOptions)
   }
 }
 
+const CREATE_ITEM_ALLOWED_KEYS = new Set([
+  'id',
+  'after',
+  'before',
+  'handle',
+  'title',
+  'description',
+  'criteria',
+  'dependsOn',
+  'tags',
+  'files',
+  'resources',
+  'driver',
+  'priority',
+  'kind',
+  'options',
+  'reason',
+  'resumeState',
+  'branches',
+  'check',
+  'revisits',
+  'maxRounds',
+  'until',
+  'joinMode',
+]);
+
+async function parseCreateInputOptions(options: TaskCreateOptions): Promise<CreateOrgTaskMutation[]> {
+  if (options.input !== undefined && options.inputFile !== undefined) {
+    throw new OrgTaskEditError(
+      'Cannot combine --input and --input-file on task create.',
+      'conflicting_create_input',
+      { fix: 'Pass exactly one of --input <json> or --input-file <path>.' }
+    );
+  }
+  const hasSingleItemFlag =
+    options.id !== undefined ||
+    options.after !== undefined ||
+    options.before !== undefined ||
+    options.handle !== undefined ||
+    options.title !== undefined ||
+    options.description !== undefined ||
+    options.criteria !== undefined ||
+    options.dependsOn !== undefined ||
+    options.tags !== undefined ||
+    options.files !== undefined ||
+    options.resources !== undefined ||
+    options.driver !== undefined ||
+    options.priority !== undefined ||
+    options.kind !== undefined ||
+    options.options !== undefined ||
+    options.reason !== undefined ||
+    options.resumeState !== undefined ||
+    (options.branch !== undefined && options.branch.length > 0) ||
+    options.check !== undefined ||
+    options.revisits !== undefined ||
+    options.maxRounds !== undefined ||
+    options.until !== undefined ||
+    options.joinMode !== undefined ||
+    options.taskRole !== undefined ||
+    options.effort !== undefined;
+  if (hasSingleItemFlag) {
+    throw new OrgTaskEditError(
+      'Cannot combine --input or --input-file with single-item task create flags.',
+      'conflicting_create_input',
+      { fix: 'Pass either structured JSON (--input/--input-file) or single-item flags.' }
+    );
+  }
+
+  let rawJson: string;
+  if (options.input !== undefined) {
+    rawJson = options.input;
+  } else {
+    try {
+      rawJson = await fs.readFile(path.resolve(options.inputFile!), 'utf-8');
+    } catch (error) {
+      throw new OrgTaskEditError(
+        `Failed to read create input file '${options.inputFile}': ${(error as Error).message}`,
+        'invalid_create_input'
+      );
+    }
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (error) {
+    throw new OrgTaskEditError(
+      `Invalid JSON in create input: ${(error as Error).message}`,
+      'invalid_create_input'
+    );
+  }
+  const rawItems = Array.isArray(parsed) ? parsed : [parsed];
+  if (rawItems.length === 0) {
+    throw new OrgTaskEditError(
+      'task create input array must not be empty.',
+      'invalid_create_input'
+    );
+  }
+
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return rawItems.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new OrgTaskEditError(
+        `Create item [${index}] must be a JSON object.`,
+        'invalid_create_input'
+      );
+    }
+    const record = entry as Record<string, unknown>;
+    for (const key of Object.keys(record)) {
+      if (!CREATE_ITEM_ALLOWED_KEYS.has(key)) {
+        throw new OrgTaskEditError(
+          `Unknown field '${key}' on create item [${index}].`,
+          'invalid_create_input'
+        );
+      }
+    }
+    if (typeof record.title !== 'string' || record.title.trim() === '') {
+      throw new OrgTaskEditError(
+        `Create item [${index}] must include a non-empty string "title".`,
+        'invalid_create_input'
+      );
+    }
+    const hasId = record.id !== undefined;
+    const hasBefore = record.before !== undefined;
+    const hasAfter = record.after !== undefined;
+    if (hasBefore && hasAfter) {
+      throw new OrgTaskEditError(
+        `Create item [${index}] cannot combine "before" and "after".`,
+        'conflicting_position'
+      );
+    }
+    if (hasId && (hasBefore || hasAfter)) {
+      throw new OrgTaskEditError(
+        `Create item [${index}] cannot combine "id" with "before" or "after".`,
+        'conflicting_position'
+      );
+    }
+    if (!hasId && !hasBefore && !hasAfter) {
+      throw new OrgTaskEditError(
+        `Create item [${index}] requires "id", "before", or "after".`,
+        'missing_position'
+      );
+    }
+    for (const field of ['id', 'before', 'after', 'handle', 'description', 'criteria', 'files', 'resources', 'driver'] as const) {
+      if (record[field] !== undefined && typeof record[field] !== 'string') {
+        throw new OrgTaskEditError(
+          `Create item [${index}] field "${field}" must be a string.`,
+          'invalid_create_input'
+        );
+      }
+    }
+    if (typeof record.id === 'string' && uuidPattern.test(record.id)) {
+      throw new OrgTaskEditError(
+        `Create item [${index}] must not assign persistent UUID '${record.id}'; pass a creation position instead.`,
+        'invalid_create_input'
+      );
+    }
+    for (const listField of ['dependsOn', 'tags', 'options'] as const) {
+      const value = record[listField];
+      if (value !== undefined && (!Array.isArray(value) || value.some((item) => typeof item !== 'string'))) {
+        throw new OrgTaskEditError(
+          `Create item [${index}] field "${listField}" must be an array of strings.`,
+          'invalid_create_input'
+        );
+      }
+    }
+    if (
+      record.priority !== undefined &&
+      (typeof record.priority !== 'string' || !isOrgTaskPriority(record.priority))
+    ) {
+      throw new OrgTaskEditError(
+        `Invalid priority '${String(record.priority)}' on create item [${index}]; expected one of: ${ORG_TASK_PRIORITIES.join(', ')}.`,
+        'invalid_priority'
+      );
+    }
+    const item: CreateOrgTaskMutation = {
+      type: 'create',
+      id: typeof record.id === 'string' ? record.id : '',
+      ...(typeof record.after === 'string' ? { after: record.after } : {}),
+      ...(typeof record.before === 'string' ? { before: record.before } : {}),
+      ...(typeof record.handle === 'string' ? { handle: record.handle } : {}),
+      title: record.title,
+      ...(typeof record.description === 'string' ? { description: record.description } : {}),
+      ...(typeof record.criteria === 'string' ? { criteria: record.criteria } : {}),
+      ...(Array.isArray(record.dependsOn) ? { dependsOn: record.dependsOn as string[] } : {}),
+      ...(Array.isArray(record.tags) ? { tags: record.tags as string[] } : {}),
+      ...(typeof record.files === 'string' ? { files: record.files } : {}),
+      ...(typeof record.resources === 'string' ? { resources: record.resources } : {}),
+      ...(typeof record.driver === 'string' ? { driver: record.driver } : {}),
+      ...(typeof record.priority === 'string' && isOrgTaskPriority(record.priority)
+        ? { priority: record.priority }
+        : {}),
+      ...(typeof record.kind === 'string' ? { kind: record.kind as OrgWorkflowNodeKind } : {}),
+      ...(Array.isArray(record.options) ? { options: record.options as string[] } : {}),
+      ...(typeof record.reason === 'string' ? { reason: record.reason } : {}),
+      ...(typeof record.resumeState === 'string' ? { resumeState: record.resumeState } : {}),
+      ...(record.branches !== undefined && typeof record.branches === 'object' && record.branches !== null && !Array.isArray(record.branches)
+        ? { branches: record.branches as Record<string, string[]> }
+        : {}),
+      ...(typeof record.check === 'string' ? { check: record.check } : {}),
+      ...(typeof record.revisits === 'string' ? { revisits: record.revisits } : {}),
+      ...(record.maxRounds === null || typeof record.maxRounds === 'number'
+        ? { maxRounds: record.maxRounds }
+        : {}),
+      ...(typeof record.until === 'string' ? { until: record.until } : {}),
+      ...(typeof record.joinMode === 'string' ? { joinMode: record.joinMode as OrgJoinMode } : {}),
+    };
+    return item;
+  });
+}
+
 export async function taskCreateCommand(options: TaskCreateOptions): Promise<void> {
+  if (options.input !== undefined || options.inputFile !== undefined) {
+    const items = await parseCreateInputOptions(options);
+    if (items.length === 1) {
+      await taskMutateCommand(items[0], options);
+      return;
+    }
+    const context = await resolveOrgTaskContext(options);
+    if (!context) return;
+    const { root, change, changeDir, sourcePath } = context;
+    const rootOutput = options.json ? { root: toRootOutput(root) } : {};
+    if (options.preview) {
+      let currentContent: string;
+      try {
+        currentContent = await fs.readFile(sourcePath, 'utf-8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        currentContent = '';
+      }
+      const plan = planOrgTaskCreateMany(currentContent, sourcePath, items);
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            {
+              change,
+              operation: plan.operation,
+              preview: true,
+              applied: false,
+              snapshotHash: plan.snapshotHash,
+              previewHash: plan.previewHash,
+              summary: plan.summary,
+              diff: plan.preview,
+              details: plan.details,
+              sourcePath,
+              ...rootOutput,
+            },
+            null,
+            2
+          )
+        );
+        return;
+      }
+      console.log(plan.summary);
+      console.log(`Preview hash: ${plan.previewHash}`);
+      console.log('');
+      console.log(plan.preview);
+      return;
+    }
+
+    const result = await applyOrgTaskCreateMany(sourcePath, items, {
+      previewHash: options.previewHash,
+      changeDir,
+      changeSlug: change,
+    });
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          {
+            change,
+            operation: result.operation,
+            preview: false,
+            applied: result.applied,
+            changed: result.changed,
+            snapshotHash: result.snapshotHash,
+            previewHash: result.previewHash,
+            summary: result.summary,
+            details: result.details,
+            ...(result.graph ? { graph: result.graph } : {}),
+            ...(result.changes ? { changes: result.changes } : {}),
+            sourcePath,
+            ...rootOutput,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    console.log(result.summary);
+    printWriteCountDeltas(result.changes);
+    return;
+  }
+
+  if (options.title === undefined) {
+    throw new OrgTaskEditError(
+      'task create requires --title <text>, or structured JSON via --input / --input-file.',
+      'missing_title',
+      { fix: 'Pass --title <text> with --id/--before/--after, or pass --input/--input-file.' }
+    );
+  }
+
   // Placement conflicts are refused before the context read and the write
   // lock, so a bad flag combination never touches the file.
   if (options.before !== undefined && options.after !== undefined) {
