@@ -1,6 +1,6 @@
 # Installation
 
-> Install the `openspec` CLI on your machine, update it, and uninstall it.
+> Install the `tspec` CLI on your machine, update it, and uninstall it.
 
 
 ## Install
@@ -37,7 +37,7 @@ That fetches [install.md at the repo root](https://github.com/Fission-AI/OpenSpe
 
 1. Skip the install if the CLI is already on your machine, and offer to update it the way it was installed. If that was npm or Homebrew, mention once that `tspec install` switches to the standalone install, without pushing it. Otherwise, show you the install command above and wait for your confirmation before running it.
 2. Use npm instead only if you ask for it or the installer fails, and stop if your Node is older than 22.20.0.
-3. Verify `openspec` is on your PATH.
+3. Verify `tspec` is on your PATH.
 4. Name the folder it thinks you mean, suggest the AI tool you're already talking to, and ask which others you use, then run `tspec init` there (the [project setup](setup.md) step).
 5. Report what init created and the exact spelling to invoke OpenSpec in your tool.
 
@@ -131,16 +131,16 @@ Next, [set up your project](setup.md). If your assistant already ran init, that 
 To pick a version or a folder, set a variable before `sh`:
 
 ```bash
-curl -fsSL https://openspec.dev/cli/install.sh | OPENSPEC_VERSION=v1.15.0 sh
+curl -fsSL https://openspec.dev/cli/install.sh | TSPEC_VERSION=v0.1.0 sh
 ```
 
-- **`OPENSPEC_VERSION`**: the release to install, such as `v1.15.0`. The default is the newest release.
-- **`OPENSPEC_INSTALL_DIR`**: the folder to install to. The default is `~/.local/bin` (Windows: `%LOCALAPPDATA%\Programs\openspec`).
+- **`TSPEC_VERSION`**: the exact stable release to install, such as `0.1.0` or `v0.1.0`. The default is the newest stable release.
+- **`TSPEC_INSTALL_DIR`**: the folder to install to. The default is `~/.local/bin` (Windows: `%LOCALAPPDATA%\Programs\tspec`).
 
 On Windows, set the variable first:
 
 ```powershell
-$env:OPENSPEC_VERSION = 'v1.15.0'
+$env:TSPEC_VERSION = 'v0.1.0'
 irm https://openspec.dev/cli/install.ps1 | iex
 ```
 
@@ -152,19 +152,19 @@ Each release has one file per computer:
 
 | Computer | File |
 |---|---|
-| Mac, Apple silicon | `openspec-darwin-arm64.tar.gz` |
-| Mac, Intel | `openspec-darwin-x64.tar.gz` |
-| Linux, arm64 | `openspec-linux-arm64.tar.gz` |
-| Linux, x64 | `openspec-linux-x64.tar.gz` |
-| Alpine, arm64 | `openspec-linux-arm64-musl.tar.gz` |
-| Alpine, x64 | `openspec-linux-x64-musl.tar.gz` |
-| Windows, arm64 | `openspec-windows-arm64.zip` |
-| Windows, x64 | `openspec-windows-x64.zip` |
+| Mac, Apple silicon | `tspec-darwin-arm64.tar.gz` |
+| Mac, Intel | `tspec-darwin-x64.tar.gz` |
+| Linux, arm64 | `tspec-linux-arm64.tar.gz` |
+| Linux, x64 | `tspec-linux-x64.tar.gz` |
+| Alpine, arm64 | `tspec-linux-arm64-musl.tar.gz` |
+| Alpine, x64 | `tspec-linux-x64-musl.tar.gz` |
+| Windows, arm64 | `tspec-windows-arm64.zip` |
+| Windows, x64 | `tspec-windows-x64.zip` |
 
 1. **Download** your file from the [latest release](https://github.com/Fission-AI/OpenSpec/releases/latest). Files are attached a few minutes after a release is published. If yours isn't listed yet, wait and reload, or take it from the previous release.
-2. **Unpack** it. In your terminal: `tar -xzf openspec-darwin-arm64.tar.gz`. On Windows, right-click the `.zip` and choose Extract All.
-3. **On macOS**, run `xattr -d com.apple.quarantine openspec` in the folder you unpacked to. macOS blocks files downloaded in a browser until you do.
-4. **Move** `openspec` into a folder on your PATH, such as `~/.local/bin`. On Windows, move `openspec.exe` into a folder on your user PATH, such as `%LOCALAPPDATA%\Programs\openspec`.
+2. **Unpack** it. In your terminal: `tar -xzf tspec-darwin-arm64.tar.gz`. On Windows, right-click the `.zip` and choose Extract All.
+3. **On macOS**, run `xattr -d com.apple.quarantine tspec` in the folder you unpacked to. macOS blocks files downloaded in a browser until you do.
+4. **Move** `tspec` into a folder on your PATH, such as `~/.local/bin`. On Windows, move `tspec.exe` into a folder on your user PATH, such as `%LOCALAPPDATA%\Programs\tspec`.
 
 ### Verify a download
 
@@ -186,7 +186,7 @@ Switching is optional; npm keeps working. Your settings and your projects carry 
 tspec install
 ```
 
-It installs the standalone `openspec` and prints the command that removes your npm or Homebrew copy.
+It installs the standalone `tspec` and prints the command that removes your npm or Homebrew copy.
 
 **2. Remove the old copy.** It usually comes first on your PATH, so until it's gone it keeps running instead. Run the command step 1 printed, for example:
 
@@ -200,7 +200,7 @@ npm uninstall -g torcho-spec
 tspec version
 ```
 
-It should print `OpenSpec <version> (standalone)`. If it names a package manager instead, another copy is still on your PATH: `which -a openspec` (Windows: `where.exe openspec`) lists every copy, so remove the others.
+It should print `OpenSpec <version> (standalone)`. If it names a package manager instead, another copy is still on your PATH: `which -a tspec` (Windows: `where.exe tspec`) lists every copy, so remove the others.
 
 No project needs re-initializing. To switch back, delete the file and run the npm install again.
 
@@ -212,7 +212,7 @@ In your terminal:
 tspec update
 ```
 
-When a newer CLI is out, [`tspec update`](../reference/cli.md#openspec-update) says so and can install it for you; that upgrade is once per machine. Every run refreshes your skills, which never update on their own. With global skills, running it once from any folder is enough, and it prints `✓ The 7 skills for this machine are up to date (v2.1.0)`. With skills kept in a project, run it in each project; a current one prints `✓ All 2 tool(s) up to date (v2.1.0)`.
+When a newer CLI is out, [`tspec update`](../reference/cli.md#tspec-update) says so and can install it for you; that upgrade is once per machine. Every run refreshes your skills, which never update on their own. With global skills, running it once from any folder is enough, and it prints `✓ The 7 skills for this machine are up to date (v2.1.0)`. With skills kept in a project, run it in each project; a current one prints `✓ All 2 tool(s) up to date (v2.1.0)`.
 
 
 > [!WARNING]
@@ -225,7 +225,7 @@ When a newer CLI is out, [`tspec update`](../reference/cli.md#openspec-update) s
 
 To uninstall OpenSpec, run through the steps below; none of them touch your source code. You can also point your agent at this section and let it handle the removal.
 
-**1. Remove the CLI.** For the standalone install, delete `~/.local/bin/openspec` (Windows: `%LOCALAPPDATA%\Programs\openspec`, and that folder from your user PATH). For npm, in your terminal:
+**1. Remove the CLI.** For the standalone install, delete `~/.local/bin/tspec` (Windows: `%LOCALAPPDATA%\Programs\tspec`, and that folder from your user PATH). For npm, in your terminal:
 
 ```npm
 npm uninstall -g torcho-spec
@@ -235,8 +235,8 @@ On Homebrew: `brew uninstall openspec`. On Deno: `deno uninstall --global opensp
 
 **3. Delete what's left, or keep it.**
 
-- Skills installed for this machine: remove them with `npx skills remove --global`, picking the `openspec-` ones, or delete the `openspec-*` folders in `~/.agents/skills/` and the `openspec-*` links in tool folders like `~/.claude/skills/`.
-- Generated agent files, per project: the `openspec-*` skills and `.openspec-target` in `.agents/skills/`, and the `openspec-*` links in tool folders like `.claude/skills/`. [Supported tools](../reference/supported-tools.md) lists which tools get links.
+- Skills installed for this machine: delete the `tspec` folder in `~/.agents/skills/` and the `tspec` links in tool folders like `~/.claude/skills/`.
+- Generated agent files, per project: the `tspec` skill and marker file in `.agents/skills/`, and the `tspec` links in tool folders like `.claude/skills/`. [Supported tools](../reference/supported-tools.md) lists which tools get links.
 - Leftovers from older versions: marker blocks in `CLAUDE.md` or `AGENTS.md` (delete the block, keep the file) and `opsx-*.md` prompts in `~/.codex/prompts`.
-- The `tspec/` folder: pause first. `specs/` and `changes/archive/` are your record of the system, plain Markdown that reads fine without OpenSpec.
-- Per-machine state: settings and the telemetry id in `~/.config/tspec/`; schema overrides, store registrations, and the standalone install's built-in schemas (`binary-schemas/`) in `~/.local/share/openspec/` (Windows: `%APPDATA%\openspec`, `%LOCALAPPDATA%\openspec`). Registrations are pointers; the store repos they point to are untouched.
+- The `tspec/` folder: pause first. `specs/` and `changes/archive/` are your record of the system, plain text that reads fine without `tspec`.
+- Per-machine state: settings and the telemetry id in `~/.config/tspec/`; schema overrides, store registrations, and the standalone install's built-in schemas (`binary-schemas/`) in `~/.local/share/tspec/` (Windows: `%APPDATA%\tspec`, `%LOCALAPPDATA%\tspec`). Registrations are pointers; the store repos they point to are untouched.

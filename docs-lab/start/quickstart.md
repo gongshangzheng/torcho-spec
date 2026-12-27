@@ -29,22 +29,22 @@ flowchart LR
 
 Every prompt below goes in your AI chat, the same place you ask for code. The examples use plain language so they work across tools. You can also invoke a skill directly; the syntax varies by tool ([supported tools](../reference/supported-tools.md)).
 
-## Not sure what to ask? Start with `openspec`
+## Not sure what to ask? Start with `tspec`
 
-`openspec` is the router skill, one entry point for anything OpenSpec. You don't need to learn the skill list. Invoke it and say what you want. It checks your project's real state, then answers you or hands the work to the skill built for it. Ask for several things at once and it does them in order, stopping wherever a step needs your OK.
+`tspec` is the single router skill, one entry point for anything in `torcho-spec`. You don't need to learn a skill list. Invoke it and say what you want. It checks your project's real state via the `tspec` CLI, then answers you or walks you through the workflow. Ask for several things at once and it does them in order, stopping wherever a step needs your OK.
 
-Use it when you're not sure how to do something, want to know where a change stands, or want a few steps done together. When you already know the skill you want, invoke that skill directly.
+Use it when you're not sure how to do something, want to know where a change stands, or want a few steps done together.
 
 | Tool | Invoke it |
 |---|---|
-| Claude Code, Cursor, Gemini CLI, GitHub Copilot, and most others | `/openspec` |
-| Codex | `$openspec` |
-| Kimi Code | `/skill:openspec` |
+| Claude Code, Cursor, Gemini CLI, GitHub Copilot, and most others | `/tspec` |
+| Codex | `$tspec` |
+| Kimi Code | `/skill:tspec` |
 
 ```text
-/openspec what should I do next on add-rate-limiting?
-/openspec how do I make proposals always list what's out of scope?
-/openspec verify add-rate-limiting, then archive it
+/tspec what should I do next on add-rate-limiting?
+/tspec how do I make proposals always list what's out of scope?
+/tspec verify add-rate-limiting, then archive it
 ```
 
 It's installed with every [profile](../customize/profiles.md). If a request needs a skill you haven't installed, it does that step with the CLI instead and tells you how to add the skill.
@@ -129,7 +129,7 @@ Step through what archiving does:
 ```file-steps
 ## The finished change
 > Implementation is done. The delta spec (what this change adds) still sits inside the change folder; specs/ doesn't know about rate limiting yet.
-  openspec/
+  tspec/
   ├── specs/                                   (no rate-limiting spec yet)
   └── changes/
       └── add-rate-limiting/
@@ -141,7 +141,7 @@ Step through what archiving does:
 
 ## Requirements land in specs/
 > Each requirement in the delta lands in the main spec: added ones append, modified ones replace their old version. A new capability gets a new spec file.
-  openspec/
+  tspec/
   ├── specs/
 + │   └── rate-limiting/
 + │       └── spec.md                          gains "Requirement: Rate limiting"
@@ -153,7 +153,7 @@ Step through what archiving does:
 
 ## The folder moves to archive/
 > The whole change folder, delta included, moves into the archive under a date prefix. Nothing is deleted.
-  openspec/
+  tspec/
   ├── specs/
   │   └── rate-limiting/
   │       └── spec.md
@@ -167,7 +167,7 @@ Step through what archiving does:
 
 ## Specs describe the system as built
 > changes/ is clear for the next change. specs/ is the source of truth for what the system does; archive/ is the history of how it got there.
-  openspec/
+  tspec/
   ├── specs/
   │   └── rate-limiting/
   │       └── spec.md                          the spec as built

@@ -83,7 +83,7 @@ Init writes skills and leaves files from earlier versions untouched. Remove comm
 Every OpenSpec artifact lives here, at the root of your project. Here's what that looks like:
 
 ```
-openspec/
+tspec/
 ├── config.yaml     project settings and context for the AI
 ├── specs/          your specs (empty for now)
 └── changes/        in-motion changes (empty for now)
@@ -94,26 +94,16 @@ openspec/
 
 ### The workflow files (skills)
 
-These are the OpenSpec workflows, the actions you'll use as you work. Here they are as installed skills, in the shared `.agents/skills/` folder:
+These are the `torcho-spec` workflow instructions installed as a single skill in the shared `.agents/skills/` folder:
 
 ```
 .agents/skills/
-├── openspec/                      ask for anything; it picks the skill
-├── openspec-explore/              think through an idea first
-├── openspec-propose/              propose a change
-├── openspec-apply-change/         implement a change's tasks
-├── openspec-update-change/        revise a change's plan
-├── openspec-sync-specs/           sync a change's spec updates into specs/
-├── openspec-archive-change/       move a finished change to the archive
-├── openspec-verify-change/        check the implementation matches the plan (not included by default)
-└── openspec-bulk-archive-change/  archive several changes at once (not included by default)
+└── tspec/                         single workflow entry point; drives the tspec CLI
 ```
 
-This is the default set and two optional workflows, plus the `openspec` router, which comes with every profile. [Profiles](../customize/profiles.md) lists all twelve workflows.
+The skill is written once, here, no matter how many tools you set up. A tool that doesn't read `.agents/skills/` (Claude Code, Kiro, and others) gets a link to the skill in its own folder, such as `.claude/skills/tspec`. Windows project installs use copies that Git can carry to another checkout. [Supported tools](../reference/supported-tools.md#where-skills-go) shows the layout and which tools get links.
 
-Each skill is written once, here, no matter how many tools you set up. A tool that doesn't read `.agents/skills/` (Claude Code, Kiro, and others) gets a link to each skill in its own folder, such as `.claude/skills/openspec-propose`. Windows project installs use copies that Git can carry to another checkout. [Supported tools](../reference/supported-tools.md#where-skills-go) shows the layout and which tools get links.
-
-Each workflow is a **skill**: instructions your agent picks up when you ask for the work, or that you invoke by name (`/openspec-apply-change` in Claude Code, `$openspec-apply-change` in Codex). [Supported tools](../reference/supported-tools.md#support-matrix) shows the spelling for each tool.
+The workflow is a **skill**: instructions your agent picks up when you ask for the work, or that you invoke by name (`/tspec` in Claude Code, `$tspec` in Codex). [Supported tools](../reference/supported-tools.md#support-matrix) shows the spelling for each tool.
 
 OpenSpec 1.x also wrote a command file per workflow (`/opsx:apply`). OpenSpec 2.0 installs skills only. [Upgrade to 2.0](../help/upgrade-to-2.md) covers what changes.
 
@@ -129,13 +119,13 @@ Answering yes to "Apply changes to this project now?" applies it on the spot. Ot
 
 #### Claude Code doesn't show the workflows
 
-Claude Code loads OpenSpec skills from `.claude/skills/openspec-*`, which link to `.agents/skills/openspec-*`. If they are missing, refresh the project. In your terminal:
+Claude Code loads the `tspec` skill from `.claude/skills/tspec`, which links to `.agents/skills/tspec`. If it is missing, refresh the project. In your terminal:
 
 ```bash
 tspec update
 ```
 
-Restart Claude Code, then run `/openspec-propose` in its chat. If only some workflows are missing, [change your profile](../customize/profiles.md#expanding-the-set-optional-workflows).
+Restart Claude Code, then run `/tspec` in its chat.
 
 ### Install the skills once for every project
 
@@ -153,6 +143,6 @@ Run `tspec update` to refresh the skills for your [workflow profile](../customiz
 2. Run `tspec update` in a terminal. Choose **Switch to global** to install skills on your machine and remove the repo copies. To keep the skills in your project repo, press Enter on **Keep in this project** and commit the updated `tspec/config.yaml`, where OpenSpec saves the choice as `skillsScope: project`. Other checkouts then remember the choice. You can switch later with `tspec init --scope global`.
 3. If you switched to global, commit the removals. After pulling that commit, each teammate runs `tspec update` in a terminal, answers **Yes** to setting up skills on their machine, and selects their tools. In a script or from an agent, they run `tspec init --tools <ids>` instead.
 
-Keep project skills for GitHub’s hosted Copilot agent. It can read committed files, but it can’t read your home folder. CI jobs that only run `tspec change validate` don’t need skills. For jobs that install them, see [TSPEC_SKILLS_SCOPE](../reference/configuration/environment-variables.md#openspec_skills_scope).
+Keep project skills for GitHub’s hosted Copilot agent. It can read committed files, but it can’t read your home folder. CI jobs that only run `tspec change validate` don’t need skills. For jobs that install them, see [TSPEC_SKILLS_SCOPE](../reference/configuration/environment-variables.md#tspec_skills_scope).
 
 Setup is done. The [Quickstart](quickstart.md) takes your first change from here.
