@@ -10,8 +10,8 @@
 
 | Command | What it does |
 |---|---|
-| [`tspec init`](#openspec-init) | Initialize OpenSpec in a project. |
-| [`tspec update`](#openspec-update) | Update OpenSpec's installed instruction files. |
+| [`tspec init`](#tspec-init) | Initialize OpenSpec in a project. |
+| [`tspec update`](#tspec-update) | Update OpenSpec's installed instruction files. |
 | [`tspec config`](#tspec-config) | View and change global configuration. |
 
 **Changes and specs**
@@ -20,7 +20,7 @@
 |---|---|
 | [`tspec change`](#change) | Create, list, show, validate, quick-create, transition, and link changes (`change new`, `change list`, `change show`, `change validate`, `change quick`, `change activate`, `change abort`, `change reopen`, `change cancel`, `change dependency`). |
 | [`tspec spec`](#spec) | List, show, validate, search, and diff specifications (`spec list`, `spec show`, `spec validate`, `spec search`, `spec diff`). |
-| [`tspec change archive`](#openspec-archive) | Move a completed change to the archive and update the main specs. |
+| [`tspec change archive`](#tspec-change-archive) | Move a completed change to the archive and update the main specs. |
 | [`tspec fsm`](#tspec-fsm) | List, inspect, and manage state machines under `fsms/`. |
 | [`tspec automation`](#tspec-automation) | List and inspect automation definitions under `automations/`. |
 
@@ -32,9 +32,9 @@ Your agent runs most of these during the workflow.
 |---|---|
 | [`tspec change new`](#tspec-change-new) | Create a new change directory. |
 | [`tspec status`](#openspec-status) | Artifact completion status for one or every active change. |
-| [`tspec instructions`](#openspec-instructions) | Instructions for creating an artifact, applying, or archiving. |
-| [`tspec templates`](#openspec-templates) | Resolved template paths for a schema's artifacts. |
-| [`tspec schemas`](#openspec-schemas) | List available workflow schemas. |
+| [`tspec instructions`](#tspec-instructions) | Instructions for creating an artifact, applying, or archiving. |
+| [`tspec templates`](#tspec-templates) | Resolved template paths for a schema's artifacts. |
+| [`tspec schemas`](#tspec-schemas) | List available workflow schemas. |
 | [`tspec schema`](#tspec-schema) | Inspect, fork, or create a schema (experimental). |
 
 **Org tasks**
@@ -47,14 +47,14 @@ Your agent runs most of these during the workflow.
 
 | Command | What it does |
 |---|---|
-| [`tspec doctor`](#openspec-doctor) | Report relationship health and working context for the resolved torcho-spec root. |
+| [`tspec doctor`](#tspec-doctor) | Report relationship health and working context for the resolved torcho-spec root. |
 
 **Utilities**
 
 | Command | What it does |
 |---|---|
-| [`tspec version`](#openspec-version) | Report the installed version and optionally check for an update. |
-| [`tspec install`](#openspec-install) | Install the standalone `tspec`, which runs without Node.js. |
+| [`tspec version`](#tspec-version) | Report the installed version and optionally check for an update. |
+| [`tspec install`](#tspec-install) | Install the standalone `tspec`, which runs without Node.js. |
 
 Every command takes `-h, --help`. The bare `openspec` command also takes:
 
