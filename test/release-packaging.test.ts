@@ -683,4 +683,163 @@ describe('release packaging', () => {
     expect(fs.readFileSync(sourcePath, 'utf8')).toBe(tasksContent);
     expect(fs.readdirSync(changeDir)).toEqual(['tasks.org']);
   });
+
+  it('loads the real bundled graph module from an isolated non-ASCII install dir and diagnoses missing/mismatched/schema-less copies', async () => {
+    const repoRoot = path.resolve('.');
+    const pkgVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version as string;
+    const bundleRoot = path.join(root, 'real-bundle');
+    const graphDir = path.join(bundleRoot, 'dist-bin/graph');
+    fs.mkdirSync(graphDir, { recursive: true });
+    fs.mkdirSync(path.join(bundleRoot, 'dist-bin'), { recursive: true });
+    fs.cpSync(path.join(repoRoot, 'schemas'), path.join(bundleRoot, 'schemas'), { recursive: true });
+    fs.copyFileSync(path.join(repoRoot, 'LICENSE'), path.join(bundleRoot, 'LICENSE'));
+    fs.writeFileSync(path.join(bundleRoot, `dist-bin/tspec-${target.asset}`), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "${pkgVersion}"; exit 0; fi\nexit 1\n`, { mode: 0o755 });
+
+    const { stdout: buildOut } = await execFileAsync('bun', [
+      '-e',
+      [
+        "import path from 'node:path';",
+        'const [entry, outdir] = process.argv.slice(1);',
+        "const r = await Bun.build({ entrypoints: [entry], target: 'node', format: 'esm', sourcemap: 'none', outdir, naming: 'org-task-graph.mjs' });",
+        'if (!r.success) { for (const log of r.logs) console.error(log); process.exit(1); }',
+        `const mod = await import(path.join(outdir, 'org-task-graph.mjs'));`,
+        'console.log(JSON.stringify({ formatVersion: mod.ORG_TASK_GRAPH_FORMAT_VERSION }));',
+      ].join('\n'),
+      path.join(repoRoot, 'dist/core/org-task-graph.js'),
+      graphDir,
+    ]);
+    const { formatVersion } = JSON.parse(buildOut.trim()) as { formatVersion: number };
+    expect(formatVersion).toBe(3);
+    const bundledModule = fs.readFileSync(path.join(graphDir, 'org-task-graph.mjs'), 'utf8');
+    expect(bundledModule).not.toContain(repoRoot);
+    fs.writeFileSync(
+      path.join(graphDir, 'interface.json'),
+      `${JSON.stringify({
+        schemaVersion: 1,
+        interfaceVersion: `org-task-graph-v${formatVersion}`,
+        formatVersion,
+      }, null, 2)}\n`,
+    );
+
+    const outputDir = path.join(bundleRoot, 'release');
+    await packageRelease({
+      root: bundleRoot,
+      targets: [target],
+      version: pkgVersion,
+      nodeRequirement: '>=22.20.0',
+      outputDir,
+    });
+
+    const installDir = path.join(root, 'install dir ü');
+    fs.mkdirSync(installDir, { recursive: true });
+    await execFileAsync('tar', ['-xzf', path.join(outputDir, target.archive), '-C', installDir]);
+    fs.copyFileSync(path.join(outputDir, 'release-manifest.json'), path.join(installDir, 'RELEASE-MANIFEST.json'));
+    const manifestPath = path.join(outputDir, 'release-manifest.json');
+
+    const verified = await verifyInstalledModule({
+      installDir,
+      cliEntry: 'tspec',
+      version: pkgVersion,
+      manifestPath,
+      asset: target.asset,
+    });
+    expect(verified.graphModulePath).toBe(path.join(installDir, 'graph/org-task-graph.mjs'));
+    expect(verified.graphInterface.releaseVersion).toBe(pkgVersion);
+
+    const sampleProject = path.join(root, 'isolated project');
+    const sampleChangeDir = path.join(sampleProject, 'tspec/changes/sample');
+    fs.mkdirSync(sampleChangeDir, { recursive: true });
+    const sampleTasksPath = path.join(sampleChangeDir, 'tasks.org');
+    fs.writeFileSync(sampleTasksPath, [
+      '#+TITLE: Sample',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
+      '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
+      '',
+      '* TODO Alpha',
+      ':PROPERTIES:',
+      ':ID: 11111111-1111-4111-8111-111111111111',
+      ':HANDLE: alpha',
+      ':END:',
+      '',
+      '* TODO Beta',
+      ':PROPERTIES:',
+      ':ID: 22222222-2222-4222-8222-222222222222',
+      ':HANDLE: beta',
+      ':DEPENDS_ON: 11111111-1111-4111-8111-111111111111',
+      ':END:',
+      '',
+    ].join('\n'));
+    const { stdout: loadOut } = await execFileAsync(process.execPath, [
+      '-e',
+      [
+        'const [modUrl, changeDir, sourcePath] = process.argv.slice(1);',
+        'const mod = await import(modUrl);',
+        "const res = await mod.loadProjectedOrgTaskGraph({ changeDir, sourcePath, mode: 'readonly' });",
+        'console.log(JSON.stringify({ formatVersion: mod.ORG_TASK_GRAPH_FORMAT_VERSION, missing: res.missing, nodes: res.graph.nodes.length, edges: res.graph.edges.length }));',
+      ].join('\n'),
+      pathToFileURL(verified.graphModulePath).href,
+      sampleChangeDir,
+      sampleTasksPath,
+    ], { cwd: sampleProject });
+    expect(JSON.parse(loadOut.trim())).toEqual({ formatVersion: 3, missing: false, nodes: 2, edges: 1 });
+    expect(fs.readdirSync(sampleChangeDir)).toEqual(['tasks.org']);
+
+    const negativeCases: Array<{
+      name: string;
+      mutate: (copyDir: string) => void;
+      expected: string;
+    }> = [
+      {
+        name: 'missing-module',
+        mutate: (copyDir) => fs.rmSync(path.join(copyDir, 'graph/org-task-graph.mjs')),
+        expected: 'graph/org-task-graph.mjs is missing exact name org-task-graph.mjs',
+      },
+      {
+        name: 'different-release-version',
+        mutate: (copyDir) => {
+          const interfacePath = path.join(copyDir, 'graph/interface.json');
+          const data = JSON.parse(fs.readFileSync(interfacePath, 'utf8'));
+          data.releaseVersion = '9.9.9';
+          fs.writeFileSync(interfacePath, `${JSON.stringify(data, null, 2)}\n`);
+        },
+        expected: `graph interface releaseVersion is 9.9.9, expected ${pkgVersion}`,
+      },
+      {
+        name: 'missing-graph-export',
+        mutate: (copyDir) => fs.writeFileSync(path.join(copyDir, 'graph/org-task-graph.mjs'), 'export const incompatible = true;\n'),
+        expected: 'installed graph module does not export loadProjectedOrgTaskGraph',
+      },
+      {
+        name: 'missing-schema-yaml',
+        mutate: (copyDir) => {
+          const schemasDir = path.join(copyDir, 'schemas');
+          for (const rel of fs.readdirSync(schemasDir, { recursive: true }) as string[]) {
+            const full = path.join(schemasDir, rel);
+            if (path.basename(full) === 'schema.yaml') fs.rmSync(full);
+          }
+        },
+        expected: 'schemas does not contain any schema.yaml',
+      },
+      {
+        name: 'missing-schemas-dir',
+        mutate: (copyDir) => fs.rmSync(path.join(copyDir, 'schemas'), { recursive: true }),
+        expected: 'schemas is missing exact name schemas',
+      },
+    ];
+
+    for (const testCase of negativeCases) {
+      const copyDir = path.join(root, `copy-${testCase.name}`);
+      fs.cpSync(installDir, copyDir, { recursive: true });
+      testCase.mutate(copyDir);
+      const { stdout: cliVersion } = await execFileAsync(path.join(copyDir, 'tspec'), ['--version']);
+      expect(cliVersion.trim()).toBe(pkgVersion);
+      await expect(verifyInstalledModule({
+        installDir: copyDir,
+        cliEntry: 'tspec',
+        version: pkgVersion,
+        manifestPath,
+        asset: target.asset,
+      })).rejects.toThrow(testCase.expected);
+    }
+  });
 });

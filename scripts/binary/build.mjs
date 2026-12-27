@@ -48,7 +48,8 @@ export async function buildGraphModule(rootDirectory = root) {
     target: 'node',
     format: 'esm',
     sourcemap: 'none',
-    outfile,
+    outdir: path.dirname(outfile),
+    naming: path.basename(outfile),
   });
   if (!result.success) {
     for (const log of result.logs) console.error(log);

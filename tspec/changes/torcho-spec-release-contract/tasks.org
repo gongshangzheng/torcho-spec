@@ -36,11 +36,12 @@
 :END:
 Accepted by local-independent-review after independent verification.
 
-* DOING 将同版本只读模块与独立命令打入平台包
+* VERIFY 将同版本只读模块与独立命令打入平台包
 :PROPERTIES:
 :ID: 678c3432-9912-4b88-b16d-00a9f60f88aa
 :HANDLE: platform-package-read-module
 :DEPENDS_ON: 16bc731f-fc4b-4a18-b005-90cbf265c4a3
+:DRIVER: orca
 :END:
 在 ~scripts/binary/build.mjs~ 和 ~.github/workflows/binaries.yml~ 打包稳定导出、依赖与 schema。以 ~tspec-cli-entity-discovery~ 的共享图接口可用为前置。
 ** Criteria
@@ -58,6 +59,16 @@ Accepted by local-independent-review after independent verification.
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: 版本输出成功但图模块不可用~，分别从隔离副本移除模块、换入异版模块或移除所需 schema，检查加载诊断。
+** Evidences
+*** [PASS] 2026-12-27T02:11:36.996Z Fixed Bun.build outdir/naming and added isolated real-bundle negative tests on 5ebececf
+:PROPERTIES:
+:ID: 6a2b933a-de36-44fc-ac53-552fb6918b27
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: 42c2d4dac51ce2a36f99f0c0ac285e6176807dd070f0277c44c8763a1ea3d0bc
+:RECORDED_AT: 2026-12-27T02:11:36.996Z
+:END:
+Fixed scripts/binary/build.mjs buildGraphModule to pass outdir and naming to Bun.build (previously failed with ENOENT on Bun 1.3.11 because outfile without outdir was ignored). Added unmocked test in test/release-packaging.test.ts that bundles the real dist/core/org-task-graph.js with Bun, confirms no repo root path is embedded, packages with packageRelease, unpacks into an isolated path with space and non-ASCII characters (install dir ü), verifies layout and real readonly loadProjectedOrgTaskGraph execution from an external cwd (formatVersion 3, 2 nodes, 1 edge, no writes), and checks all 5 isolated negative cases while the CLI copy still reports --version: missing graph/org-task-graph.mjs, mismatched releaseVersion 9.9.9, incompatible module missing loadProjectedOrgTaskGraph export, schemas/ with all schema.yaml removed, and removed schemas/ directory. Verified on macOS host (base 5ebececf, including ./org-task-graph export from 58f8ddae): pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, bun scripts/binary/build.mjs --graph-only --no-package exit 0 (interface.json 90B, org-task-graph.mjs 1073979B; dist-bin cleaned), vitest 96/96 passed (release-packaging 31/31, install-standalone 26/26, binary-installer 39/39), and ~tspec change validate torcho-spec-release-contract --strict --no-cache~ valid. Note: real cross-platform CI runs on Windows/macOS/Linux remain scoped to 153015d8.
 
 * TODO 生成可唯一选择的发行清单和整包摘要
 :PROPERTIES:
@@ -81,6 +92,16 @@ Accepted by local-independent-review after independent verification.
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: 包内容或校验依据不符~，独立重算每个平台归档的 SHA-256，再仅替换图资源并重新打包，核对摘要变化。
+** Evidences
+*** [PARTIAL] 2026-12-27T02:11:38.564Z Local manifest/digest tests pass (31/31); blocked on 678c3432 DONE and real release artifacts
+:PROPERTIES:
+:ID: 62e4034d-d15a-4233-9c9f-4e284e76a66c
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 85fdb8f3a25d0d6f217d71d3dc34decd1b0b0e9da92a94af0f4c4a73ddb6847c
+:RECORDED_AT: 2026-12-27T02:11:38.564Z
+:END:
+Local implementation from 7d541bb9 and 35b44180 is covered by test/release-packaging.test.ts (31/31 passed on 5ebececf), verifying 8 unique RELEASE_TARGETS (including Linux glibc/musl), duplicate/missing/mismatch target rejections, independent SHA-256 recomputation, and digest change when only a packaged graph resource changes. Remains TODO pending upstream 678c3432 reaching DONE and real published multi-platform release archive digests.
 
 * TODO 在使用安装包前校验来源和完整性
 :PROPERTIES:
@@ -97,6 +118,16 @@ Accepted by local-independent-review after independent verification.
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: 平台或清单无法唯一匹配~ 和 ~Scenario: 包内容或校验依据不符~，以不匹配平台、缺失摘要及损坏副本核对退出码、诊断、程序执行记录与原安装哈希。
+** Evidences
+*** [PARTIAL] 2026-12-27T02:11:39.500Z Local installer integrity tests pass (39/39 + 26/26); blocked on 47b018a6 DONE and trusted release installer
+:PROPERTIES:
+:ID: c5b89e45-e4b6-49d8-8a57-eb88a81974b4
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 4abbd9b27452456b1a3c581d647cec96c0661787bb28dabae864cfe187ed7298
+:RECORDED_AT: 2026-12-27T02:11:39.500Z
+:END:
+Local installer integrity checks from bb145846 and 94422c9c pass on 5ebececf: test/binary-installer.test.ts (39/39, including regression checks for binaries.yml, smoke.sh, and install-check.sh) and test/commands/install-standalone.test.ts (26/26). src/commands/install-standalone.ts intentionally rejects production installs with TRUSTED_INSTALLER_MISSING until a trusted installer artifact is published with release assets. Remains TODO pending upstream 47b018a6 reaching DONE and formal release installer publishing.
 
 * TODO 在 Windows CI、macOS 和 Linux 验证独立安装与模块定位
 :PROPERTIES:
