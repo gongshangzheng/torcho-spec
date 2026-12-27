@@ -159,7 +159,7 @@ describe('local project history', { timeout: 60_000 }, () => {
       APPDATA: path.join(home, 'AppData', 'Roaming'),
       CODEX_HOME: path.join(home, '.codex'),
       CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
-      OPENSPEC_SKILLS_SCOPE: '',
+      TSPEC_SKILLS_SCOPE: '',
     };
   });
 

@@ -1116,7 +1116,7 @@ describe('tspec task next --runnable --start batch start', () => {
 
   it('starts every newly ready leaf in one write, keeps DOING and blocked leaves alone, and does not repeat guidance', async () => {
     const cacheRoot = path.join(cwd, 'cache-root');
-    const env = { OPENSPEC_CACHE_DIR: cacheRoot };
+    const env = { TSPEC_CACHE_DIR: cacheRoot };
     const original = await seed();
     const first = await runCLI(['task', 'next', '--runnable', '--start', ...changeFlags, '--json'], {
       cwd,
