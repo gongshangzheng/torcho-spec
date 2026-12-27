@@ -222,6 +222,15 @@ Implemented the remaining local slice of fda1f57d on origin/main bdf0bfe8 withou
 :RECORDED_AT: 2026-12-27T03:39:52.717Z
 :END:
 Re-verified fda1f57d on origin/main 0f82c63f after merged ~fsm create/edit/remove/rename~ (07f116dc), global-only cross-calls and managed refs (d5ec1cb4), first-force confirmation ledger and archive UUID rename publication (a8ce4e46), and spec-query fix (test/core/spec-query.test.ts). Live probes: ~node bin/tspec.js fsm list --json~ now exits 0 returning change, criterion-settlement, decision, and task (legacy ~tspec-workflow.mmd~ removed; ~fsm show tspec-workflow --json~ exits 1 ~fsm_error~); ~node bin/tspec.js fsm list --change tspec-baseline-specs-and-fsm --json~ exits 0 returning change, decision, and task. Passing vitest suites: 7/7 files, 51/51 tests (~fsm-write~ 8/8, ~fsm-and-spec-query~ 9/9, ~state-machine-cross-calls~ 5/5, ~fsm-archive-rename~ 2/2, ~models-apply~ 13/13, ~org-task-graph-fsms~ 6/6, ~spec-query~ 8/8). Validation: ~node bin/tspec.js change validate tspec-baseline-specs-and-fsm --strict --no-cache~ valid. Kept fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) naming the exact remaining gaps: (1) cross-change lock-time verification for ~entry-13~; (2) Windows CI and Linux CI filename/relative-path verification explicitly required by ~entry-15~.
+*** [PARTIAL] 2026-12-27T04:02:30.326Z Re-verified on origin/main 0a7b4fcd: schemas/ CLI refs, flake.nix/ci.yml completion, spec-viz (54/54), and test/core/templates (33/33) green; kept DOING pending entry-13 and entry-15
+:PROPERTIES:
+:ID: f5922b92-80e5-4d97-8fa8-a5f70fd74220
+:SLUG: record-6
+:RESULT: partial
+:CRITERIA_SHA256: b9fe54f8632e2642ffcb67225eab24d3292bd62e2074f788542e8ff9dfde922f
+:RECORDED_AT: 2026-12-27T04:02:30.326Z
+:END:
+Audit update on origin/main 0a7b4fcd (following record-5). Newly merged and verified areas: (a) ~schemas/~ stale CLI references and ~docs-lab/reference/schemas/spec-driven/index.md~ aligned (14b18853 / 7ac2c6ed; 44/44 pass per merge commit); (b) ~flake.nix~ and ~.github/workflows/ci.yml~ retired completion generation removed (c6b03c62 / 72d9169c; 15/15 pass per merge commit); (c) ~packages/spec-viz~ verified 6/6 files 54/54 tests and path-filtered ~spec-viz~ CI job added with FlakeHub auth disabled (79ad8c1b / b13d571b); (d) ~test/core/templates~ 33/33 files green (402df65c / 24a4d6bc; 384/384 pass per merge commit); (e) ~basic.test.ts~ aligned to ~change archive~ (3c28d844 / 0a7b4fcd; 44/44 cli-e2e per merge commit). Kept fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) honestly pending: (1) cross-change lock-time verification for ~entry-13~; (2) non-preempted Windows and Linux CI filename/relative-path verification for ~entry-15~. Validation run in this update checks ~spec validate --all --strict~ and ~change validate --all --strict --no-cache~.
 * DONE 将 tester 角色统一改名为 verifier
 :PROPERTIES:
 :ID: 2e6124d5-ff8b-46a4-8a45-0db234132646
