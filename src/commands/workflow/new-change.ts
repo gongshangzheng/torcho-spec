@@ -71,14 +71,23 @@ interface PlannedTemplate {
   content: string;
 }
 
-function parseRequestedArtifacts(value: string | undefined): string[] {
-  const requested = value === undefined
-    ? ['proposal']
-    : Array.from(new Set(value.split(',').map((artifactId) => artifactId.trim())));
-  const valid = new Set(['proposal', 'specs', 'design', 'tasks']);
-  const unknown = requested.find((artifactId) => !valid.has(artifactId));
-  if (unknown !== undefined) {
-    throw new Error(`Unknown artifact '${unknown}' in --artifacts. Valid artifact IDs: proposal, specs, design, tasks`);
+function parseRequestedArtifacts(value: string | undefined, schema: SchemaYaml): string[] {
+  const availableIds = schema.artifacts.map((entry) => entry.id);
+  const availableSet = new Set(availableIds);
+  const availableText = availableIds.join(', ');
+  if (value === undefined) {
+    return availableSet.has('proposal') ? ['proposal'] : [];
+  }
+  const requested = Array.from(new Set(value.split(',').map((artifactId) => artifactId.trim())));
+  const empty = requested.find((artifactId) => artifactId === '');
+  if (empty !== undefined) {
+    throw new Error(`Unknown artifact '' in --artifacts. Valid artifact IDs: ${availableText}`);
+  }
+  const missingFromSchema = requested.find((artifactId) => !availableSet.has(artifactId));
+  if (missingFromSchema !== undefined) {
+    throw new Error(
+      `Unknown artifact '${missingFromSchema}' for schema '${schema.name}'. Available artifacts: ${availableText}`
+    );
   }
   return requested;
 }
@@ -235,14 +244,8 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
     // absent, matching createChange's `if (options.schema)`.
     const projectConfig = !options.schema || options.json ? readProjectConfig(projectRoot) : null;
     const resolvedSchema = options.schema || (projectConfig?.schema ?? root.defaultSchema);
-    const requestedArtifacts = parseRequestedArtifacts(options.artifacts);
     const schema = resolveSchema(resolvedSchema, projectRoot);
-    const availableArtifactIds = new Set(schema.artifacts.map((entry) => entry.id));
-    const missingFromSchema = requestedArtifacts.find((artifactId) => !availableArtifactIds.has(artifactId));
-    if (missingFromSchema !== undefined) {
-      const available = schema.artifacts.map((entry) => entry.id).join(', ');
-      throw new Error(`Unknown artifact '${missingFromSchema}' for schema '${schema.name}'. Available artifacts: ${available}`);
-    }
+    const requestedArtifacts = parseRequestedArtifacts(options.artifacts, schema);
 
     if (!options.clarified) {
       const quoteFlagValue = (value: string): string =>

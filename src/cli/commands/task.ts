@@ -266,6 +266,7 @@ export function registerTaskCommand(
         .option('--driver <name>', 'Updated dispatch driver (empty clears)')
         .option('--priority <level>', 'Updated leaf :PRIORITY: (high, normal, or low; empty clears)')
         .option('--custom <name=content>', 'Create or update a custom section (repeatable)', collectOption, [] as string[])
+        .option('--force', 'Accept new execution conflicts without altering task state or evidence')
     )
   );
   addTaskHintFlags(editCmd);

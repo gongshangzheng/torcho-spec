@@ -226,7 +226,7 @@ describe('tspec archive for native Org workflow', () => {
     expect(
       (
         await runCLI(
-          ['task', 'edit', 'id:core-1', '--change', 'stale-ev', '--criteria', 'Updated criteria'],
+          ['task', 'edit', 'id:core-1', '--change', 'stale-ev', '--criteria', 'Updated criteria', '--force'],
           { cwd }
         )
       ).exitCode

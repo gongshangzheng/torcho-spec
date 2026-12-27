@@ -311,7 +311,7 @@ describe('tspec task evidence, done, reopen, and ready CLI commands', () => {
     expect(
       (
         await runCLI(
-          ['task', 'edit', 'id:parser', '--change', 'demo', '--criteria', 'Parser unit + edge tests pass.'],
+          ['task', 'edit', 'id:parser', '--change', 'demo', '--criteria', 'Parser unit + edge tests pass.', '--force'],
           { cwd }
         )
       ).exitCode
