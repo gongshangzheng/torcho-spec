@@ -3,11 +3,15 @@ import { promises as fs, type Dirent } from 'fs';
 import path from 'path';
 
 import {
+  checkCrossMachineCalls,
   checkStateMachineModel,
+  extractCrossMachineCalls,
   isValidFsmSlug,
   resolveFsmPath,
   parseStateMachineModel,
   type FsmLifecycle,
+  type FsmRefBinding,
+  type ParsedStateMachineModel,
   type StateMachineNode,
   type StateMachineTransition,
 } from '../core/model/index.js';
@@ -467,13 +471,88 @@ function normalizeBodyInput(rawBody: string): string {
   if (!trimmed) {
     throw new FsmCommandError('FSM --body must not be empty.', 'invalid_fsm_body');
   }
-  if (/^%%\s*tspec-fsm\s*:/im.test(trimmed)) {
+  if (/^%%\s*(?:tspec-fsm|id|ref)\s*:/im.test(trimmed)) {
     throw new FsmCommandError(
-      'FSM --body must not include the tool-maintained "%% tspec-fsm:" header.',
+      'FSM --body must not include tool-maintained "%% tspec-fsm:", "%% id:", or "%% ref:" headers.',
       'invalid_fsm_body'
     );
   }
   return trimmed;
+}
+
+function buildManagedFsmContent(
+  headerLine: string,
+  body: string,
+  id?: string,
+  refs: readonly { slug: string; id: string }[] = []
+): string {
+  const lines = [headerLine];
+  if (id !== undefined) lines.push(`%% id: ${id}`);
+  const sortedRefs = [...refs].sort((a, b) => a.slug.localeCompare(b.slug));
+  for (const ref of sortedRefs) lines.push(`%% ref: ${ref.slug}=${ref.id}`);
+  lines.push(body);
+  return `${lines.join('\n')}\n`;
+}
+
+async function loadPublishedGlobalModels(planningRoot: string): Promise<ParsedStateMachineModel[]> {
+  const fsmsDir = path.join(planningRoot, 'fsms');
+  let entries: Dirent[];
+  try {
+    entries = await fs.readdir(fsmsDir, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const models: ParsedStateMachineModel[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd')) continue;
+    const fullPath = path.join(fsmsDir, entry.name);
+    const content = await fs.readFile(fullPath, 'utf-8');
+    const parsed = parseStateMachineModel(content, { filePath: fullPath });
+    if (parsed.model.metadata.slug) models.push(parsed.model);
+  }
+  return models;
+}
+
+async function resolveManagedRefsForCalls(
+  planningRoot: string,
+  slug: string,
+  relativePath: string,
+  model: ParsedStateMachineModel,
+  existingRefs: readonly FsmRefBinding[] = []
+): Promise<Array<{ slug: string; id: string }>> {
+  const calls = extractCrossMachineCalls(model);
+  if (calls.length === 0) return [];
+
+  const globalModels = await loadPublishedGlobalModels(planningRoot);
+  const peerModels = globalModels.filter((candidate) => candidate.metadata.slug !== slug);
+  // Strip existing refs during lookup so newly added valid global calls are resolved cleanly.
+  const probeModel: ParsedStateMachineModel = {
+    ...model,
+    metadata: { ...model.metadata, refs: undefined },
+  };
+  const crossIssues = checkCrossMachineCalls([probeModel, ...peerModels]).filter(
+    (issue) => issue.path === model.filePath
+  );
+  if (crossIssues.length > 0) {
+    const details = crossIssues.map((issue) => `line ${issue.line ?? '?'}: ${issue.message}`).join('; ');
+    throw new FsmCommandError(
+      `Invalid cross-machine call in FSM '${slug}' at ${relativePath}: ${details}`,
+      'invalid_fsm_cross_call'
+    );
+  }
+
+  const globalBySlug = new Map(peerModels.map((candidate) => [candidate.metadata.slug, candidate]));
+  const existingBySlug = new Map(existingRefs.map((ref) => [ref.slug, ref.id]));
+  const referencedSlugs = new Set(calls.map((call) => call.targetSlug));
+  const resolved: Array<{ slug: string; id: string }> = [];
+  for (const targetSlug of [...referencedSlugs].sort((a, b) => a.localeCompare(b))) {
+    const targetId = globalBySlug.get(targetSlug)?.metadata.id ?? existingBySlug.get(targetSlug);
+    if (targetId !== undefined) {
+      resolved.push({ slug: targetSlug, id: targetId });
+    }
+  }
+  return resolved;
 }
 
 async function writeFileAtomic(targetPath: string, content: string): Promise<void> {
@@ -605,18 +684,25 @@ export async function fsmCreateCommand(slug: string, options: FsmCreateOptions):
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 
-  const content = `%% tspec-fsm: mode=full slug=${slug} lifecycle=${lifecycle}\n${body}\n`;
+  const headerLine = `%% tspec-fsm: mode=full slug=${slug} lifecycle=${lifecycle}`;
+  const id = randomUUID();
+  const initialContent = buildManagedFsmContent(headerLine, body, id);
+  const initialModel = validateCheckedFsmContent(slug, initialContent, targetPath, relativePath);
+  const refs = await resolveManagedRefsForCalls(planningRoot, slug, relativePath, initialModel);
+  const content = buildManagedFsmContent(headerLine, body, id, refs);
   const model = validateCheckedFsmContent(slug, content, targetPath, relativePath);
   await writeFileAtomic(targetPath, content);
 
   const payload = {
     slug: model.metadata.slug,
+    id,
     change: options.change,
     path: relativePath,
     mode: model.metadata.mode,
     lifecycle: model.metadata.lifecycle,
     stateCount: model.states.length,
     transitionCount: model.transitions.length,
+    ...(refs.length > 0 ? { refs } : {}),
     published: false,
   };
   if (options.json) {
@@ -652,7 +738,17 @@ export async function fsmEditCommand(slug: string, options: FsmEditOptions): Pro
 
   const existingModel = validateCheckedFsmContent(slug, existingContent, targetPath, relativePath);
   const headerLine = existingContent.split(/\r?\n/, 1)[0]!;
-  const nextContent = `${headerLine}\n${body}\n`;
+  const preservedId = existingModel.metadata.id;
+  const probeContent = buildManagedFsmContent(headerLine, body, preservedId);
+  const probeModel = validateCheckedFsmContent(slug, probeContent, targetPath, relativePath);
+  const nextRefs = await resolveManagedRefsForCalls(
+    planningRoot,
+    slug,
+    relativePath,
+    probeModel,
+    existingModel.metadata.refs ?? []
+  );
+  const nextContent = buildManagedFsmContent(headerLine, body, preservedId, nextRefs);
   const nextModel = validateCheckedFsmContent(slug, nextContent, targetPath, relativePath);
 
   const oldEvents = new Set(
@@ -686,6 +782,7 @@ export async function fsmEditCommand(slug: string, options: FsmEditOptions): Pro
 
   const payload = {
     slug: nextModel.metadata.slug,
+    ...(preservedId !== undefined ? { id: preservedId } : {}),
     change: options.change,
     path: relativePath,
     mode: nextModel.metadata.mode,
@@ -693,6 +790,7 @@ export async function fsmEditCommand(slug: string, options: FsmEditOptions): Pro
     stateCount: nextModel.states.length,
     transitionCount: nextModel.transitions.length,
     removedEvents: [...removedEvents],
+    refs: nextRefs,
     references,
     published: false,
   };
@@ -801,19 +899,73 @@ export async function fsmRenameCommand(
   const updatedHeader = lines[0]!.replace(new RegExp(`\\bslug=${oldSlug}\\b`), `slug=${newSlug}`);
   const nextContent = [updatedHeader, ...lines.slice(1)].join('\n');
   const nextModel = validateCheckedFsmContent(newSlug, nextContent, newPath, newRelative);
+  const machineId = nextModel.metadata.id;
+
+  const globalTargetPath = resolveFsmPath(path.join(planningRoot, 'fsms'), newSlug);
+  try {
+    const globalTargetContent = await fs.readFile(globalTargetPath, 'utf-8');
+    const globalTargetModel = parseStateMachineModel(globalTargetContent, { filePath: globalTargetPath }).model;
+    if (machineId !== undefined && globalTargetModel.metadata.id !== undefined && globalTargetModel.metadata.id !== machineId) {
+      throw new FsmCommandError(
+        `Cannot rename '${oldSlug}' (${machineId}) to '${newSlug}': global baseline '${newSlug}' already belongs to UUID '${globalTargetModel.metadata.id}'.`,
+        'fsm_identity_conflict'
+      );
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
 
   await writeFileAtomic(newPath, nextContent);
   await fs.rm(oldPath);
+
+  const updatedLocalCallers: string[] = [];
+  if (machineId !== undefined) {
+    const refLinePattern = new RegExp(`^%%\\s*ref\\s*:\\s*${oldSlug}\\s*=\\s*${machineId}\\s*$`, 'i');
+    const callPattern = new RegExp(`\\b${oldSlug}\\.(?=[A-Za-z][A-Za-z0-9_]*\\b)`, 'g');
+    for (const entry of await fs.readdir(fsmsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd') || entry.name === `${newSlug}.mmd`) continue;
+      const callerPath = path.join(fsmsDir, entry.name);
+      const callerRaw = await fs.readFile(callerPath, 'utf-8');
+      const callerLines = callerRaw.split(/\r?\n/);
+      let inDiagram = false;
+      let boundToMachine = false;
+      const updatedCallerLines = callerLines.map((line) => {
+        const trimmed = line.trim();
+        if (refLinePattern.test(trimmed)) {
+          boundToMachine = true;
+          return `%% ref: ${newSlug}=${machineId}`;
+        }
+        if (trimmed === 'stateDiagram-v2') {
+          inDiagram = true;
+          return line;
+        }
+        if (inDiagram && boundToMachine) {
+          return line.replace(callPattern, `${newSlug}.`);
+        }
+        return line;
+      });
+      if (boundToMachine) {
+        const updatedCaller = updatedCallerLines.join('\n');
+        const callerSlug = path.basename(entry.name, '.mmd');
+        const callerRel = FileSystemUtils.toPosixPath(path.relative(planningRoot, callerPath));
+        validateCheckedFsmContent(callerSlug, updatedCaller, callerPath, callerRel);
+        await writeFileAtomic(callerPath, updatedCaller);
+        updatedLocalCallers.push(callerRel);
+      }
+    }
+  }
 
   const references = await scanFsmReferences(root, options.change, oldSlug);
   const payload = {
     oldSlug,
     newSlug,
+    ...(machineId !== undefined ? { id: machineId } : {}),
     change: options.change,
     oldPath: oldRelative,
     path: newRelative,
     mode: nextModel.metadata.mode,
     lifecycle: nextModel.metadata.lifecycle,
+    updatedLocalCallers,
     references,
     published: false,
   };

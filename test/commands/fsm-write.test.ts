@@ -243,4 +243,222 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     await expect(fs.access(path.join(changeDir, 'fsms', 'subagent.mmd'))).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(fs.access(path.join(cwd, 'tspec', 'fsms', 'subagent.mmd'))).resolves.toBeUndefined();
   });
+
+  it('resolves cross-machine calls only against published global FSMs and maintains shared %% ref: bindings', async () => {
+    const agentUuid = '22222222-2222-4222-8222-222222222222';
+    await fs.writeFile(
+      path.join(cwd, 'tspec', 'fsms', 'agent.mmd'),
+      [
+        '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+        `%% id: ${agentUuid}`,
+        'stateDiagram-v2',
+        '    [*] --> Running',
+        '    Running --> Ended : PublishedEvent',
+        '    Ended --> [*]',
+        '',
+      ].join('\n')
+    );
+
+    // Unpublished event declared in change-a AND change-b must not satisfy cross-machine calls.
+    const unpublishedDraft = [
+      '%% tspec-fsm: mode=full slug=agent lifecycle=terminating',
+      `%% id: ${agentUuid}`,
+      'stateDiagram-v2',
+      '    [*] --> Running',
+      '    Running --> Busy : Start',
+      '    Busy --> Ended : HeadEnded',
+      '    Ended --> [*]',
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(changeDir, 'fsms', 'agent.mmd'), unpublishedDraft);
+    await fs.writeFile(path.join(otherDir, 'fsms', 'agent.mmd'), unpublishedDraft);
+
+    const nodeCreated = await runCLI(
+      ['fsm', 'create', 'node', '--change', 'change-b', '--lifecycle', 'terminating', '--json'],
+      { cwd }
+    );
+    expect(nodeCreated.exitCode, nodeCreated.stdout + nodeCreated.stderr).toBe(0);
+    const nodeId = JSON.parse(nodeCreated.stdout).id as string;
+    expect(nodeId).toMatch(/^[0-9a-f-]{36}$/);
+
+    // Rejects calling unpublished event HeadEnded in change-b even though both active changes declare it.
+    const rejectUnpublished = await runCLI(
+      [
+        'fsm',
+        'edit',
+        'node',
+        '--change',
+        'change-b',
+        '--body',
+        'stateDiagram-v2\n    [*] --> Active\n    Active --> [*] : Finish / agent.HeadEnded',
+        '--json',
+      ],
+      { cwd }
+    );
+    expect(rejectUnpublished.exitCode).toBe(1);
+    expect(JSON.parse(rejectUnpublished.stdout).status[0].code).toBe('invalid_fsm_cross_call');
+
+    // Rejects tool-maintained %% id: and %% ref: lines in --body.
+    const rejectManagedHeader = await runCLI(
+      [
+        'fsm',
+        'edit',
+        'node',
+        '--change',
+        'change-b',
+        '--body',
+        `%% ref: agent=${agentUuid}\nstateDiagram-v2\n    [*] --> Active\n    Active --> [*] : Finish`,
+        '--json',
+      ],
+      { cwd }
+    );
+    expect(rejectManagedHeader.exitCode).toBe(1);
+    expect(JSON.parse(rejectManagedHeader.stdout).status[0].code).toBe('invalid_fsm_body');
+
+    // Two calls to published agent.PublishedEvent keep one %% ref: binding and preserve node UUID.
+    const twoCalls = await runCLI(
+      [
+        'fsm',
+        'edit',
+        'node',
+        '--change',
+        'change-b',
+        '--body',
+        [
+          'stateDiagram-v2',
+          '    [*] --> Active',
+          '    Active --> Check : Pass / agent.PublishedEvent',
+          '    Check --> [*] : Close / agent.PublishedEvent',
+        ].join('\n'),
+        '--json',
+      ],
+      { cwd }
+    );
+    expect(twoCalls.exitCode, twoCalls.stdout + twoCalls.stderr).toBe(0);
+    const nodePath = path.join(otherDir, 'fsms', 'node.mmd');
+    const afterTwo = await fs.readFile(nodePath, 'utf-8');
+    expect(afterTwo).toContain(`%% id: ${nodeId}`);
+    expect(afterTwo.match(new RegExp(`%% ref: agent=${agentUuid}`, 'g'))).toHaveLength(1);
+
+    // Dropping one call keeps the single %% ref:; dropping the last removes it.
+    const oneCall = await runCLI(
+      [
+        'fsm',
+        'edit',
+        'node',
+        '--change',
+        'change-b',
+        '--body',
+        [
+          'stateDiagram-v2',
+          '    [*] --> Active',
+          '    Active --> Check : Pass / agent.PublishedEvent',
+          '    Check --> [*] : Close',
+        ].join('\n'),
+        '--json',
+      ],
+      { cwd }
+    );
+    expect(oneCall.exitCode, oneCall.stdout + oneCall.stderr).toBe(0);
+    expect(await fs.readFile(nodePath, 'utf-8')).toContain(`%% ref: agent=${agentUuid}`);
+
+    const zeroCalls = await runCLI(
+      [
+        'fsm',
+        'edit',
+        'node',
+        '--change',
+        'change-b',
+        '--body',
+        'stateDiagram-v2\n    [*] --> Active\n    Active --> [*] : Close',
+        '--json',
+      ],
+      { cwd }
+    );
+    expect(zeroCalls.exitCode, zeroCalls.stdout + zeroCalls.stderr).toBe(0);
+    const afterZero = await fs.readFile(nodePath, 'utf-8');
+    expect(afterZero).toContain(`%% id: ${nodeId}`);
+    expect(afterZero).not.toContain('%% ref:');
+  });
+
+  it('preserves UUID on rename, updates same-change bound callers, defers cross-change callers, and rejects identity conflicts', async () => {
+    const workerCreated = await runCLI(
+      ['fsm', 'create', 'worker', '--change', 'change-a', '--lifecycle', 'terminating', '--body', VALID_BODY, '--json'],
+      { cwd }
+    );
+    expect(workerCreated.exitCode, workerCreated.stdout + workerCreated.stderr).toBe(0);
+    const workerId = JSON.parse(workerCreated.stdout).id as string;
+
+    // Local caller bound to workerId inside change-a.
+    const localCallerPath = path.join(changeDir, 'fsms', 'supervisor.mmd');
+    await fs.writeFile(
+      localCallerPath,
+      [
+        '%% tspec-fsm: mode=full slug=supervisor lifecycle=terminating',
+        '%% id: 44444444-4444-4444-8444-444444444444',
+        `%% ref: worker=${workerId}`,
+        'stateDiagram-v2',
+        '    [*] --> Watching',
+        '    Watching --> [*] : Done / worker.stop',
+        '',
+      ].join('\n')
+    );
+
+    // External caller inside change-b must remain untouched (deferred update).
+    const externalCallerPath = path.join(otherDir, 'fsms', 'external.mmd');
+    const externalBefore = [
+      '%% tspec-fsm: mode=full slug=external lifecycle=terminating',
+      '%% id: 55555555-5555-4555-8555-555555555555',
+      `%% ref: worker=${workerId}`,
+      'stateDiagram-v2',
+      '    [*] --> Waiting',
+      '    Waiting --> [*] : Done / worker.stop',
+      '',
+    ].join('\n');
+    await fs.writeFile(externalCallerPath, externalBefore);
+
+    // Global baseline target with a different UUID blocks rename.
+    await fs.writeFile(
+      path.join(cwd, 'tspec', 'fsms', 'occupied.mmd'),
+      [
+        '%% tspec-fsm: mode=full slug=occupied lifecycle=terminating',
+        '%% id: 99999999-9999-4999-8999-999999999999',
+        VALID_BODY,
+        '',
+      ].join('\n')
+    );
+    const conflict = await runCLI(
+      ['fsm', 'rename', 'worker', 'occupied', '--change', 'change-a', '--json'],
+      { cwd }
+    );
+    expect(conflict.exitCode).toBe(1);
+    expect(JSON.parse(conflict.stdout).status[0].code).toBe('fsm_identity_conflict');
+    await expect(fs.access(path.join(changeDir, 'fsms', 'worker.mmd'))).resolves.toBeUndefined();
+
+    // Valid rename preserves UUID, updates local bound caller, and leaves change-b untouched.
+    const renamed = await runCLI(
+      ['fsm', 'rename', 'worker', 'subworker', '--change', 'change-a', '--json'],
+      { cwd }
+    );
+    expect(renamed.exitCode, renamed.stdout + renamed.stderr).toBe(0);
+    const payload = JSON.parse(renamed.stdout) as {
+      id: string;
+      updatedLocalCallers: string[];
+      references: Array<{ source: string; change?: string; path: string }>;
+    };
+    expect(payload.id).toBe(workerId);
+    expect(payload.updatedLocalCallers).toEqual(['changes/change-a/fsms/supervisor.mmd']);
+    expect(payload.references).toEqual([
+      expect.objectContaining({ source: 'change', change: 'change-b', path: 'fsms/external.mmd' }),
+    ]);
+
+    const renamedBody = await fs.readFile(path.join(changeDir, 'fsms', 'subworker.mmd'), 'utf-8');
+    expect(renamedBody).toContain('slug=subworker');
+    expect(renamedBody).toContain(`%% id: ${workerId}`);
+
+    const localAfter = await fs.readFile(localCallerPath, 'utf-8');
+    expect(localAfter).toContain(`%% ref: subworker=${workerId}`);
+    expect(localAfter).toContain('subworker.stop');
+    expect(await fs.readFile(externalCallerPath, 'utf-8')).toBe(externalBefore);
+  });
 });
