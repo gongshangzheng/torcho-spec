@@ -4,3 +4,7 @@ slug: specviz-research-graphs
 state: active
 created: 2026-12-23
 goal: Design the Research planning contract for cross-package review.
+depends_on:
+  - 23e0a66f-2d0f-4426-8476-51c5ef429e56 # research-domain-and-question
+  - a5dc7349-7a49-4081-9ee2-c9666be0a424 # research-acceptance-integration
+  - 938c7679-0187-4a13-a9dc-06042188b958 # research-cli-and-guidance

@@ -4,3 +4,6 @@ slug: research-acceptance-integration
 state: active
 created: 2026-12-23
 goal: Design the Research planning contract for cross-package review.
+depends_on:
+  - 6b04c200-f240-4e24-961d-94f7ce096e54 # research-org-entity-model
+  - ddf36814-3f56-4bbc-9840-a3862afcf9e9 # research-hypothesis-experiment-fsm

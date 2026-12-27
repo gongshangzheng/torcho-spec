@@ -4,3 +4,8 @@ slug: research-cli-and-guidance
 state: active
 created: 2026-12-23
 goal: Design the Research planning contract for cross-package review.
+depends_on:
+  - 6b04c200-f240-4e24-961d-94f7ce096e54 # research-org-entity-model
+  - 23e0a66f-2d0f-4426-8476-51c5ef429e56 # research-domain-and-question
+  - ddf36814-3f56-4bbc-9840-a3862afcf9e9 # research-hypothesis-experiment-fsm
+  - a5dc7349-7a49-4081-9ee2-c9666be0a424 # research-acceptance-integration
