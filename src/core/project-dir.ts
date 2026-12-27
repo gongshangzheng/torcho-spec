@@ -59,7 +59,7 @@ function normalizePlanningDirOverride(rawOverride: string): string {
     );
   }
 
-  return path.relative(syntheticRoot, candidate);
+  return FileSystemUtils.toPosixPath(path.relative(syntheticRoot, candidate));
 }
 
 export function isValidPlanningDirPath(value: unknown): value is string {

@@ -309,10 +309,10 @@ export class Validator {
         }
 
         const plan = org ? readOrgDelta(content) : parseDeltaSpec(content);
-        const entryPath = org ? path.relative(specsDir, specFile) : FileSystemUtils.toPosixPath(path.relative(specsDir, specFile));
+        const entryPath = FileSystemUtils.toPosixPath(path.relative(specsDir, specFile));
         if (org) {
           orgSpecHashEntries.push({
-            relativePath: FileSystemUtils.toPosixPath(entryPath),
+            relativePath: entryPath,
             bytes: Buffer.from(content, 'utf-8'),
           });
         }

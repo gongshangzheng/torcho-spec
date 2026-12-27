@@ -89,8 +89,8 @@ describe('streamlined CLI domains', () => {
     const doctor = await runCLI(['doctor', '--json'], { cwd: root });
     expect(doctor.exitCode, doctor.stderr).toBe(0);
     const payload = JSON.parse(doctor.stdout);
-    expect(payload.root.path).toBe(fs.realpathSync(root));
-    expect(payload.workingSet.root.path).toBe(fs.realpathSync(root));
+    expect(payload.root.path).toBe(fs.realpathSync.native(root));
+    expect(payload.workingSet.root.path).toBe(fs.realpathSync.native(root));
     expect(payload.workingSet.members).toEqual([]);
   });
 });

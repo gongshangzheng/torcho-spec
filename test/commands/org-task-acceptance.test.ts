@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs';
+import { promises as fs, realpathSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -87,7 +87,7 @@ describe('tspec task submit/accept/reject CLI', () => {
       message: expect.stringContaining('does not declare VERIFY'),
       fix: expect.stringContaining('#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED'),
     });
-    expect(submitPayload.status[0].fix).toContain(tasksFile);
+    expect(submitPayload.status[0].fix).toContain(realpathSync.native(tasksFile));
     expect(await fs.readFile(tasksFile, 'utf-8')).toBe(doing);
 
     await fs.writeFile(tasksFile, verify, 'utf-8');
