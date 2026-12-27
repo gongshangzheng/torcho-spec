@@ -129,7 +129,7 @@ Independently reviewed src/core/specs-apply-org.ts and test/core/specs-apply-org
 :RECORDER: decision-auth-verifier
 :END:
 Accepted by decision-auth-verifier after independent verification.
-* VERIFY 未定义策略、授权缺口与裁决恢复
+* DONE 未定义策略、授权缺口与裁决恢复
 :PROPERTIES:
 :ID: 2423530e-c760-413a-b514-89270de457cf
 :HANDLE: undefined-policy-authorization-gaps
@@ -149,6 +149,25 @@ Accepted by decision-auth-verifier after independent verification.
 :RECORDED_AT: 2026-12-27T02:14:36.457Z
 :END:
 Closed the remaining gaps for 2423530e on main d4843b64: (1) src/core/validation/validator.ts now rejects non-authorizing authorization_source values (known_information, known-information, evidence, decisions.yaml, decisions, decision, approver, agent, obs, conc, lemma, judgment, reasoning, test) while continuing to enforce required action/resource/scope/approver/authorization_source/version/adjudicator/policy and closed reject/pause policy; (2) src/core/change-status-policy.ts, src/core/artifact-graph/instruction-loader.ts, src/commands/workflow/status.ts, and src/commands/decide.ts now surface ReviewConfirmationBlocker (expired or unconfirmed under review_contract: true; expired only on ordinary Changes) as a single non-authorizing next step behind pendingDecision and researchBlocker, so resolving a pending decision recovers to reconfirming expired subjects before advancing. Added unmocked CLI integration suite test/core/validation/review-authorization-gaps.test.ts (7/7 passed). Verified: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, focused eslint on all 5 src/ files exit 0, vitest 5/5 files 57/57 tests (review-authorization-gaps 7/7, review-decisions 8/8, decision-pending-escalation 9/9, specs-apply-org 16/16, review-template-guidance 17/17; zero mocks), and strict no-cache validation passed. Leaves 807f9523 and cf01b4fb remain gated on 2423530e being independently accepted as DONE.
+*** [PASS] 2026-12-27T02:16:06.350Z Independent verifier (auth-gaps-verifier) pass on d840de8e (b0230bf8)
+:PROPERTIES:
+:ID: ec379d94-bad8-419b-a895-b914ff22886b
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 91636f3fa437495078ba08c3deb6043a98f1561ab749c243257251148fe67d7a
+:RECORDED_AT: 2026-12-27T02:16:06.350Z
+:END:
+Independent verification by auth-gaps-verifier on HEAD/main d840de8e (commit b0230bf8). Reviewed all 5 src/ files (src/core/validation/validator.ts, src/core/change-status-policy.ts, src/core/artifact-graph/instruction-loader.ts, src/commands/workflow/status.ts, src/commands/decide.ts) and test/core/validation/review-authorization-gaps.test.ts against the three spec deltas. Confirmed: nonAuthorizingSources rejects known_information, known-information, evidence, decisions.yaml, decisions, decision, approver, agent, obs, conc, lemma, judgment, reasoning, and test while enforcing adjudicator, policy (pause/reject only), and required AUTHORIZATION_NEEDS fields; ReviewConfirmationBlocker surfaces expired/unconfirmed under review_contract: true (expired only on ordinary Changes with decisions.yaml) as a single non-authorizing next step behind pendingDecision and researchBlocker in status and decide; formatStatusText prints the full sentence for reviewBlocker; zero mocks in test/core/validation/review-authorization-gaps.test.ts. Non-blocking notes: authorization_source checks exact lowercased matches against the denylist (runtime authority stays owned by torcho-core per spec); reviewBlockerStep points to ~tspec decide --change ... --pending~ matching existing CLI surface. Executed checks: ~pnpm run build~ exit 0, ~pnpm exec tsc --noEmit~ exit 0, focused eslint on all 5 src/ files exit 0 (0 errors, 0 warnings), vitest 5/5 files 57/57 tests passed (review-authorization-gaps 7/7, review-decisions 8/8, decision-pending-escalation 9/9, specs-apply-org 16/16, review-template-guidance 17/17), and ~tspec change validate human-decision-authorization-contract --strict --no-cache~ valid.
+*** [PASS] 2026-12-27T02:16:07.058Z Accepted by auth-gaps-verifier
+:PROPERTIES:
+:ID: c5af8c9c-57bd-481c-aaa3-20ff797b8e2a
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 91636f3fa437495078ba08c3deb6043a98f1561ab749c243257251148fe67d7a
+:RECORDED_AT: 2026-12-27T02:16:07.058Z
+:RECORDER: auth-gaps-verifier
+:END:
+Accepted by auth-gaps-verifier after independent verification.
 * TODO 工作流、Skill 与 instructions 引导更新
 :PROPERTIES:
 :ID: 807f9523-0e1b-45c0-883e-3326ea21ce81
