@@ -1377,6 +1377,24 @@ describe('legacy reading and validation caller migration (b1e1d6f2)', () => {
     expect(cliDoc).toContain('torcho-core');
     expect(cliDoc).toContain('--criterion <slug>');
     expect(cliDoc).toContain(INDEPENDENT_ACCEPTANCE_REMINDER);
+    expect(cliDoc).toContain('tspec fsm create <slug>');
+    expect(cliDoc).toContain('tspec fsm edit <slug>');
+    expect(cliDoc).toContain('tspec fsm remove <slug>');
+    expect(cliDoc).toContain('tspec fsm rename <old-slug> <new-slug>');
+    for (const fsmFile of ['change.mmd', 'criterion-settlement.mmd', 'decision.mmd', 'task.mmd']) {
+      expect(cliDoc).toContain(`tspec/fsms/${fsmFile}`);
+    }
+    expect(cliDoc).toContain('### tspec task dependency');
+    expect(cliDoc).toContain('### tspec task tag');
+    expect(cliDoc).toContain('### tspec task split');
+    expect(cliDoc).toContain('--tags <slugs>');
+    expect(cliDoc).toContain('--description <org>');
+    expect(cliDoc).toContain('--criteria <org>');
+    expect(cliDoc).toContain('--input-file <path>');
+    expect(cliDoc).toContain(':ACCEPTANCE_FOR:');
+    expect(cliDoc).toContain('depends_on');
+    expect(cliDoc).not.toContain('tspec automation show <auto-id> --full');
+    expect(cliDoc).toContain('the former `--full` option has been removed');
   });
 
   it('keeps task-verify-state, change-quick, and human-decision-authorization-contract aligned with slim commands', async () => {
