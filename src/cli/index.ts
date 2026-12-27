@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, promises as fs } from 'fs';
 import type { ArchiveOptions } from '../core/archive.js';
-import type { FsmListOptions, FsmShowOptions } from '../commands/fsm.js';
+import type { FsmCreateOptions, FsmEditOptions, FsmListOptions, FsmRemoveOptions, FsmRenameOptions, FsmShowOptions } from '../commands/fsm.js';
 import { registerSpecCommand } from './commands/spec.js';
 import { registerChangeCommand } from './commands/change.js';
 import { registerConfigCommand } from './commands/config.js';
@@ -498,6 +498,85 @@ fsmCmd
     try {
       const { fsmShowCommand } = await import('../commands/fsm.js');
       await fsmShowCommand(slug, options);
+    } catch (error) {
+      await failWithError(error, { enabled: options.json, fallbackCode: 'fsm_error' });
+      process.exitCode = 1;
+    }
+  });
+
+fsmCmd
+  .command('create <slug>')
+  .description('Create a single-machine FSM under a change fsms/ directory')
+  .requiredOption('--change <id>', 'Change name')
+  .requiredOption('--lifecycle <lifecycle>', 'FSM lifecycle: terminating or persistent')
+  .option('--body <mermaid>', 'Full stateDiagram-v2 body without the %% tspec-fsm: header')
+  .option('--json', 'Output as JSON')
+  .option('--store <id>', STORE_OPTION_DESCRIPTION)
+  .action(async (slug: string, options: FsmCreateOptions) => {
+    try {
+      const { fsmCreateCommand } = await import('../commands/fsm.js');
+      await fsmCreateCommand(slug, options);
+    } catch (error) {
+      await failWithError(error, { enabled: options.json, fallbackCode: 'fsm_error' });
+      process.exitCode = 1;
+    }
+  });
+
+fsmCmd
+  .command('edit <slug>')
+  .description('Replace the full Mermaid body of a change-local FSM')
+  .requiredOption('--change <id>', 'Change name')
+  .requiredOption('--body <mermaid>', 'Full stateDiagram-v2 body without the %% tspec-fsm: header')
+  .option('--force', 'Confirm removing referenced events in this change')
+  .option('--json', 'Output as JSON')
+  .option('--store <id>', STORE_OPTION_DESCRIPTION)
+  .action(async (slug: string, options: FsmEditOptions) => {
+    try {
+      const { fsmEditCommand } = await import('../commands/fsm.js');
+      await fsmEditCommand(slug, options);
+    } catch (error) {
+      const references = (error as { references?: unknown }).references;
+      await failWithError(error, {
+        enabled: options.json,
+        ...(references !== undefined ? { payload: { references } } : {}),
+        fallbackCode: 'fsm_error',
+      });
+      process.exitCode = 1;
+    }
+  });
+
+fsmCmd
+  .command('remove <slug>')
+  .description('Remove a change-local FSM')
+  .requiredOption('--change <id>', 'Change name')
+  .option('--force', 'Confirm removing a referenced FSM in this change')
+  .option('--json', 'Output as JSON')
+  .option('--store <id>', STORE_OPTION_DESCRIPTION)
+  .action(async (slug: string, options: FsmRemoveOptions) => {
+    try {
+      const { fsmRemoveCommand } = await import('../commands/fsm.js');
+      await fsmRemoveCommand(slug, options);
+    } catch (error) {
+      const references = (error as { references?: unknown }).references;
+      await failWithError(error, {
+        enabled: options.json,
+        ...(references !== undefined ? { payload: { references } } : {}),
+        fallbackCode: 'fsm_error',
+      });
+      process.exitCode = 1;
+    }
+  });
+
+fsmCmd
+  .command('rename <old-slug> <new-slug>')
+  .description('Rename a change-local FSM and report unmodified cross-change references')
+  .requiredOption('--change <id>', 'Change name')
+  .option('--json', 'Output as JSON')
+  .option('--store <id>', STORE_OPTION_DESCRIPTION)
+  .action(async (oldSlug: string, newSlug: string, options: FsmRenameOptions) => {
+    try {
+      const { fsmRenameCommand } = await import('../commands/fsm.js');
+      await fsmRenameCommand(oldSlug, newSlug, options);
     } catch (error) {
       await failWithError(error, { enabled: options.json, fallbackCode: 'fsm_error' });
       process.exitCode = 1;

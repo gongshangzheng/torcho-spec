@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { promises as fs, type Dirent } from 'fs';
 import path from 'path';
 
 import {
   checkStateMachineModel,
+  isValidFsmSlug,
   resolveFsmPath,
   parseStateMachineModel,
   type FsmLifecycle,
@@ -12,6 +14,67 @@ import {
 import { resolveRootForCommand, type ResolvedOpenSpecRoot } from '../core/root-selection.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { FileSystemUtils } from '../utils/file-system.js';
+import type { StoreDiagnostic } from '../core/store/errors.js';
+
+export interface FsmReference {
+  source: 'global' | 'change';
+  change?: string;
+  path: string;
+  line: number;
+  content: string;
+}
+
+export class FsmCommandError extends Error {
+  readonly diagnostic: StoreDiagnostic;
+  readonly references?: FsmReference[];
+
+  constructor(
+    message: string,
+    code: string,
+    options: { fix?: string; references?: FsmReference[] } = {}
+  ) {
+    super(message);
+    this.name = 'FsmCommandError';
+    this.diagnostic = {
+      severity: 'error',
+      code,
+      message,
+      ...(options.fix !== undefined ? { fix: options.fix } : {}),
+    };
+    if (options.references !== undefined) {
+      this.references = options.references;
+    }
+  }
+}
+
+export interface FsmCreateOptions {
+  change: string;
+  lifecycle: string;
+  body?: string;
+  json?: boolean;
+  store?: string;
+}
+
+export interface FsmEditOptions {
+  change: string;
+  body: string;
+  force?: boolean;
+  json?: boolean;
+  store?: string;
+}
+
+export interface FsmRemoveOptions {
+  change: string;
+  force?: boolean;
+  json?: boolean;
+  store?: string;
+}
+
+export interface FsmRenameOptions {
+  change: string;
+  json?: boolean;
+  store?: string;
+}
 
 export interface FsmListOptions {
   change?: string;
@@ -356,5 +419,410 @@ export async function fsmShowCommand(name: string, options: FsmShowOptions = {})
       const label = formatTransitionLabel(transition);
       console.log(`  ${transition.from} --> ${transition.to}${label ? ` : ${label}` : ''}`);
     }
+  }
+}
+
+function assertValidFsmSlug(slug: string): void {
+  if (!isValidFsmSlug(slug) || slug === 'model') {
+    throw new FsmCommandError(
+      `Invalid FSM slug '${slug}'. Use lowercase kebab-case without path separators or reserved name 'model'.`,
+      'invalid_fsm_slug'
+    );
+  }
+}
+
+function assertValidLifecycle(value: string): FsmLifecycle {
+  if (value !== 'terminating' && value !== 'persistent') {
+    throw new FsmCommandError(
+      `Invalid --lifecycle '${value}': expected 'terminating' or 'persistent'.`,
+      'invalid_fsm_lifecycle'
+    );
+  }
+  return value;
+}
+
+function defaultFsmBody(lifecycle: FsmLifecycle): string {
+  if (lifecycle === 'terminating') {
+    return [
+      'stateDiagram-v2',
+      '    state "Idle" as Idle',
+      '    state "Done" as Done',
+      '    [*] --> Idle : start',
+      '    Idle --> Done : finish',
+      '    Done --> [*] : close',
+    ].join('\n');
+  }
+  return [
+    'stateDiagram-v2',
+    '    state "Idle" as Idle',
+    '    state "Running" as Running',
+    '    [*] --> Idle : start',
+    '    Idle --> Running : run',
+    '    Running --> Idle : reset',
+  ].join('\n');
+}
+
+function normalizeBodyInput(rawBody: string): string {
+  const trimmed = rawBody.trim();
+  if (!trimmed) {
+    throw new FsmCommandError('FSM --body must not be empty.', 'invalid_fsm_body');
+  }
+  if (/^%%\s*tspec-fsm\s*:/im.test(trimmed)) {
+    throw new FsmCommandError(
+      'FSM --body must not include the tool-maintained "%% tspec-fsm:" header.',
+      'invalid_fsm_body'
+    );
+  }
+  return trimmed;
+}
+
+async function writeFileAtomic(targetPath: string, content: string): Promise<void> {
+  const dir = path.dirname(targetPath);
+  await fs.mkdir(dir, { recursive: true });
+  const tempPath = path.join(dir, `.${path.basename(targetPath)}.${process.pid}.${randomUUID()}.tmp`);
+  try {
+    await fs.writeFile(tempPath, content, 'utf-8');
+    await fs.rename(tempPath, targetPath);
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+function validateCheckedFsmContent(slug: string, content: string, filePath: string, relativePath: string) {
+  const validation = checkStateMachineModel(content, { filePath });
+  const errors = validation.issues.filter((issue) => issue.level === 'ERROR');
+  if (errors.length > 0) {
+    const details = errors.map((issue) => `line ${issue.line ?? '?'}: ${issue.message}`).join('; ');
+    throw new FsmCommandError(
+      `Invalid FSM '${slug}' at ${relativePath}: ${details}`,
+      'invalid_fsm_model'
+    );
+  }
+  return validation.model;
+}
+
+async function scanFsmReferences(
+  root: ResolvedOpenSpecRoot,
+  excludeChange: string,
+  targetSlug: string,
+  removedEvents?: ReadonlySet<string>
+): Promise<FsmReference[]> {
+  const planningRoot = path.dirname(root.specsDir);
+  const references: FsmReference[] = [];
+  const patterns: RegExp[] =
+    removedEvents && removedEvents.size > 0
+      ? [...removedEvents].map(
+          (event) => new RegExp(`\\b${targetSlug}\\.${event.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)
+        )
+      : [
+          new RegExp(`^%%\\s*tspec-fsm\\s*:.*\\bslug=${targetSlug}\\b`),
+          new RegExp(`\\b${targetSlug}\\.[A-Za-z_][A-Za-z0-9_]*\\b`),
+        ];
+
+  const scanDir = async (
+    dir: string,
+    baseRoot: string,
+    source: 'global' | 'change',
+    changeName?: string
+  ): Promise<void> => {
+    let entries: Dirent[];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.mmd')) continue;
+      const fullPath = path.join(dir, entry.name);
+      const raw = await fs.readFile(fullPath, 'utf-8');
+      const rel = FileSystemUtils.toPosixPath(path.relative(baseRoot, fullPath));
+      const lines = raw.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]!;
+        if (patterns.some((pattern) => pattern.test(line))) {
+          references.push({
+            source,
+            ...(changeName !== undefined ? { change: changeName } : {}),
+            path: rel,
+            line: i + 1,
+            content: line.trim(),
+          });
+        }
+      }
+    }
+  };
+
+  await scanDir(path.join(planningRoot, 'fsms'), planningRoot, 'global');
+
+  let changeEntries: Dirent[];
+  try {
+    changeEntries = await fs.readdir(root.changesDir, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return references;
+    throw error;
+  }
+  for (const entry of changeEntries) {
+    if (!entry.isDirectory() || entry.name === 'archive' || entry.name === excludeChange) continue;
+    const changeDir = path.join(root.changesDir, entry.name);
+    await scanDir(path.join(changeDir, 'fsms'), changeDir, 'change', entry.name);
+  }
+  return references;
+}
+
+function formatReferencesSummary(references: readonly FsmReference[]): string {
+  return references
+    .map((ref) => {
+      const origin = ref.source === 'global' ? 'global' : `change:${ref.change}`;
+      return `[${origin}] ${ref.path}:${ref.line}: ${ref.content}`;
+    })
+    .join('; ');
+}
+
+export async function fsmCreateCommand(slug: string, options: FsmCreateOptions): Promise<void> {
+  assertValidFsmSlug(slug);
+  const lifecycle = assertValidLifecycle(options.lifecycle);
+  const body = options.body !== undefined ? normalizeBodyInput(options.body) : defaultFsmBody(lifecycle);
+  const root = await resolveRootForCommand(
+    { store: options.store },
+    { json: options.json }
+  );
+  if (!root) return;
+
+  const planningRoot = path.dirname(root.specsDir);
+  const fsmsDir = await resolveFsmDirectory(root, options.change);
+  const targetPath = resolveFsmPath(fsmsDir, slug);
+  const relativePath = FileSystemUtils.toPosixPath(path.relative(planningRoot, targetPath));
+
+  try {
+    await fs.access(targetPath);
+    throw new FsmCommandError(
+      `FSM '${slug}' already exists at ${relativePath}. Use 'tspec fsm edit ${slug} --change ${options.change} --body <mermaid>' to update it.`,
+      'fsm_exists'
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+
+  const content = `%% tspec-fsm: mode=full slug=${slug} lifecycle=${lifecycle}\n${body}\n`;
+  const model = validateCheckedFsmContent(slug, content, targetPath, relativePath);
+  await writeFileAtomic(targetPath, content);
+
+  const payload = {
+    slug: model.metadata.slug,
+    change: options.change,
+    path: relativePath,
+    mode: model.metadata.mode,
+    lifecycle: model.metadata.lifecycle,
+    stateCount: model.states.length,
+    transitionCount: model.transitions.length,
+    published: false,
+  };
+  if (options.json) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  console.log(`Created FSM '${payload.slug}' at ${payload.path} (${payload.lifecycle}, change-local; not yet published).`);
+}
+
+export async function fsmEditCommand(slug: string, options: FsmEditOptions): Promise<void> {
+  assertValidFsmSlug(slug);
+  const body = normalizeBodyInput(options.body);
+  const root = await resolveRootForCommand(
+    { store: options.store },
+    { json: options.json }
+  );
+  if (!root) return;
+
+  const planningRoot = path.dirname(root.specsDir);
+  const fsmsDir = await resolveFsmDirectory(root, options.change);
+  const targetPath = resolveFsmPath(fsmsDir, slug);
+  const relativePath = FileSystemUtils.toPosixPath(path.relative(planningRoot, targetPath));
+
+  let existingContent: string;
+  try {
+    existingContent = await fs.readFile(targetPath, 'utf-8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new FsmCommandError(`FSM '${slug}' not found at ${relativePath}.`, 'fsm_not_found');
+    }
+    throw error;
+  }
+
+  const existingModel = validateCheckedFsmContent(slug, existingContent, targetPath, relativePath);
+  const headerLine = existingContent.split(/\r?\n/, 1)[0]!;
+  const nextContent = `${headerLine}\n${body}\n`;
+  const nextModel = validateCheckedFsmContent(slug, nextContent, targetPath, relativePath);
+
+  const oldEvents = new Set(
+    existingModel.transitions
+      .map((transition) => transition.event)
+      .filter((event): event is string => event !== undefined)
+  );
+  const newEvents = new Set(
+    nextModel.transitions
+      .map((transition) => transition.event)
+      .filter((event): event is string => event !== undefined)
+  );
+  const removedEvents = new Set([...oldEvents].filter((event) => !newEvents.has(event)));
+  const references =
+    removedEvents.size > 0
+      ? await scanFsmReferences(root, options.change, slug, removedEvents)
+      : [];
+
+  if (references.length > 0 && !options.force) {
+    throw new FsmCommandError(
+      `Edit removes event(s) [${[...removedEvents].join(', ')}] referenced by ${references.length} location(s): ${formatReferencesSummary(references)}.`,
+      'fsm_references_exist',
+      {
+        fix: `Re-run with --force to confirm removing these events in change '${options.change}'.`,
+        references,
+      }
+    );
+  }
+
+  await writeFileAtomic(targetPath, nextContent);
+
+  const payload = {
+    slug: nextModel.metadata.slug,
+    change: options.change,
+    path: relativePath,
+    mode: nextModel.metadata.mode,
+    lifecycle: nextModel.metadata.lifecycle,
+    stateCount: nextModel.states.length,
+    transitionCount: nextModel.transitions.length,
+    removedEvents: [...removedEvents],
+    references,
+    published: false,
+  };
+  if (options.json) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  console.log(`Updated FSM '${payload.slug}' at ${payload.path} (${payload.stateCount} states, ${payload.transitionCount} transitions; change-local).`);
+}
+
+export async function fsmRemoveCommand(slug: string, options: FsmRemoveOptions): Promise<void> {
+  assertValidFsmSlug(slug);
+  const root = await resolveRootForCommand(
+    { store: options.store },
+    { json: options.json }
+  );
+  if (!root) return;
+
+  const planningRoot = path.dirname(root.specsDir);
+  const fsmsDir = await resolveFsmDirectory(root, options.change);
+  const targetPath = resolveFsmPath(fsmsDir, slug);
+  const relativePath = FileSystemUtils.toPosixPath(path.relative(planningRoot, targetPath));
+
+  try {
+    await fs.access(targetPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new FsmCommandError(`FSM '${slug}' not found at ${relativePath}.`, 'fsm_not_found');
+    }
+    throw error;
+  }
+
+  const references = await scanFsmReferences(root, options.change, slug);
+  if (references.length > 0 && !options.force) {
+    throw new FsmCommandError(
+      `FSM '${slug}' is referenced at ${references.length} location(s): ${formatReferencesSummary(references)}.`,
+      'fsm_references_exist',
+      {
+        fix: `Re-run with --force to confirm removing '${slug}' in change '${options.change}'.`,
+        references,
+      }
+    );
+  }
+
+  await fs.rm(targetPath);
+
+  const payload = {
+    slug,
+    change: options.change,
+    path: relativePath,
+    removed: true,
+    references,
+    published: false,
+  };
+  if (options.json) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  console.log(`Removed FSM '${slug}' from ${relativePath} (recorded in change '${options.change}' only; callers and global baseline were not modified).`);
+}
+
+export async function fsmRenameCommand(
+  oldSlug: string,
+  newSlug: string,
+  options: FsmRenameOptions
+): Promise<void> {
+  assertValidFsmSlug(oldSlug);
+  assertValidFsmSlug(newSlug);
+  if (oldSlug === newSlug) {
+    throw new FsmCommandError(
+      `Cannot rename FSM '${oldSlug}' to the same slug.`,
+      'invalid_fsm_slug'
+    );
+  }
+  const root = await resolveRootForCommand(
+    { store: options.store },
+    { json: options.json }
+  );
+  if (!root) return;
+
+  const planningRoot = path.dirname(root.specsDir);
+  const fsmsDir = await resolveFsmDirectory(root, options.change);
+  const oldPath = resolveFsmPath(fsmsDir, oldSlug);
+  const newPath = resolveFsmPath(fsmsDir, newSlug);
+  const oldRelative = FileSystemUtils.toPosixPath(path.relative(planningRoot, oldPath));
+  const newRelative = FileSystemUtils.toPosixPath(path.relative(planningRoot, newPath));
+
+  let existingContent: string;
+  try {
+    existingContent = await fs.readFile(oldPath, 'utf-8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new FsmCommandError(`FSM '${oldSlug}' not found at ${oldRelative}.`, 'fsm_not_found');
+    }
+    throw error;
+  }
+
+  try {
+    await fs.access(newPath);
+    throw new FsmCommandError(`FSM '${newSlug}' already exists at ${newRelative}.`, 'fsm_exists');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+
+  const lines = existingContent.split(/\r?\n/);
+  const updatedHeader = lines[0]!.replace(new RegExp(`\\bslug=${oldSlug}\\b`), `slug=${newSlug}`);
+  const nextContent = [updatedHeader, ...lines.slice(1)].join('\n');
+  const nextModel = validateCheckedFsmContent(newSlug, nextContent, newPath, newRelative);
+
+  await writeFileAtomic(newPath, nextContent);
+  await fs.rm(oldPath);
+
+  const references = await scanFsmReferences(root, options.change, oldSlug);
+  const payload = {
+    oldSlug,
+    newSlug,
+    change: options.change,
+    oldPath: oldRelative,
+    path: newRelative,
+    mode: nextModel.metadata.mode,
+    lifecycle: nextModel.metadata.lifecycle,
+    references,
+    published: false,
+  };
+  if (options.json) {
+    console.log(JSON.stringify(payload, null, 2));
+    return;
+  }
+  console.log(`Renamed FSM '${oldSlug}' to '${newSlug}' in change '${options.change}' only (not yet published).`);
+  if (references.length > 0) {
+    console.log(`Unmodified references (${references.length}): ${formatReferencesSummary(references)}`);
   }
 }
