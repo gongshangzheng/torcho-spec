@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -464,6 +465,7 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
       { cwd }
     );
     const freshPath = path.join(changeDir, 'fsms', 'fresh.mmd');
+    const freshHashBefore = createHash('sha256').update(await fs.readFile(freshPath)).digest('hex');
 
     const firstForceEmpty = await runCLI(
       ['fsm', 'remove', 'fresh', '--change', 'change-a', '--force', '--json'],
@@ -476,7 +478,7 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     };
     expect(firstPayload.status[0].code).toBe('fsm_confirmation_required');
     expect(firstPayload.references).toEqual([]);
-    await expect(fs.access(freshPath)).resolves.toBeUndefined();
+    expect(createHash('sha256').update(await fs.readFile(freshPath)).digest('hex')).toBe(freshHashBefore);
 
     const retryEmpty = await runCLI(
       ['fsm', 'remove', 'fresh', '--change', 'change-a', '--force', '--json'],
@@ -490,15 +492,16 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
       { cwd }
     );
     const targetPath = path.join(changeDir, 'fsms', 'target.mmd');
-    await fs.writeFile(
-      path.join(otherDir, 'fsms', 'caller-1.mmd'),
-      [
-        '%% tspec-fsm: mode=full slug=caller-1 lifecycle=terminating',
-        'stateDiagram-v2',
-        '    [*] --> Ready : init / target.stop',
-        '    Ready --> [*] : done',
-      ].join('\n')
-    );
+    const targetHashBefore = createHash('sha256').update(await fs.readFile(targetPath)).digest('hex');
+    const caller1Path = path.join(otherDir, 'fsms', 'caller-1.mmd');
+    const caller1Content = [
+      '%% tspec-fsm: mode=full slug=caller-1 lifecycle=terminating',
+      'stateDiagram-v2',
+      '    [*] --> Ready : init / target.stop',
+      '    Ready --> [*] : done',
+    ].join('\n');
+    await fs.writeFile(caller1Path, caller1Content);
+    const caller1HashBefore = createHash('sha256').update(caller1Content).digest('hex');
 
     const firstForceRef = await runCLI(
       ['fsm', 'remove', 'target', '--change', 'change-a', '--force', '--json'],
@@ -506,30 +509,31 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     );
     expect(firstForceRef.exitCode).toBe(1);
     expect(JSON.parse(firstForceRef.stdout).references).toHaveLength(1);
+    expect(createHash('sha256').update(await fs.readFile(targetPath)).digest('hex')).toBe(targetHashBefore);
 
-    await fs.writeFile(
-      path.join(otherDir, 'fsms', 'caller-2.mmd'),
-      [
-        '%% tspec-fsm: mode=full slug=caller-2 lifecycle=terminating',
-        'stateDiagram-v2',
-        '    [*] --> Ready : init / target.stop',
-        '    Ready --> [*] : done',
-      ].join('\n')
-    );
+    const caller2Path = path.join(otherDir, 'fsms', 'caller-2.mmd');
+    const caller2Content = [
+      '%% tspec-fsm: mode=full slug=caller-2 lifecycle=terminating',
+      'stateDiagram-v2',
+      '    [*] --> Ready : init / target.stop',
+      '    Ready --> [*] : done',
+    ].join('\n');
+    await fs.writeFile(caller2Path, caller2Content);
+    const caller2HashBefore = createHash('sha256').update(caller2Content).digest('hex');
     const staleForce = await runCLI(
       ['fsm', 'remove', 'target', '--change', 'change-a', '--force', '--json'],
       { cwd }
     );
     expect(staleForce.exitCode).toBe(1);
     expect(JSON.parse(staleForce.stdout).references).toHaveLength(2);
-    await expect(fs.access(targetPath)).resolves.toBeUndefined();
+    expect(createHash('sha256').update(await fs.readFile(targetPath)).digest('hex')).toBe(targetHashBefore);
 
     const nonForceRetry = await runCLI(
       ['fsm', 'remove', 'target', '--change', 'change-a', '--json'],
       { cwd }
     );
     expect(nonForceRetry.exitCode).toBe(1);
-    await expect(fs.access(targetPath)).resolves.toBeUndefined();
+    expect(createHash('sha256').update(await fs.readFile(targetPath)).digest('hex')).toBe(targetHashBefore);
 
     const finalForce = await runCLI(
       ['fsm', 'remove', 'target', '--change', 'change-a', '--force', '--json'],
@@ -537,6 +541,8 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     );
     expect(finalForce.exitCode, finalForce.stdout + finalForce.stderr).toBe(0);
     await expect(fs.access(targetPath)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(createHash('sha256').update(await fs.readFile(caller1Path)).digest('hex')).toBe(caller1HashBefore);
+    expect(createHash('sha256').update(await fs.readFile(caller2Path)).digest('hex')).toBe(caller2HashBefore);
   });
 
   it('skips delete confirmation when removing one branch of a shared event and triggers it on state deletion', async () => {
@@ -594,5 +600,65 @@ describe('tspec fsm write CLI (create, edit, remove, rename)', () => {
     );
     expect(stateConfirmed.exitCode, stateConfirmed.stdout + stateConfirmed.stderr).toBe(0);
     expect(JSON.parse(stateConfirmed.stdout).removedStates).toEqual(['Busy']);
+  });
+
+  it('invalidates edit --force confirmation when removedEvents or source content changes and preserves file hash on rejection', async () => {
+    await runCLI(
+      ['fsm', 'create', 'guarded', '--change', 'change-a', '--lifecycle', 'terminating', '--body', VALID_BODY, '--json'],
+      { cwd }
+    );
+    const guardedPath = path.join(changeDir, 'fsms', 'guarded.mmd');
+    const hashBefore = createHash('sha256').update(await fs.readFile(guardedPath)).digest('hex');
+
+    const dropOnlyStop = [
+      'stateDiagram-v2',
+      '    state "Idle" as Idle',
+      '    state "Active" as Active',
+      '    [*] --> Idle : begin',
+      '    Idle --> Active : activate',
+      '    Active --> [*] : halt',
+    ].join('\n');
+    const dropActivateAndStop = [
+      'stateDiagram-v2',
+      '    state "Idle" as Idle',
+      '    [*] --> Idle : begin',
+      '    Idle --> [*] : halt',
+    ].join('\n');
+
+    const firstForceA = await runCLI(
+      ['fsm', 'edit', 'guarded', '--change', 'change-a', '--body', dropOnlyStop, '--force', '--json'],
+      { cwd }
+    );
+    expect(firstForceA.exitCode).toBe(1);
+    expect(JSON.parse(firstForceA.stdout).status[0].code).toBe('fsm_confirmation_required');
+    expect(createHash('sha256').update(await fs.readFile(guardedPath)).digest('hex')).toBe(hashBefore);
+
+    const changedRemovalSet = await runCLI(
+      ['fsm', 'edit', 'guarded', '--change', 'change-a', '--body', dropActivateAndStop, '--force', '--json'],
+      { cwd }
+    );
+    expect(changedRemovalSet.exitCode).toBe(1);
+    expect(JSON.parse(changedRemovalSet.stdout).status[0].code).toBe('fsm_confirmation_required');
+    expect(createHash('sha256').update(await fs.readFile(guardedPath)).digest('hex')).toBe(hashBefore);
+
+    const updatedSource = (await fs.readFile(guardedPath, 'utf-8')).replace('Idle --> Active : activate', 'Idle --> Active : beginWork');
+    await fs.writeFile(guardedPath, updatedSource, 'utf-8');
+    const updatedSourceHash = createHash('sha256').update(updatedSource).digest('hex');
+
+    const staleSourceForce = await runCLI(
+      ['fsm', 'edit', 'guarded', '--change', 'change-a', '--body', dropActivateAndStop, '--force', '--json'],
+      { cwd }
+    );
+    expect(staleSourceForce.exitCode).toBe(1);
+    expect(JSON.parse(staleSourceForce.stdout).status[0].code).toBe('fsm_confirmation_required');
+    expect(createHash('sha256').update(await fs.readFile(guardedPath)).digest('hex')).toBe(updatedSourceHash);
+
+    const confirmedRetry = await runCLI(
+      ['fsm', 'edit', 'guarded', '--change', 'change-a', '--body', dropActivateAndStop, '--force', '--json'],
+      { cwd }
+    );
+    expect(confirmedRetry.exitCode, confirmedRetry.stdout + confirmedRetry.stderr).toBe(0);
+    expect(JSON.parse(confirmedRetry.stdout).removedEvents).toEqual(['beginWork', 'stop']);
+    expect(createHash('sha256').update(await fs.readFile(guardedPath)).digest('hex')).not.toBe(updatedSourceHash);
   });
 });
