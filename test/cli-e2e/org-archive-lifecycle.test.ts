@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   ORG_TASK_GRAPH_FILENAME,
+  ORG_TASK_GRAPH_FORMAT_VERSION,
   computeOrgTaskSourceSha256,
   resolveOrgTaskGraphPaths,
   validatePersistedOrgTaskGraph,
@@ -120,6 +121,11 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
 
     const meta = await fs.readFile(path.join(changeDir, '.tspec.yaml'), 'utf-8');
     expect(meta).toContain('schema: custom-org');
+    await fs.writeFile(
+      path.join(changeDir, '.tspec.yaml'),
+      meta.replace(/^state: planning$/m, 'state: active'),
+      'utf-8'
+    );
 
     await fs.writeFile(
       path.join(changeDir, 'proposal.org'),
@@ -182,7 +188,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       '\uFEFF' + [
         '#+TITLE: Tasks',
         '#+TSPEC_TASK_MODEL: workflow-v1',
-        '#+TODO: TODO DOING | DONE CANCELLED',
+        '#+TODO: TODO DOING VERIFY | DONE CANCELLED',
         '',
         '* TODO Implementation',
         ':PROPERTIES:',
@@ -209,6 +215,8 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         'Implement session revocation endpoint and tests.',
         '--criteria',
         'Unit and CLI tests pass.',
+        '--driver',
+        'plain',
       ],
       nestedCwd,
       env
@@ -229,16 +237,16 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(JSON.parse(statusRes.stdout).schemaName).toBe('custom-org');
 
     const applyInstr = await runCLI(
-      ['instructions', 'apply', '--change', 'org-life', '--store', 'org-store', '--json'],
+      ['instructions', 'apply', '--change', 'org-life', '--store', 'org-store', '--detail', 'orgTaskPath', '--json'],
       { cwd: nestedCwd, env }
     );
     expect(applyInstr.exitCode, applyInstr.stdout + applyInstr.stderr).toBe(0);
     const applyJson = JSON.parse(applyInstr.stdout);
     expect(applyJson.schemaName).toBe('custom-org');
-    expect(applyJson.orgTaskPath).toContain('tasks.org');
+    expect(applyJson.detail.value).toContain('tasks.org');
 
     const validateRes = await runCLI(
-      ['validate', 'org-life', '--store', 'org-store', '--strict', '--json'],
+      ['change', 'validate', 'org-life', '--store', 'org-store', '--strict', '--json'],
       { cwd: nestedCwd, env }
     );
     expect(validateRes.exitCode, validateRes.stdout + validateRes.stderr).toBe(0);
@@ -282,14 +290,19 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         )
       ).exitCode
     ).toBe(0);
-    expect(
-      (
-        await runCLI(
-          ['task', 'done', selector, '--change', 'org-life', '--store', 'org-store', '--json'],
-          { cwd: nestedCwd, env }
-        )
-      ).exitCode
-    ).toBe(0);
+    const submitAndAccept = async () => {
+      const submitted = await runCLI(
+        ['task', 'submit', selector, '--change', 'org-life', '--store', 'org-store', '--json'],
+        { cwd: nestedCwd, env }
+      );
+      expect(submitted.exitCode, submitted.stdout + submitted.stderr).toBe(0);
+      const accepted = await runCLI(
+        ['task', 'accept', selector, '--change', 'org-life', '--store', 'org-store', '--recorder', 'verifier-ext', '--json'],
+        { cwd: nestedCwd, env }
+      );
+      expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
+    };
+    await submitAndAccept();
 
     // Reopen reverts DONE -> TODO and invalidates archive readiness
     expect(
@@ -359,14 +372,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         )
       ).exitCode
     ).toBe(0);
-    expect(
-      (
-        await runCLI(
-          ['task', 'done', selector, '--change', 'org-life', '--store', 'org-store', '--json'],
-          { cwd: nestedCwd, env }
-        )
-      ).exitCode
-    ).toBe(0);
+    await submitAndAccept();
 
     const readyRes = await runCLI(
       ['task', 'ready', '--change', 'org-life', '--store', 'org-store', '--json'],
@@ -376,8 +382,8 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(JSON.parse(readyRes.stdout).ready).toBe(true);
 
     // List reports 1/1 completed tasks while active
-    const listRes = await runCLI(['list', '--store', 'org-store', '--json'], { cwd: nestedCwd, env });
-    expect(listRes.exitCode).toBe(0);
+    const listRes = await runCLI(['change', 'list', '--store', 'org-store', '--json'], { cwd: nestedCwd, env });
+    expect(listRes.exitCode, listRes.stdout + listRes.stderr).toBe(0);
     expect(JSON.parse(listRes.stdout).changes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -544,7 +550,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     );
     await fs.writeFile(
       path.join(retireDir, 'tasks.org'),
-      '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n\n* TODO Verify legacy removal\n:PROPERTIES:\n:ID: t1\n:END:\n** Criteria\nDone.\n',
+      '#+TITLE: Tasks\n#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING VERIFY | DONE CANCELLED\n\n* TODO Verify legacy removal\n:PROPERTIES:\n:ID: t1\n:DRIVER: plain\n:END:\n** Criteria\nDone.\n',
       'utf-8'
     );
     expect(
@@ -576,7 +582,15 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     ).toBe(0);
     expect(
       (
-        await runCLI(['task', 'done', 'id:t1', '--change', 'retire-legacy', '--json'], {
+        await runCLI(['task', 'submit', 'id:t1', '--change', 'retire-legacy', '--json'], {
+          cwd: projectDir,
+          env,
+        })
+      ).exitCode
+    ).toBe(0);
+    expect(
+      (
+        await runCLI(['task', 'accept', 'id:t1', '--change', 'retire-legacy', '--recorder', 'verifier-ext', '--json'], {
           cwd: projectDir,
           env,
         })
@@ -709,7 +723,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         '#+TITLE: Leaf Tasks',
         '#+STARTUP: num',
         '#+TSPEC_TASK_MODEL: workflow-v1',
-        '#+TODO: TODO DOING | DONE CANCELLED',
+        '#+TODO: TODO DOING VERIFY | DONE CANCELLED',
         '',
         '* TODO Parent Scope',
         ':PROPERTIES:',
@@ -718,6 +732,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         '** DOING Verified Child',
         ':PROPERTIES:',
         ':ID: leaf-1',
+        ':DRIVER: plain',
         ':END:',
         '*** Criteria',
         '- Criterion one',
@@ -755,7 +770,8 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         ])
       ).exitCode
     ).toBe(0);
-    expect((await run(['task', 'done', 'id:leaf-1', '--change', 'leaf-cancel-gate', '--json'])).exitCode).toBe(0);
+    expect((await run(['task', 'submit', 'id:leaf-1', '--change', 'leaf-cancel-gate', '--json'])).exitCode).toBe(0);
+    expect((await run(['task', 'accept', 'id:leaf-1', '--change', 'leaf-cancel-gate', '--recorder', 'verifier-ext', '--json'])).exitCode).toBe(0);
 
     // Cancel leaf-2 -> parent-scope closes because DONE and CANCELLED both settle; the cancelled
     // leaf is not content-delivered, but the parent entry gate is satisfied for downstream work.
@@ -780,7 +796,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       sourceSha256: blockedSha,
     }).graphPath;
     const preArchiveGraph = JSON.parse(await fs.readFile(blockedGraphPath, 'utf-8'));
-    expect(preArchiveGraph.formatVersion).toBe(1);
+    expect(preArchiveGraph.formatVersion).toBe(ORG_TASK_GRAPH_FORMAT_VERSION);
     await fs.rm(blockedGraphPath);
 
     const beforeCheckBytes = await fs.readFile(blockedTasksPath);
@@ -813,7 +829,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const blockedGraph = JSON.parse(
       await fs.readFile(blockedGraphPath, 'utf-8')
     );
-    expect(blockedGraph.formatVersion).toBe(1);
+    expect(blockedGraph.formatVersion).toBe(ORG_TASK_GRAPH_FORMAT_VERSION);
     expect(
       blockedGraph.nodes.find((node: { taskId: string }) => node.taskId === 'parent-scope')?.delivery
     ).toMatchObject({ closed: true, delivered: false });
@@ -897,7 +913,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         '#+TITLE: Pass Parent Tasks',
         '#+STARTUP: num',
         '#+TSPEC_TASK_MODEL: workflow-v1',
-        '#+TODO: TODO DOING | DONE CANCELLED',
+        '#+TODO: TODO DOING VERIFY | DONE CANCELLED',
         '',
         '* TODO Parent Container',
         ':PROPERTIES:',
@@ -906,12 +922,14 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         '** DOING Leaf A',
         ':PROPERTIES:',
         ':ID: a-1',
+        ':DRIVER: plain',
         ':END:',
         '*** Criteria',
         '- Criterion A',
         '** DOING Leaf B',
         ':PROPERTIES:',
         ':ID: b-1',
+        ':DRIVER: plain',
         ':END:',
         '*** Criteria',
         '- Criterion B',
@@ -919,6 +937,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         ':PROPERTIES:',
         ':ID: c-1',
         ':DEPENDS_ON: p-1',
+        ':DRIVER: plain',
         ':END:',
         '** Criteria',
         '- Criterion C',
@@ -950,7 +969,10 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
         ).toBe(0);
       }
       expect(
-        (await run(['task', 'done', `id:${id}`, '--change', 'leaf-parent-pass', '--json'])).exitCode
+        (await run(['task', 'submit', `id:${id}`, '--change', 'leaf-parent-pass', '--json'])).exitCode
+      ).toBe(0);
+      expect(
+        (await run(['task', 'accept', `id:${id}`, '--change', 'leaf-parent-pass', '--recorder', 'verifier-ext', '--json'])).exitCode
       ).toBe(0);
     }
 
@@ -1036,7 +1058,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
           '#+TITLE: Cross-Platform Gate Tasks',
           '#+STARTUP: num',
           '#+TSPEC_TASK_MODEL: workflow-v1',
-          '#+TODO: TODO DOING | DONE CANCELLED',
+          '#+TODO: TODO DOING VERIFY | DONE CANCELLED',
           '',
           '* TODO Primary Scope',
           ':PROPERTIES:',
@@ -1045,6 +1067,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
           '** TODO Core Leaf',
           ':PROPERTIES:',
           ':ID: a1',
+          ':DRIVER: plain',
           ':END:',
           '*** Criteria',
           '- Core passes v1',
@@ -1052,6 +1075,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
           ':PROPERTIES:',
           ':ID: b1',
           ':DEPENDS_ON: p1',
+          ':DRIVER: plain',
           ':END:',
           '** Criteria',
           '- Downstream passes',
@@ -1140,9 +1164,14 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(Buffer.compare(await fs.readFile(tasksPath), afterStart.sourceBytes)).toBe(0);
     await assertPersistedState();
 
+    const finishTask = async (selector: string) => {
+      expect((await runTask(['submit', selector])).exitCode).toBe(0);
+      expect((await runTask(['accept', selector, '--recorder', 'verifier-ext'])).exitCode).toBe(0);
+    };
+
     // 2. Evidence -> done -> reopen -> downstream blocked -> fresh pass recovery -> reopen --continue.
     expect((await runTask(['evidence', 'id:a1', '--result', 'pass', '--body', 'Pass v1'])).exitCode).toBe(0);
-    expect((await runTask(['done', 'id:a1'])).exitCode).toBe(0);
+    await finishTask('id:a1');
     await assertPersistedState((g) => {
       expect(g.nodes.find((n) => n.taskId === 'p1')?.delivery.delivered).toBe(true);
       expect(g.nodes.find((n) => n.taskId === 'b1')?.entry.ready).toBe(true);
@@ -1161,7 +1190,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
 
     expect((await runTask(['start', 'id:a1'])).exitCode).toBe(0);
     expect((await runTask(['evidence', 'id:a1', '--result', 'pass', '--body', 'Recovered pass v1'])).exitCode).toBe(0);
-    expect((await runTask(['done', 'id:a1'])).exitCode).toBe(0);
+    await finishTask('id:a1');
     await assertPersistedState((g) => {
       expect(g.nodes.find((n) => n.taskId === 'b1')?.entry.ready).toBe(true);
     });
@@ -1173,15 +1202,15 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       expect(g.nodes.find((n) => n.taskId === 'b1')?.entry.ready).toBe(false);
     });
     expect((await runTask(['evidence', 'id:a1', '--result', 'pass', '--body', 'Pass after continue'])).exitCode).toBe(0);
-    expect((await runTask(['done', 'id:a1'])).exitCode).toBe(0);
+    await finishTask('id:a1');
 
     expect((await runTask(['start', 'id:b1'])).exitCode).toBe(0);
     expect((await runTask(['evidence', 'id:b1', '--result', 'pass', '--body', 'Downstream verified'])).exitCode).toBe(0);
-    expect((await runTask(['done', 'id:b1'])).exitCode).toBe(0);
+    await finishTask('id:b1');
 
     // 3. Stale evidence invalidation blocks ready & default archive until fresh pass.
     await runConfirmedTaskMutation(
-      ['task', 'edit', 'id:a1', '--change', 'xplat-gate', '--store', 'ext-store', '--criteria', '- Core passes v2'],
+      ['task', 'edit', 'id:a1', '--change', 'xplat-gate', '--store', 'ext-store', '--criteria', '- Core passes v2', '--force'],
       nestedCwd,
       env
     );
@@ -1234,7 +1263,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       sourceSha256: computeOrgTaskSourceSha256(stableSourceBytes),
     }).graphPath;
     await fs.rm(cachedGraphPath);
-    expect((await runTask(['next'])).exitCode).toBe(0);
+    expect((await runTask(['ready'])).exitCode).toBe(0);
     await assertPersistedState();
     expect(Buffer.compare(await fs.readFile(tasksPath), stableSourceBytes)).toBe(0);
 
@@ -1302,15 +1331,18 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
           '#+TITLE: Abort Gate Tasks',
           '#+STARTUP: num',
           '#+TSPEC_TASK_MODEL: workflow-v1',
-          '#+TODO: TODO DOING WAITING | DONE CANCELLED ABORTED',
+          '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
           '',
           '* TODO Delivered branch',
           ':PROPERTIES:',
           ':ID: p-done',
+          ':HANDLE: p-done',
           ':END:',
           '** TODO Ship API',
           ':PROPERTIES:',
           ':ID: l-done',
+          ':HANDLE: l-done',
+          ':DRIVER: plain',
           ':END:',
           '*** Criteria',
           '- API ships',
@@ -1318,10 +1350,12 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
           '* TODO Failed branch',
           ':PROPERTIES:',
           ':ID: p-failed',
+          ':HANDLE: p-failed',
           ':END:',
           '** TODO Ship worker',
           ':PROPERTIES:',
           ':ID: l-abort',
+          ':HANDLE: l-abort',
           ':END:',
           '*** Criteria',
           '- Worker ships',
@@ -1329,7 +1363,9 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
           '* TODO Downstream',
           ':PROPERTIES:',
           ':ID: l-downstream',
+          ':HANDLE: l-downstream',
           ':DEPENDS_ON: l-abort',
+          ':DRIVER: plain',
           ':END:',
           '*** Criteria',
           '- Downstream ships',
@@ -1378,7 +1414,8 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     // 1. A delivered branch closes normally while the other branch is still open.
     expect((await runTask(['start', 'id:l-done'])).exitCode).toBe(0);
     expect((await runTask(['evidence', 'id:l-done', '--result', 'pass', '--body', 'API shipped'])).exitCode).toBe(0);
-    expect((await runTask(['done', 'id:l-done'])).exitCode).toBe(0);
+    expect((await runTask(['submit', 'id:l-done'])).exitCode).toBe(0);
+    expect((await runTask(['accept', 'id:l-done', '--recorder', 'verifier-ext'])).exitCode).toBe(0);
     await assertGraph((graph) => {
       expect(graph.nodes.find((node) => node.taskId === 'p-done')).toMatchObject({
         state: 'DONE',
@@ -1419,26 +1456,28 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       );
     });
 
-    const abortedGraphJson = await runCLI(
-      ['task', 'graph', '--change', 'abort-gate', '--store', 'abort-store', '--json'],
+    const abortedTreeJson = await runCLI(
+      ['task', 'tree', '--change', 'abort-gate', '--store', 'abort-store', '--depth', '99', '--json'],
       { cwd: nestedCwd, env }
     );
-    expect(abortedGraphJson.exitCode, abortedGraphJson.stdout + abortedGraphJson.stderr).toBe(0);
-    const abortedProjection = JSON.parse(abortedGraphJson.stdout).graph;
+    expect(abortedTreeJson.exitCode, abortedTreeJson.stdout + abortedTreeJson.stderr).toBe(0);
+    const abortedTreeNodes = (JSON.parse(abortedTreeJson.stdout).nodes as Array<Record<string, unknown>>).flatMap(
+      (node) => [node, ...((node.children as Array<Record<string, unknown>> | undefined) ?? [])]
+    );
     expect(
-      abortedProjection.nodes.find((node: { id: string }) => node.id === 'p-failed')
-    ).toMatchObject({ materializedState: 'WAITING', staleStates: false });
+      abortedTreeNodes.find((node) => node.handle === 'p-failed')
+    ).toMatchObject({ state: 'WAITING' });
     expect(
-      abortedProjection.nodes.find((node: { id: string }) => node.id === 'l-abort')
-    ).toMatchObject({ materializedState: 'ABORTED', staleStates: false });
+      abortedTreeNodes.find((node) => node.handle === 'l-abort')
+    ).toMatchObject({ state: 'ABORTED' });
 
-    const abortedGraphText = await runCLI(
-      ['task', 'graph', '--change', 'abort-gate', '--store', 'abort-store'],
+    const abortedTreeText = await runCLI(
+      ['task', 'tree', '--change', 'abort-gate', '--store', 'abort-store', '--depth', '99'],
       { cwd: nestedCwd, env }
     );
-    expect(abortedGraphText.exitCode, abortedGraphText.stdout + abortedGraphText.stderr).toBe(0);
-    expect(abortedGraphText.stdout).toContain('WAITING');
-    expect(abortedGraphText.stdout).toContain('ABORTED');
+    expect(abortedTreeText.exitCode, abortedTreeText.stdout + abortedTreeText.stderr).toBe(0);
+    expect(abortedTreeText.stdout).toContain('WAITING');
+    expect(abortedTreeText.stdout).toContain('ABORTED');
 
     // 3. task ready and default archive agree that the aborted subtree blocks.
     const blockedReady = await runTask(['ready']);
@@ -1509,7 +1548,8 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
       (await runTask(['evidence', 'id:l-downstream', '--result', 'pass', '--body', 'Downstream verified']))
         .exitCode
     ).toBe(0);
-    expect((await runTask(['done', 'id:l-downstream'])).exitCode).toBe(0);
+    expect((await runTask(['submit', 'id:l-downstream'])).exitCode).toBe(0);
+    expect((await runTask(['accept', 'id:l-downstream', '--recorder', 'verifier-ext'])).exitCode).toBe(0);
 
     const finalReady = await runTask(['ready']);
     expect(finalReady.exitCode, finalReady.stdout + finalReady.stderr).toBe(0);

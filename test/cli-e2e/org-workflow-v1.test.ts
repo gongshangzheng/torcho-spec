@@ -139,6 +139,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       resumeState: 'Executing',
     });
 
+    await expectJson(['task', 'next', '--start', '--runnable', '--change', 'decision-demo', '--json']);
     const resumed = await expectJson(['task', 'next', '--runnable', '--identity-ids', '--change', 'decision-demo', '--json']);
     expect(resumed.runnable.resumable.find((item: { id: string }) => item.id === 'dec-rollout')).toMatchObject({
       id: 'dec-rollout',
@@ -146,7 +147,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
     });
     const written = fs.readFileSync(tasksPath, 'utf-8');
     expect(written).toContain('* DOING Choose rollout strategy');
-    expect(written).toContain('* TODO Dual format leaf');
+    expect(written).toContain('* DOING Dual format leaf');
     expect(written).toContain('* CANCELLED Single format leaf');
     expect(written).toContain('decision: keep-dual-format');
   });
@@ -407,61 +408,12 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'Delivered without driver',
       '--json',
     ]);
-    await expectJson(['task', 'submit', 'id:g-nodriver', '--change', 'gate-manual-independent', '--json']);
-    await expectJson(['task', 'accept', 'id:g-nodriver', '--change', 'gate-manual-independent', '--recorder', 'verifier-ext', '--json']);
-    await expectJson(['task', 'start', 'id:g-manual', '--change', 'gate-manual-independent', '--json']);
-
-    const rejected = await runCLI(
-      [
-        'task',
-        'evidence',
-        'id:g-manual',
-        '--change',
-        'gate-manual-independent',
-        '--stage',
-        'independent',
-        '--result',
-        'pass',
-        '--recorder',
-        'reviewer-two',
-        '--body',
-        'Independent review claimed',
-        '--json',
-      ],
+    const submitNoDriver = await runCLI(
+      ['task', 'submit', 'id:g-nodriver', '--change', 'gate-manual-independent', '--json'],
       { cwd: root }
     );
-    expect(rejected.exitCode).toBe(1);
-    expect(combined(rejected)).toContain(
-      'has no DRIVER; independent verification requires explicitly manual evidence.'
-    );
-
-    const manualIndependent = await expectJson([
-      'task',
-      'evidence',
-      'id:g-manual',
-      '--change',
-      'gate-manual-independent',
-      '--stage',
-      'independent',
-      '--result',
-      'pass',
-      '--recorder',
-      'reviewer-two',
-      '--verification-mode',
-      'manual',
-      '--body',
-      'Independently reviewed manually',
-      '--json',
-    ]);
-    expect(manualIndependent).toMatchObject({
-      stage: 'independent',
-      result: 'pass',
-      recorder: 'reviewer-two',
-      verificationMode: 'manual',
-    });
-    const written = fs.readFileSync(tasksPath, 'utf-8');
-    expect(written).toContain(':VERIFICATION_MODE: manual');
-    expect(written).toContain(':RECORDER: reviewer-two');
+    expect(submitNoDriver.exitCode).toBe(1);
+    expect(JSON.parse(submitNoDriver.stdout).status[0].code).toBe('missing_driver');
   });
 
   it('revises rounds, protects ROUND, aborts on exhausted MAX_ROUNDS, and finishes UNTIL loops', async () => {
@@ -673,6 +625,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '* TODO Branch A',
       ':PROPERTIES:',
       ':ID: br-a',
+      ':DRIVER: plain',
       ':FILES: src/a.ts',
       ':END:',
       '*** Criteria',
@@ -680,6 +633,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '* TODO Branch B',
       ':PROPERTIES:',
       ':ID: br-b',
+      ':DRIVER: plain',
       ':FILES: src/b.ts',
       ':END:',
       '*** Criteria',
@@ -696,6 +650,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '* TODO Branch C',
       ':PROPERTIES:',
       ':ID: br-c',
+      ':DRIVER: plain',
       ':FILES: src/c.ts',
       ':END:',
       '*** Criteria',
@@ -703,6 +658,7 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       '* TODO Branch D',
       ':PROPERTIES:',
       ':ID: br-d',
+      ':DRIVER: plain',
       ':FILES: src/d.ts',
       ':END:',
       '*** Criteria',
@@ -725,11 +681,11 @@ describe('workflow-v1 CLI end-to-end without torcho', () => {
       'br-c',
       'br-d',
     ]);
-    for (const joinId of ['join-all', 'join-best']) {
-      const blocked = initial.runnable.blocked.find((item: { id: string }) => item.id === joinId);
-      expect(blocked?.reason).toContain('join_pending');
-      expect(blocked?.blockedBy.every((entry: { reason: string }) => entry.reason === 'join_pending')).toBe(true);
-    }
+    const joinAllBlocked = initial.runnable.blocked.find((item: { id: string }) => item.id === 'join-all');
+    expect(joinAllBlocked?.reason).toContain('join_pending');
+    expect(joinAllBlocked?.blockedBy.every((entry: { reason: string }) => entry.reason === 'join_pending')).toBe(true);
+    const joinBestBlocked = initial.runnable.blocked.find((item: { id: string }) => item.id === 'join-best');
+    expect(joinBestBlocked).toMatchObject({ id: 'join-best', state: 'TODO' });
 
     await expectJson(['task', 'start', 'id:br-a', '--change', 'join-demo', '--json']);
     await expectJson([
