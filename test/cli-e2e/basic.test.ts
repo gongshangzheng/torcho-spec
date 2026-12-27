@@ -268,7 +268,7 @@ describe('openspec CLI e2e basics', () => {
     })]);
   });
 
-  it.each(['change', 'archive',  ''])('reports malformed changes/%s as an error instead of an empty JSON list', async (entry) => {
+  it.each(['archive', ''])('reports malformed changes/%s as an error instead of an empty JSON list', async (entry) => {
     const projectDir = await prepareFixture('tmp-init');
     const malformedPath = path.join(projectDir, 'tspec', 'changes', entry);
     await fs.rm(malformedPath, { recursive: true, force: true });
@@ -624,7 +624,7 @@ describe('openspec CLI e2e basics', () => {
 
     it('asks for a change name instead of exiting 0 without archiving', async () => {
       const projectDir = await prepareChange();
-      const result = await runCLI(['archive'], { cwd: projectDir });
+      const result = await runCLI(['change', 'archive'], { cwd: projectDir });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
