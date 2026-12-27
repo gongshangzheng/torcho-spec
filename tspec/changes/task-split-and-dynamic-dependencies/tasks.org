@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* VERIFY 统一任务引用与动态标签求值
+* DONE 统一任务引用与动态标签求值
 :PROPERTIES:
 :ID: ce61f085-b440-4c3f-a4a2-120bf92a5048
 :HANDLE: unified-task-references-dynamic-tags
@@ -35,6 +35,25 @@
 :RECORDED_AT: 2026-12-25T16:38:02.910Z
 :END:
 At 1924593d, direct and tag dependency declarations are evaluated together, tag membership changes alter readiness, parent UUID membership is deduplicated, empty tags block instead of falsely satisfying, and direct-plus-tag cycles are rejected. test/commands/org-task-dynamic-dependencies.test.ts, test/core/org-task-execution.test.ts, and test/core/org-task-editor.test.ts passed in a 3-file 104-test run; split and member-edit leaves remain TODO.
+*** [PASS] 2026-12-27T01:58:34.945Z Independent verifier (batch-a-verifier) pass on 72efecbe
+:PROPERTIES:
+:ID: 3b475bf9-fcc7-4aaa-8d36-a4a498283248
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 62d57491477c1c442606bc90f1b91f4c9d4e73fb90b9968859663fb1fc5bce72
+:RECORDED_AT: 2026-12-27T01:58:34.945Z
+:END:
+Independent verification by batch-a-verifier on main 72efecbe. Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). ~node bin/tspec.js change validate task-split-and-dynamic-dependencies --strict --no-cache~ valid (exit 0). Targeted vitest results (5 files, 112/112 passed): ~test/commands/org-task-dynamic-dependencies.test.ts~ 1/1 passed, ~test/commands/org-task-dynamic-archive-readiness.test.ts~ 1/1 passed, ~test/core/org-task-dependencies.test.ts~ 6/6 passed, ~test/core/org-task-execution.test.ts~ 27/27 passed, ~test/core/org-task-editor.test.ts~ 77/77 passed. Verified both Criteria (entry and entry-2) against landed code (~src/core/org-task-dependencies.ts~, ~src/core/org-task-execution.ts~, ~src/core/org-task-graph.ts~, ~src/core/org-task-editor.ts~): dynamic tag reevaluation across before/executing/done states, parent UUID deduplication and subtree delivery, empty_tag blocking without false satisfaction, hidden-member projection (~visibleMemberIds~ and ~hasHiddenMembers~ preventing visible closure from satisfying hidden members), and direct/tag/parent-child/combined cycle rejection with ~dependency_cycle~ diagnostics.
+*** [PASS] 2026-12-27T01:58:35.575Z Accepted by batch-a-verifier
+:PROPERTIES:
+:ID: d7c3e74f-69ce-4c86-8663-12605831e17d
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 62d57491477c1c442606bc90f1b91f4c9d4e73fb90b9968859663fb1fc5bce72
+:RECORDED_AT: 2026-12-27T01:58:35.575Z
+:RECORDER: batch-a-verifier
+:END:
+Accepted by batch-a-verifier after independent verification.
 
 * TODO 在统一写入入口检查影响与强制边界
 :PROPERTIES:

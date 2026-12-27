@@ -22,6 +22,15 @@
 :RECORDED_AT: 2026-12-25T16:38:02.255Z
 :END:
 At 1924593d, review_contract validation requires Proposal Intent Scope Permissions Requested and Acceptance, checks requirement_refs against planning-root requirement records and versions, rejects scenario-less Constraints and unknown sections, requires Approach in Design, and leaves ordinary Changes optional. test/core/validation/review-decisions.test.ts and test/core/templates/review-template-guidance.test.ts passed with test/core/specs-apply-org.test.ts in a 3-file 40-test run.
+*** [FAIL] 2026-12-27T01:58:34.408Z Independent verifier (batch-a-verifier) fail on 72efecbe: review-decisions.test.ts 2/7 failed
+:PROPERTIES:
+:ID: 05f01534-7a15-49b1-9da8-7cf7ea8c9f89
+:SLUG: record-2
+:RESULT: fail
+:CRITERIA_SHA256: 916f62bb690b54babbb441fdc966d56d399c5a5d25a451939346d6b5bd578515
+:RECORDED_AT: 2026-12-27T01:58:34.408Z
+:END:
+Independent verification by batch-a-verifier on main 72efecbe. Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). ~node bin/tspec.js change validate human-decision-authorization-contract --strict --no-cache~ valid (exit 0). Targeted vitest results: ~test/core/templates/review-template-guidance.test.ts~ 17/17 passed, ~test/core/specs-apply-org.test.ts~ 16/16 passed, ~test/core/validation/review-decisions.test.ts~ 5/7 passed and 2/7 failed. Exact failures on 72efecbe: (1) line 233 "leaves an unconfirmed review-contract subject as structure-valid but reports malformed records" exited 1 instead of 0 because fixture line 99 emits an unmarked command warning from ~src/core/validation/org-markup.ts:159~ ("unmarked command ~tspec change~ in Org content; wrap it as ~tspec change~") introduced by commit d35a8397; (2) line 257 "reports expired confirmations as warnings on ordinary Changes" returned both that ~proposal.org~ line 19 warning and the expected ~decisions.yaml~ line 3 warning. Core review_contract validation checks in ~src/core/validation/validator.ts~ passed in the other two suites, and zero occurrences of the legacy Chinese Design section heading remain in src/ or schemas/. Left in VERIFY until ~test/core/validation/review-decisions.test.ts~ line 99 is updated on main and re-verified.
 * TODO 版本哈希与人工确认记录绑定
 :PROPERTIES:
 :ID: 140f7565-871d-4fa3-816c-66c6df550330

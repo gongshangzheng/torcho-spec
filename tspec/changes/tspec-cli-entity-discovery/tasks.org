@@ -99,6 +99,16 @@
 在定义源注册 ~spec diff~，对照 ~task-tree-and-cli-slimming~ 验证 ~Scenario: 从 Spec 域发现需求差异查询~，包括旧选项拒绝、短例与补全。
 
 使用通用生命周期服务的同一授权快照，对比默认表格、JSON 与 ~tspec change show <slug>~，验证 ~Scenario: 可启动叶与任务异常同时显示~、~Scenario: 摘要只列首要可见根因~ 和 ~Scenario: 未知启动数与正常等待分开展示~。核对四列表头、计数表尾、隐藏上游不计入余数、普通等待留空与未知值区别于零。
+** Evidences
+*** [FAIL] 2026-12-27T01:58:36.177Z Independent verifier (batch-a-verifier) fail on 72efecbe: unimplemented Criteria on main
+:PROPERTIES:
+:ID: 35c317da-250d-436b-a80b-9db3c9b3abb2
+:SLUG: record-1
+:RESULT: fail
+:CRITERIA_SHA256: fa7383a02d438c1b683669acba25ad9fffad04d9b49a73ef72938e61d670a521
+:RECORDED_AT: 2026-12-27T01:58:36.177Z
+:END:
+Independent verification by batch-a-verifier on main 72efecbe. Build and typecheck passed (~pnpm run build && pnpm exec tsc --noEmit~ exit 0). ~node bin/tspec.js change validate tspec-cli-entity-discovery --strict --no-cache~ valid (exit 0). ~test/cli/command-definitions.test.ts~ passed 10/10. However, multiple Criteria attached to 9009ff4a are unimplemented or incomplete in ~src/cli/command-definitions/registry.ts~ and runtime CLI on 72efecbe: (1) fsm, fsm-2, fsm-3: ~fsm create~, ~fsm edit~, ~fsm rename~, ~fsm remove~ (and ~--force~ deletion confirmation / event diagnostics) are not registered; only ~fsm list~ and ~fsm show~ exist. (2) entry: ~task batch~ is still registered (registry.ts:80), ~change cancel~ is not registered, and ~task create~ has no ~--input~ or ~--input-file~. (3) entry-2: ~task dependency~ and ~task tag~ subcommands do not exist; ~task split~ still uses ~--mode~, ~--into~, ~--redirect~ (registry.ts:71) instead of ~--input~ and ~--input-file~. (4) entry-3: ~task create~ and ~task edit~ still label ~--description~ and ~--criteria~ with ~<text>~ (registry.ts:66-67) instead of ~<org>~. (5) task-dispatch-properties: ~task property list/set/unset~ does not exist. (6) entry-4: ~automation show~ still declares ~--full~ (registry.ts:45, ~src/cli/commands/automation.ts:43~). (7) entry-5: ~archive~ remains a top-level command (registry.ts:31) rather than under the ~change~ domain. (8) entry-7: top-level ~status~ command is still registered (registry.ts:59) rather than retired. (9) entry-6 and entry-8: write-command count output and four-column summary table contracts are not verified by targeted tests on 72efecbe (~spec diff~ is registered at registry.ts:36 and ~change show --artifact~ exists). Left in VERIFY.
 
 * TODO 从命令定义源派生 shell 补全与 Skill 及模型面无裸 hc 静态校验
 :PROPERTIES:
