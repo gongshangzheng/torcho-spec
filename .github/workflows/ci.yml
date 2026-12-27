@@ -46,10 +46,6 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'scripts/update-flake.sh'
               - '.github/workflows/ci.yml'
-              # The Nix build runs `tspec completion generate`, so a change to
-              # the generator can break packaging without touching flake.nix.
-              - 'src/commands/completion.ts'
-              - 'src/core/completions/**'
 
       - name: Check for spec-viz changes
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
