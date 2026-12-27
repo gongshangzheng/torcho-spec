@@ -57,7 +57,6 @@
           };
 
           nativeBuildInputs = with final; [
-            installShellFiles
             nodejs_22
             npmHooks.npmInstallHook
             pnpmConfigHook
@@ -74,24 +73,9 @@
 
           dontNpmPrune = true;
 
-          # `tspec completion generate` renders a static command registry, so it
-          # needs no project and no network. Opting out of telemetry also disables
-          # the update check, keeping the build offline.
-          postInstall = final.lib.optionalString (final.stdenv.buildPlatform.canExecute final.stdenv.hostPlatform) ''
-            export TSPEC_TELEMETRY=0
-            completions=$(mktemp -d)
-            for shell in bash fish zsh; do
-              $out/bin/tspec completion generate "$shell" > "$completions/tspec.$shell"
-            done
-            installShellCompletion --cmd tspec \
-              --bash "$completions/tspec.bash" \
-              --fish "$completions/tspec.fish" \
-              --zsh "$completions/tspec.zsh"
-          '';
-
           meta = with final.lib; {
             description = "torcho-spec (tspec) - AI-native system for spec-driven development";
-            homepage = "https://github.com/Fission-AI/OpenSpec";
+            homepage = "https://github.com/gongshangzheng/torcho-spec";
             license = licenses.mit;
             maintainers = [ ];
             mainProgram = "tspec";
