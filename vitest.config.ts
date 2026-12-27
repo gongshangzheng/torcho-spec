@@ -53,7 +53,7 @@ export default defineConfig({
     // CLI child processes they spawn. Telemetry's own tests delete these vars
     // before asserting, so they are unaffected.
     env: {
-      OPENSPEC_TELEMETRY: '0',
+      TSPEC_TELEMETRY: '0',
       DO_NOT_TRACK: '1',
       HOME: testHome,
       USERPROFILE: testHome,
