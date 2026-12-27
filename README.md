@@ -34,12 +34,12 @@ Our philosophy:
   Follow <a href="https://x.com/0xTab">@0xTab on X</a> for updates · Join the <a href="https://discord.gg/YctCnvvshC">torcho-spec Discord</a> for help and questions.
 </p>
 
-<!-- TODO: Add GIF demo of /openspec-propose → /openspec-archive-change workflow -->
+<!-- TODO: Add GIF demo of /tspec proposal → archive workflow -->
 
 ## See it in action
 
 ```text
-You: /openspec-explore
+You: /tspec explore dark mode
 AI:  What would you like to explore?
 You: I want dark mode but I'm not sure how to do it cleanly.
 AI:  Let me look at your styling setup...
@@ -47,7 +47,7 @@ AI:  Let me look at your styling setup...
      with system-preference detection. No new dependencies. Scope it?
 You: Yes, let's do it.
 
-You: /openspec-propose add-dark-mode
+You: /tspec propose add-dark-mode
 AI:  Created tspec/changes/add-dark-mode/
      ✓ proposal.md — why we're doing this, what's changing
      ✓ specs/       — requirements and scenarios
@@ -55,7 +55,7 @@ AI:  Created tspec/changes/add-dark-mode/
      ✓ tasks.md     — implementation checklist
      Ready for implementation!
 
-You: /openspec-apply-change
+You: /tspec apply add-dark-mode
 AI:  Implementing tasks...
      ✓ 1.1 Add theme context provider
      ✓ 1.2 Create toggle component
@@ -63,7 +63,7 @@ AI:  Implementing tasks...
      ✓ 2.2 Wire up localStorage
      All tasks complete!
 
-You: /openspec-archive-change
+You: /tspec archive add-dark-mode
 AI:  Archived to tspec/changes/archive/2025-01-23-add-dark-mode/
      Specs updated. Ready for the next feature.
 ```
@@ -99,7 +99,7 @@ defaulting to the system preference.
 
 Your AI writes these; you review the plan before any code is written.
 
-torcho-spec is built with torcho-spec — browse this repo's live [specs](tspec/specs) and in-flight [changes](openspec/changes) for real examples at scale.
+torcho-spec is built with torcho-spec — browse this repo's live [specs](tspec/specs) and in-flight [changes](tspec/changes) for real examples at scale.
 
 </details>
 
@@ -161,12 +161,12 @@ tspec init
 
 Now talk to your AI:
 
-- **Not sure what to build yet?** Start with `/openspec-explore`, a no-stakes thinking partner that reads your code, weighs options, and shapes a plan before any code gets written. ([Quickstart](https://openspec.dev/docs/quickstart))
-- **Already know what you want?** Go straight to `/openspec-propose <what-you-want-to-build>`.
+- **Not sure what to build yet?** Ask `/tspec` to explore the idea — it reads your code, weighs options, and shapes a plan before any code gets written. ([Quickstart](https://openspec.dev/docs/quickstart))
+- **Already know what you want?** Ask `/tspec` to create a change with `tspec change new <name>`.
 
-Both are in the default profile. If you want the expanded workflow (`openspec-new-change`, `openspec-continue-change`, `openspec-ff-change`, `openspec-verify-change`, `openspec-bulk-archive-change`, `openspec-onboard`), select it with `tspec config profile` and apply with `tspec update`.
+`torcho-spec` installs a single minimal `tspec` skill that drives the `tspec` CLI (`tspec config profile` selects workflow profile defaults; apply with `tspec update`).
 
-These are skills. Most tools invoke them as `/openspec-propose` and Codex as `$openspec-propose`, or you can ask for the work in plain words. `tspec init` prints the right form for the tools you picked — see [Supported Tools](https://openspec.dev/docs/supported-tools). Coming from 1.x and its `/opsx:*` commands? See [Upgrade to 2.0](https://openspec.dev/docs/upgrade-to-2).
+Most tools invoke it as `/tspec` and Codex as `$tspec`, or you can ask for the work in plain words. `tspec init` prints the right form for the tools you picked — see [Supported Tools](https://openspec.dev/docs/supported-tools). Coming from 1.x and its `/opsx:*` commands? See [Upgrade to 2.0](https://openspec.dev/docs/upgrade-to-2).
 
 > [!NOTE]
 > Not sure if your tool is supported? [View the full list](https://openspec.dev/docs/supported-tools) – we support 30+ tools and growing.
