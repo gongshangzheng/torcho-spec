@@ -14,7 +14,12 @@ import {
   type RuntimeNodeGraphProjection,
   type WorktreeResearchBaseline,
 } from '../../src/core/research/research-graph-projection.js';
-import { validateResearchGraphsPayload } from '../../packages/spec-viz/src/contract/research.js';
+import {
+  createDefaultResearchViewState,
+  navigateResearchCrossGraph,
+  validateResearchGraphsPayload,
+} from '../../packages/spec-viz/src/contract/research.js';
+import { validateSnapshot } from '../../packages/spec-viz/src/contract/validate.js';
 
 const DOMAIN_ID = '11111111-1111-4111-8111-111111111111';
 const Q_ID = '22222222-2222-4222-8222-222222222222';
@@ -340,5 +345,184 @@ describe('research graph projection exposure in org-task-graph-serve', () => {
       expect(validated.value.graphs.knowledge.status).toBe('blocked');
       expect(JSON.stringify(validated.value)).not.toContain(HYP_ID);
     }
+  });
+
+  it('round-trips full audio, reuse-blocked, and runtime payload through GET /api/research and spec-viz contract validation', async () => {
+    const expId = '44444444-4444-4444-8444-444444444444';
+    const obsId = '55555555-5555-4555-8555-555555555555';
+    const concId = '66666666-6666-4666-8666-666666666666';
+    const judgmentId = '77777777-7777-4777-8777-777777777777';
+    const replacementConcId = '88888888-8888-4888-8888-888888888888';
+    const root = await makeRoot(true);
+    const org = [
+      `#+TYP_TODO: ${RESEARCH_TYP_TODO_VALUE}`,
+      `#+DOMAIN_ID: ${DOMAIN_ID}`,
+      '#+DOMAIN_VERSION: research-v1',
+      '#+DOMAIN_SCOPE: audio-attention',
+      '#+DOMAIN_READERS: owner,agent',
+      '',
+      '** QUESTION Does disabling cross-frame attention increase WER?',
+      ':PROPERTIES:',
+      `:ID: ${Q_ID}`,
+      `:DOMAIN_ID: ${DOMAIN_ID}`,
+      ':QUESTION: Does disabling cross-frame attention increase WER?',
+      ':METRIC_REF: wer',
+      ':STOP_CONDITION: sample threshold reached',
+      ':VERSION: 1',
+      ':SCOPE: synthetic-noisy-speech@2026-12',
+      ':READERS: owner,agent',
+      ':END:',
+      '',
+      '** HYP Cross-frame attention helps noisy speech',
+      ':PROPERTIES:',
+      `:ID: ${HYP_ID}`,
+      ':STATE: testing',
+      `:QUESTION: ${Q_ID}`,
+      ':AUTHOR_ID: agent@1',
+      ':SCOPE: synthetic-noisy-speech@2026-12',
+      ':READERS: owner,agent',
+      ':END:',
+      '',
+      '** EXP Audio attention ablation',
+      ':PROPERTIES:',
+      `:ID: ${expId}`,
+      ':STATE: planned',
+      `:HYP: ${HYP_ID}`,
+      ':AUTHOR_ID: agent@1',
+      ':VARIABLE: attention.cross_frame.enabled true -> false',
+      ':SCOPE: synthetic-noisy-speech@2026-12',
+      ':READERS: owner,agent',
+      ':END:',
+      '',
+      '** OBS Anomaly seed WER spike',
+      ':PROPERTIES:',
+      `:ID: ${obsId}`,
+      ':ATTR: anomaly',
+      ':AUTHOR_ID: agent@1',
+      ':SOURCE: artifact:audio-seed-run@v1',
+      ':OBSERVED_AT: 2026-12-23T00:00:00Z',
+      `:EXP: ${expId}`,
+      ':SCOPE: synthetic-noisy-speech@2026-12',
+      ':READERS: owner,agent',
+      ':END:',
+      '',
+      '** CONC Audio conclusion draft',
+      ':PROPERTIES:',
+      `:ID: ${concId}`,
+      `:HYP: ${HYP_ID}`,
+      `:FROM: ${expId}`,
+      ':AUTHOR_ID: agent@1',
+      ':SCOPE: synthetic-noisy-speech@2026-12',
+      ':READERS: owner,agent',
+      ':END:',
+      '',
+      '** JUDGMENT Acceptance judgment draft',
+      ':PROPERTIES:',
+      `:ID: ${judgmentId}`,
+      ':JUDGE_KIND: program',
+      ':JUDGE_ID: acceptance-verifier@1',
+      `:TARGET: ${concId}`,
+      `:EVIDENCE: ${expId}`,
+      ':SCOPE: synthetic-noisy-speech@2026-12',
+      ':READERS: owner,agent',
+      ':END:',
+      '',
+    ].join('\n');
+    const doc = parseReasoningDocument(org, 'tspec/research/audio.org');
+    const graph = validateReasoningGraph([doc]);
+    expect(graph.valid).toBe(true);
+
+    const baseline: WorktreeResearchBaseline = {
+      worktreeRoot: root,
+      baselineRef: 'rev-1',
+      domains: [doc.domain!],
+      referencedDomainIds: [DOMAIN_ID],
+      graph,
+      questionDagEdges: [{ from: DOMAIN_ID, to: Q_ID, kind: 'child' }],
+      bodyLinks: [
+        {
+          sourceId: concId,
+          targetId: 'criterion:task-reuse#c1',
+          kind: 'conc_criterion',
+          scope: ['synthetic-noisy-speech@2026-12'],
+          authorizationRef: 'conclusion.reuse',
+          authorized: true,
+          summary: 'Reuse criterion',
+        },
+        {
+          sourceId: judgmentId,
+          targetId: 'evidence:task-1#e1',
+          kind: 'judgment_evidence',
+          scope: ['synthetic-noisy-speech@2026-12'],
+          authorizationRef: 'research.read',
+          authorized: true,
+          summary: 'Evidence entry',
+        },
+      ],
+      expRuntimeLinks: [
+        {
+          expId,
+          runtimeNodeId: RUNTIME_NODE_ID,
+          scope: ['synthetic-noisy-speech@2026-12'],
+          authorizationRef: 'runtime.graph.read',
+        },
+      ],
+      conclusionReuse: [
+        {
+          concId,
+          targetVersion: '2026-12-v2',
+          authorizationRef: 'conclusion.reuse',
+          authorized: false,
+          adjudicator: 'owner',
+          replacementConcId,
+        },
+      ],
+    };
+
+    const server = await startOrgTaskGraphServer({
+      planningRoot: root,
+      changeNames: ['sample-change'],
+      initialChange: 'sample-change',
+      port: 0,
+      research: {
+        baseline,
+        reader: { readerId: 'agent', permissions: ['research.read', 'runtime.graph.read'], adjudicator: 'owner' },
+        runtimeSnapshot: buildRuntimeSnapshot(root),
+      },
+    });
+    runningServers.push(server);
+
+    const res = await getJson(server.port, '/api/research?open=question,knowledge,execution');
+    expect(res.status).toBe(200);
+    const validatedResearch = validateResearchGraphsPayload(res.body.research);
+    expect(validatedResearch.ok).toBe(true);
+    if (!validatedResearch.ok) return;
+
+    const validatedSnapshot = validateSnapshot({
+      schemaVersion: 1,
+      change: { id: 'sample-change', title: 'Sample Change' },
+      revision: 'rev-1',
+      nodes: [{ id: 'sample-task-id', kind: 'task', title: 'Sample task' }],
+      edges: [],
+      research: res.body.research,
+    });
+    expect(validatedSnapshot.ok).toBe(true);
+
+    expect(JSON.stringify(res.body.research)).not.toContain(replacementConcId);
+    const nav = navigateResearchCrossGraph(
+      validatedResearch.value,
+      createDefaultResearchViewState(),
+      concId,
+      'conc_criterion'
+    );
+    expect(nav).toEqual({
+      status: 'folded',
+      sourceId: concId,
+      kind: 'conc_criterion',
+      code: 'authorization_missing',
+      adjudicator: 'owner',
+      missingPermission: 'conclusion.reuse',
+      reuseStatus: 'stopped/reuse-blocked',
+    });
   });
 });
