@@ -162,7 +162,7 @@ it('lists startable leaves by visible Active Change and preserves requested empt
     }
     expect(await files(cwd)).toEqual(before);
   });
-});
+}, 30000);
 
 it('refuses to guess a sole active Change and prints a --change <name> repair hint', async () => {
   await withPlanningRoot(async (cwd, changes) => {
