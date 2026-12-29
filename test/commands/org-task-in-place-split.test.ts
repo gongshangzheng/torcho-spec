@@ -235,4 +235,48 @@ describe('org-task in-place split and acceptance leaf contract (ee5a148a)', () =
     const acceptStart = await run(['start', `id:${acceptId}`]);
     expect(acceptStart.exitCode, acceptStart.stderr + acceptStart.stdout).toBe(0);
   }, 30_000);
+
+  it('rejects splitting VERIFY, CANCELLED, ABORTED, and non-leaf targets without writing even under --force', async () => {
+    const source = [
+      HEADER,
+      '* TODO Parent With Children',
+      ':PROPERTIES:',
+      ':ID: parent-id',
+      ':HANDLE: parent-with-children',
+      ':END:',
+      '** TODO Child Leaf',
+      ':PROPERTIES:',
+      ':ID: child-id',
+      ':HANDLE: child-leaf',
+      ':END:',
+      '* VERIFY Pending Acceptance',
+      ':PROPERTIES:',
+      ':ID: verify-id',
+      ':HANDLE: verify-leaf',
+      ':DRIVER: driver-1',
+      ':END:',
+      '* CANCELLED Stopped Task',
+      ':PROPERTIES:',
+      ':ID: cancelled-id',
+      ':HANDLE: cancelled-leaf',
+      ':END:',
+      '* ABORTED Abandoned Task',
+      ':PROPERTIES:',
+      ':ID: aborted-id',
+      ':HANDLE: aborted-leaf',
+      ':END:',
+      '',
+    ].join('\n');
+    await fs.writeFile(tasksFile, source, 'utf-8');
+    const parts = JSON.stringify([
+      { slug: 'a', title: 'Part A', criteria: '- A' },
+      { slug: 'b', title: 'Part B', criteria: '- B' },
+    ]);
+    for (const target of ['id:parent-id', 'id:verify-id', 'id:cancelled-id', 'id:aborted-id']) {
+      const rejected = await run(['split', target, '--input', parts, '--force', '--preview']);
+      expect(rejected.exitCode, `${target}: ${rejected.stdout}${rejected.stderr}`).toBe(1);
+      expect(JSON.parse(rejected.stdout).status[0].code).toBe('cannot_split_task');
+      expect(await fs.readFile(tasksFile, 'utf-8')).toBe(source);
+    }
+  });
 });
