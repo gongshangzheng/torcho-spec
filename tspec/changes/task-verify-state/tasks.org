@@ -16,7 +16,7 @@
 :FILES: src/core/parsers/org-tasks.ts,src/core/org-task-graph-store.ts,src/core/org-task-execution.ts
 :DRIVER: orca
 :END:
-在 ~src/core/parsers/org-tasks.ts~ 的 OrgTaskState 与标题正则加入 ~VERIFY~，并把原生指令规范值改为 ~#+TODO: TODO DOING VERIFY WAITING ABORTED | DONE CANCELLED~ 且校验清单指令与关键字集合一致；在 ~src/core/org-task-graph-store.ts~ 的状态白名单与 ~src/core/org-task-execution.ts~ 的叶状态汇聚中把 ~VERIFY~ 视为未结束并排除出可启动集合。
+在 ~src/core/parsers/org-tasks.ts~ 的 OrgTaskState 与标题正则加入 ~VERIFY~，并把原生指令规范值改为 ~#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED~ 且校验清单指令与关键字集合一致；在 ~src/core/org-task-graph-store.ts~ 的状态白名单与 ~src/core/org-task-execution.ts~ 的叶状态汇聚中把 ~VERIFY~ 视为未结束并排除出可启动集合。
 *** Criteria
 **** 待验收叶的读取与调度
 :PROPERTIES:
@@ -186,7 +186,7 @@ Accepted by verify-graph-verifier after independent verification.
 :FILES: schemas/spec-driven-org/schema.yaml,schemas/spec-driven-org/templates/tasks.org
 :DRIVER: orca
 :END:
-在 ~schemas/spec-driven-org/schema.yaml~ 与 ~schemas/spec-driven-org/templates/tasks.org~ 把原生指令示例改为 ~#+TODO: TODO DOING VERIFY WAITING ABORTED | DONE CANCELLED~，把“不要标 ~DONE~”与 ~task next --start~ 的指引改为提交验收与独立验收，并在 ~:DRIVER:~ 说明中写明验收记录者必须与实现者不同。
+在 ~schemas/spec-driven-org/schema.yaml~ 与 ~schemas/spec-driven-org/templates/tasks.org~ 把原生指令示例改为 ~#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED~，把“不要标 ~DONE~”与 ~task next --start~ 的指引改为提交验收与独立验收，并在 ~:DRIVER:~ 说明中写明验收记录者必须与实现者不同。
 *** Criteria
 **** 任务模板与原生指令一致性
 :PROPERTIES:

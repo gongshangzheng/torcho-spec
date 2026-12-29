@@ -2018,6 +2018,19 @@ describe('task next --start role contracts', () => {
     expect(result.stdout).not.toContain('### Role Contract');
   });
 
+  it('rejects an unknown --role through the CLI with a JSON error listing valid roles and no write', async () => {
+    const before = await fs.readFile(tasksFile, 'utf-8');
+    const result = await runCLI(
+      ['task', 'next', '--start', '--change', 'role-start', '--role', 'auditor', '--json'],
+      { cwd: rootDir }
+    );
+    expect(result.exitCode).toBe(1);
+    const payload = JSON.parse(result.stdout);
+    expect(payload.status[0].code).toBe('task_error');
+    expect(payload.status[0].message).toContain('solo, planner, executor, verifier');
+    expect(await fs.readFile(tasksFile, 'utf-8')).toBe(before);
+  });
+
   it('renders the selected role card without an Org syntax card and rejects unknown roles', async () => {
     const originalCwd = process.cwd();
     process.chdir(rootDir);
