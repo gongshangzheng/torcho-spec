@@ -181,6 +181,15 @@ Audit update on origin/main 9f972e77 (superseding gap list in record-7). Newly m
 :RECORDED_AT: 2026-12-29T03:44:31.700Z
 :END:
 Audit update on main f9b2e0d7 (following record-8). Newly merged on main since 9f972e77: (a) ~b8f9e4d8~ derived shell completion from the command definition source in ~src/cli/completion.ts~ plus command-reference validation in ~src/cli/command-references.ts~ and parity tests (~test/cli/completion-parity.test.ts~, ~test/core/templates/skill-command-refs.test.ts~), merged by ~a6621d84~ (08f97d5e; 86/86 pass per merge commit); (b) ~8c0cbbde~ raised the ~test/commands/task-next-cli.test.ts~ timeout to 30000ms, merged by ~f9b2e0d7~ (4/4 pass per merge commit). Verified in CI run 52237998061 on f9b2e0d7: 4/4 Unix test jobs green (linux-bash, linux-bash-node22, linux-bash-node24, macos-bash), with Emacs ERT and Lint & Type Check also green. The Windows job failed with an unhandled vitest worker exit (code 3221226505) while running ~test/release-packaging.test.ts~, with 384 test files and 6713 tests passing and no assertion failure reported. Local ~node bin/tspec.js change validate --all --strict --no-cache~ passes 32/32. Remaining open items keeping 9009ff4a in VERIFY (not DONE): Windows parity confirmation for ~fsm-2~, ~fsm-3~, ~task-dispatch-properties~, ~entry-5~ and the new completion gate.
+*** [PARTIAL] 2026-12-29T10:43:04.346Z Audit update on main 68fa3bee (following record-9): Windows parity confirmed in run 52496724938; macOS rerun failed on graph.test.ts; kept VERIFY
+:PROPERTIES:
+:ID: f33b0e27-819b-4fe5-912e-f90318c9577e
+:SLUG: record-10
+:RESULT: partial
+:CRITERIA_SHA256: fa7383a02d438c1b683669acba25ad9fffad04d9b49a73ef72938e61d670a521
+:RECORDED_AT: 2026-12-29T10:43:04.346Z
+:END:
+Audit update on main 68fa3bee (following record-9). GitHub Actions run 52496724938 attempt 2 confirmed Windows parity: Test (windows-pwsh) passed in 20m9s with 385 test files passed / 5 skipped (390) and 6717 tests passed / 165 skipped (6882), including test/release-packaging.test.ts 32 tests with 2 skipped, confirming 68fa3bee fixes the 0xC0000409 non-ASCII cpSync crash; Detect changes, Emacs ERT, Lint & Type Check, and linux-bash (Node 20/22/24) also passed. The attempt-1 macos-bash job was cancelled by hosted-runner capacity, and the attempt-2 rerun failed on one test, test/commands/graph.test.ts:166 (graph serve CLI: expected first.exitCode 0, received null after SIGINT), with 388/390 files and 6880/6882 tests passing; task-relevant suites passed on macOS (command-definitions 10/10, fsm-write 9/9, change-lifecycle 2/2, change-cancel 3/3, change-list-summary 3/3, org-task-create-input 3/3, task-batch 1/1, org-task-property-cli 4/4, change-dependency 3/3). Run 52496724938 concluded failure, so the macOS parity requirement for fsm-2, fsm-3, task-dispatch-properties, and entry-5 is still pending; 9009ff4a remains VERIFY (not DONE) pending a green macOS run and acceptance.
 
 * TODO 从命令定义源派生 shell 补全与 Skill 及模型面无裸 hc 静态校验
 :PROPERTIES:

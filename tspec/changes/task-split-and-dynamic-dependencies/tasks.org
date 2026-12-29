@@ -157,6 +157,15 @@ Implemented the breaking in-place subtree split contract on top of d8ee328a: rem
 :RECORDED_AT: 2026-12-29T03:58:30.000Z
 :END:
 On main f9b2e0d7 (same code tree as the split merge): the earlier macOS-only note is superseded. GitHub Actions CI run 52237998061 on f9b2e0d7 ran Linux (bash, Node 22 and 24), macOS, and Windows jobs; the Windows log shows org-task-editing 47/47, cli-e2e/org-task-editing 4/4, org-task-write-boundary 3/3, org-task-in-place-split 2/2, and org-task-dependency-tag-cli 3/3 all passing, with 384 test files passed overall. The Windows job's failure is only the excluded release-packaging.test.ts worker crash (exit code 3221226505), not a split failure. Added unmocked CLI test in test/commands/org-task-in-place-split.test.ts rejecting split of a non-leaf parent, VERIFY, CANCELLED, and ABORTED targets with cannot_split_task and byte-identical file even with --force. Verified: pnpm run build exit 0, targeted Vitest 14 files 222/222 tests passed (including org-task-in-place-split 3/3), ~tspec change validate task-split-and-dynamic-dependencies --strict --no-cache~ valid, git diff --check clean. entry-5 still lacks evidence of a fully green three-OS run on a commit containing the split change; combined-split-dependency-validation (ff2a3b08) remains TODO and is not implemented in this pass.
+*** [PARTIAL] 2026-12-29T10:42:36.312Z CI update on main 68fa3bee (run 52496724938): Windows/Linux/Emacs/Lint green; macOS rerun failed on graph.test.ts; entry-5 macOS criterion pending
+:PROPERTIES:
+:ID: fa70466c-97c1-460e-83ec-df52524fc390
+:SLUG: record-3
+:RESULT: partial
+:CRITERIA_SHA256: 32f09f079b86cb457d3ccadc2cce235cdcbb2a36722dcba90f4ba1201e44150f
+:RECORDED_AT: 2026-12-29T10:42:36.312Z
+:END:
+CI update on main 68fa3bee (following record-2). GitHub Actions run 52496724938 attempt 2 passed Detect changes, Emacs ERT, Lint & Type Check, Test (linux-bash), Test (linux-bash-node22), Test (linux-bash-node24), and Test (windows-pwsh) (20m9s; 385 test files passed / 5 skipped, 6717 tests passed / 165 skipped; test/release-packaging.test.ts 32 tests with 2 skipped), confirming 68fa3bee fixes the 0xC0000409 non-ASCII cpSync crash. The attempt-1 macos-bash job was cancelled by hosted-runner capacity; the attempt-2 rerun failed on test/commands/graph.test.ts:166 (graph serve CLI: expected first.exitCode 0, received null after SIGINT), with 388/390 files and 6880/6882 tests passing; all split-related suites passed on macOS (org-task-editing 48/48, cli-e2e/org-task-editing 4/4, org-task-in-place-split 3/3, org-task-write-boundary 3/3, org-task-dependency-tag-cli 3/3). Run 52496724938 concluded failure, so entry-5 still lacks a green macOS CI run; ee5a148a remains DOING and is not marked DONE. combined-split-dependency-validation (ff2a3b08) remains TODO.
 
 * DONE 接入依赖和成员的集合编辑与查询
 :PROPERTIES:

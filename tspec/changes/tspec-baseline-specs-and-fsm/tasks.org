@@ -258,6 +258,15 @@ Audit update on origin/main 9f972e77 (following record-7). Newly merged on main:
 :RECORDED_AT: 2026-12-29T03:48:28.671Z
 :END:
 Audit update on main f9b2e0d7 (following record-8). Newly merged on main since 9f972e77 affecting this task: (a) ~3bd18645~ (merged by ~f14db595~) normalized POSIX paths and CRLF handling in ~src/core/model/state-machine-checker.ts~ and ~src/core/model/state-machine-parser.ts~ via ~FileSystemUtils.toPosixPath~, alongside Windows path/realpath/cache isolation fixes (168/168 pass per merge commit); (b) the Windows-oriented CI fixes b8b8c5fa, 746e3cd2, e19db97d, 08f97d5e and 8c0cbbde landed on the same line. Verified locally on f9b2e0d7: ~pnpm exec vitest run test/commands/fsm-write.test.ts test/core/model/fsm-archive-rename.test.ts test/core/model/state-machine-cross-calls.test.ts test/core/org-task-graph-fsms.test.ts~ passes 4/4 files, 26/26 tests. Verified in CI run 52237998061 on f9b2e0d7: 4/4 Unix test jobs green (linux-bash, linux-bash-node22, linux-bash-node24, macos-bash), plus Emacs ERT and Lint & Type Check. The Windows job failed with an unhandled vitest worker exit (code 3221226505) in ~test/release-packaging.test.ts~ with 384 test files and 6713 tests passing and no assertion failure reported. Local ~node bin/tspec.js change validate --all --strict --no-cache~ passes 32/32. All local ~entry-13~ code gaps remain closed; keeping fda1f57d in DOING (not submitted to VERIFY, not self-accepted DONE) pending a non-preempted Windows CI run (~entry-15~).
+*** [PARTIAL] 2026-12-29T10:43:05.759Z Re-verified on main 68fa3bee (following record-9): Windows CI passed in run 52496724938; macOS rerun failed on graph.test.ts; kept DOING
+:PROPERTIES:
+:ID: 658211d0-b57f-4f8d-86e3-4344912c46b7
+:SLUG: record-10
+:RESULT: partial
+:CRITERIA_SHA256: b9fe54f8632e2642ffcb67225eab24d3292bd62e2074f788542e8ff9dfde922f
+:RECORDED_AT: 2026-12-29T10:43:05.759Z
+:END:
+Audit update on main 68fa3bee (following record-9). GitHub Actions run 52496724938 attempt 2 confirmed the Windows CI requirement for entry-15: Test (windows-pwsh) passed in 20m9s with 385 test files passed / 5 skipped (390) and 6717 tests passed / 165 skipped (6882), including test/release-packaging.test.ts 32 tests with 2 skipped, confirming 68fa3bee fixes the 0xC0000409 non-ASCII cpSync crash; Detect changes, Emacs ERT, Lint & Type Check, and linux-bash (Node 20/22/24) also passed. The attempt-1 macos-bash job was cancelled by hosted-runner capacity, and the attempt-2 rerun failed on one test, test/commands/graph.test.ts:166 (graph serve CLI: expected first.exitCode 0, received null after SIGINT), with 388/390 files and 6880/6882 tests passing; all FSM-related suites passed on macOS (fsm-write 9/9, fsm-archive-rename 6/6, state-machine-cross-calls 5/5, org-task-graph-fsms 6/6, models-apply 13/13, org-archive-lifecycle 7/7). Run 52496724938 concluded failure, so entry-15 still lacks a green macOS CI run; fda1f57d remains DOING (not DONE) pending a green three-OS run.
 * DONE 将 tester 角色统一改名为 verifier
 :PROPERTIES:
 :ID: 2e6124d5-ff8b-46a4-8a45-0db234132646
