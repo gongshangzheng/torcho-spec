@@ -25,7 +25,8 @@ function resolveMaxWorkers(): number | undefined {
   const cpuCount = typeof os.availableParallelism === 'function'
     ? os.availableParallelism()
     : os.cpus().length;
-  return Math.min(4, Math.max(1, cpuCount));
+  const workers = Math.min(4, Math.max(1, cpuCount));
+  return process.platform === 'win32' ? Math.min(workers, 1) : workers;
 }
 
 export default defineConfig({
