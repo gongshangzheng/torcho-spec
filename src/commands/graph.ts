@@ -154,6 +154,22 @@ export async function graphCommand(options: GraphCommandOptions = {}): Promise<v
     throw error;
   }
 
+  // Install handlers before announcing readiness so an immediate SIGINT cannot kill by signal.
+  const stopped = new Promise<void>((resolve, reject) => {
+    let stopping = false;
+    const shutdown = (): void => {
+      if (stopping) return;
+      stopping = true;
+      process.off('SIGINT', onInterrupt);
+      process.off('SIGTERM', onTerminate);
+      void server!.close().then(resolve, reject);
+    };
+    const onInterrupt = (): void => shutdown();
+    const onTerminate = (): void => shutdown();
+    process.once('SIGINT', onInterrupt);
+    process.once('SIGTERM', onTerminate);
+  });
+
   const baseUrl = `http://${server.host}:${server.port}/`;
   const url = initialChange ? `${baseUrl}?change=${encodeURIComponent(initialChange)}` : baseUrl;
   const changeLabel = initialChange ?? 'change selector';
@@ -185,18 +201,5 @@ export async function graphCommand(options: GraphCommandOptions = {}): Promise<v
   console.error(summary);
   if (shouldOpenGraphBrowser(options.noOpen)) openUrl(url);
 
-  await new Promise<void>((resolve, reject) => {
-    let stopping = false;
-    const shutdown = (): void => {
-      if (stopping) return;
-      stopping = true;
-      process.off('SIGINT', onInterrupt);
-      process.off('SIGTERM', onTerminate);
-      void server!.close().then(resolve, reject);
-    };
-    const onInterrupt = (): void => shutdown();
-    const onTerminate = (): void => shutdown();
-    process.once('SIGINT', onInterrupt);
-    process.once('SIGTERM', onTerminate);
-  });
+  await stopped;
 }
