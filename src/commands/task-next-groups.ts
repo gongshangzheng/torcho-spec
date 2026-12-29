@@ -168,4 +168,9 @@ export async function taskNextGroupsCommand(
     ].join('\n');
   });
   console.log(blocks.length ? blocks.join('\n\n') : 'No startable tasks');
+  if (groups.some(({ tasks }) => tasks.length > 0)) {
+    console.log(
+      'Next: If a listed task cannot actually start yet, add a dependency (DEPENDS_ON) on it with tspec task dependency add <task> <blocker> --change <name>.'
+    );
+  }
 }

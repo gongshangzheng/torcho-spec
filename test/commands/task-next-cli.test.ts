@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { runCLI } from '../helpers/run-cli.js';
 
+const NEXT_DEPENDENCY_HINT =
+  'Next: If a listed task cannot actually start yet, add a dependency (DEPENDS_ON) on it with tspec task dependency add <task> <blocker> --change <name>.';
+
 it('reads the graph-demo runnable snapshot from the tspec planning root', async () => {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-next-'));
   try {
@@ -104,22 +107,30 @@ it('lists startable leaves by visible Active Change and preserves requested empt
       expect(result.stdout).not.toMatch(uuidPattern);
       expect(result.stdout).not.toContain('hidden');
       expect(result.stdout).not.toContain('video-export');
+      expect(result.stdout).not.toContain('DEPENDS_ON');
     }
     const text = await runCLI(['task', 'next'], { cwd });
     expect(text.exitCode, text.stderr).toBe(0);
     expect(text.stdout.match(/^CHANGE .+$/gm)).toEqual(groups.map(({ change }) => 'CHANGE ' + change));
+    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_DEPENDENCY_HINT);
+    expect(text.stdout.match(/DEPENDS_ON/g)).toHaveLength(1);
     expect(text.stdout).not.toMatch(uuidPattern);
     expect(text.stdout).not.toContain('hidden');
     expect(text.stdout).not.toContain('video-export');
     const filter = ['task', 'next', '--change', 'video-export,audio-sync'];
     const explicitText = await runCLI(filter, { cwd });
     expect(explicitText.exitCode, explicitText.stderr).toBe(0);
-    expect(explicitText.stdout).toMatch(/^CHANGE video-export\nTASK +TITLE\nNo startable tasks\n\nCHANGE audio-sync\nTASK +TITLE\nshared +Check audio\s*$/);
+    const explicitLines = explicitText.stdout.trimEnd().split('\n');
+    expect(explicitLines.at(-1)).toBe(NEXT_DEPENDENCY_HINT);
+    expect(explicitLines.slice(0, -1).join('\n')).toMatch(
+      /^CHANGE video-export\nTASK +TITLE\nNo startable tasks\n\nCHANGE audio-sync\nTASK +TITLE\nshared +Check audio$/
+    );
     expect(explicitText.stdout).not.toMatch(uuidPattern);
     const explicitJSON = await runCLI([...filter, '--json'], { cwd });
     expect(explicitJSON.exitCode, explicitJSON.stderr).toBe(0);
     expect(JSON.parse(explicitJSON.stdout).groups).toEqual([{ change: 'video-export', tasks: [] }, groups[1]]);
     expect(explicitJSON.stdout).not.toMatch(uuidPattern);
+    expect(explicitJSON.stdout).not.toContain('DEPENDS_ON');
     const duplicateFilter = ['task', 'next', '--change', 'video-export,audio-sync,video-export'];
     const duplicateText = await runCLI(duplicateFilter, { cwd });
     expect(duplicateText.exitCode, duplicateText.stderr).toBe(0);
@@ -163,6 +174,29 @@ it('lists startable leaves by visible Active Change and preserves requested empt
     expect(await files(cwd)).toEqual(before);
   });
 }, 30000);
+
+it('appends the dependency hint once only when startable tasks are listed', async () => {
+  await withPlanningRoot(async (cwd, changes) => {
+    await writeChange(changes, 'ready-change', 1, heading('TODO Ready', 'r1', 'ready'));
+    await writeChange(changes, 'blocked-change', 2, heading('TODO Blocked', 'b1', 'blocked', 'id:missing'));
+    const text = await runCLI(['task', 'next'], { cwd });
+    expect(text.exitCode, text.stderr).toBe(0);
+    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_DEPENDENCY_HINT);
+    expect(text.stdout.match(/DEPENDS_ON/g)).toHaveLength(1);
+
+    const noStartable = await runCLI(['task', 'next', '--change', 'blocked-change'], { cwd });
+    expect(noStartable.exitCode, noStartable.stderr).toBe(0);
+    expect(noStartable.stdout).toContain('No startable tasks');
+    expect(noStartable.stdout).not.toContain('DEPENDS_ON');
+
+    const json = await runCLI(['task', 'next', '--json'], { cwd });
+    expect(json.exitCode, json.stderr).toBe(0);
+    expect(json.stdout).not.toContain('DEPENDS_ON');
+    expect(JSON.parse(json.stdout).groups).toEqual([
+      { change: 'ready-change', tasks: [{ task: 'ready', title: 'Ready' }] },
+    ]);
+  });
+});
 
 it('refuses to guess a sole active Change and prints a --change <name> repair hint', async () => {
   await withPlanningRoot(async (cwd, changes) => {
