@@ -9,6 +9,7 @@
 :HANDLE: upstream-freeze
 :END:
 确认上游共享快照、依赖与波次接口冻结，并记录冻结版本与独立审阅结果。
+上游门禁：共享快照、依赖与波次接口尚未冻结（相关在途变更包括 ~task-split-and-dynamic-dependencies~ 与 ~tspec-cli-entity-discovery~）；本 tasks.org 内没有可引用的前驱任务 ID，因此不声明 ~:DEPENDS_ON:~，本任务保持 TODO，待上游冻结并完成独立审阅后记录冻结版本。
 ** Criteria
 覆盖 Scenario: 上游未冻结时保持规划、Scenario: 上游冻结后启动实施；实施开始前该任务不得标记 DONE。
 * TODO 定义共享快照契约测试

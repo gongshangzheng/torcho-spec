@@ -9,6 +9,7 @@
 :HANDLE: await-interface-freeze-install
 :END:
 确认 TypeScript 契约与安装版验收清单冻结后再启动评估；在此之前不写 Go 实现。
+上游门禁：TypeScript 契约冻结与安装版验收清单尚未完成（相关在途变更包括 ~tspec-cli-entity-discovery~ 与 ~torcho-spec-release-contract~）；本 tasks.org 内没有可引用的前驱任务 ID，因此不声明 ~:DEPENDS_ON:~，本任务保持 TODO，待接口冻结且现有目标安装版实跑通过后记录版本、摘要与验收结果。
 ** Criteria
 现有目标安装版实跑通过后记录版本、摘要与验收结果；未冻结时本任务保持 TODO。
 * TODO 评估 Go 等价性与迁移成本

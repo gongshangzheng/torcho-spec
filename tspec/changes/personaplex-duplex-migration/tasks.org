@@ -47,5 +47,6 @@ Accepted by verify-auditor after independent verification.
 :HANDLE: cyberverse-migration-todos
 :END:
 把 personaplex-duplex-backend 记录为 CyberVerse 独立迁移待办，列出后续任务树、任务读取、就绪检查与安装前复核要求。
+跨仓门禁：同 tasks.org 的 ~legacy-model-declaration-diagnostics~ 已 DONE；迁移在 CyberVerse 仓库的 ~personaplex-duplex-backend~ 独立执行，本仓没有可引用的未完成前驱任务 ID，因此不新增 ~:DEPENDS_ON:~，本任务保持 TODO，待 CyberVerse 侧迁移完成后回填验收证据。
 ** Criteria
 覆盖 Scenario: personaplex 迁移后任务读取可用、Scenario: 迁移期间不改动 CyberVerse；迁移变更不得出现在本工作树。

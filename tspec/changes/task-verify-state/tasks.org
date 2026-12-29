@@ -420,6 +420,7 @@ Accepted by verify-wave1-final-verifier after independent verification.
 :DEPENDS_ON: 3ac45327-ecd2-46b3-a53a-cbb399652e52
 :END:
 在 torcho-core 仓库的派发与状态观察路径登记认领任务的 ~driver_principal~，并保证任务写入的 ~:DRIVER:~ 取自该 principal；观察到叶任务为 ~VERIFY~ 时创建独立验收工作项，只通知或指派与 ~driver_principal~ 不同的验收者 principal，并让 ~VERIFY~ 不进入派发候选。
+跨仓门禁：本任务在 ~torcho-core~ 仓库实施，同 tasks.org 的真实前驱 ~3ac45327-ecd2-46b3-a53a-cbb399652e52~ 已 DONE 且已在本任务 ~:DEPENDS_ON:~ 中声明；本 tasks.org 内没有其他可引用的未完成前驱任务 ID，本任务保持 TODO，待 ~torcho-core~ 独立队列完成并回填证据。
 *** Criteria
 **** 运行主体与验收工作项绑定
 :PROPERTIES:
