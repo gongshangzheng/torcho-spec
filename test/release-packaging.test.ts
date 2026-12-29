@@ -92,9 +92,23 @@ function replaceArchiveWithGraphResource(root: string, graphContent: string) {
   fs.writeFileSync(path.join(pack, 'graph/org-task-graph.mjs'), graphContent);
   fs.writeFileSync(path.join(pack, 'graph/interface.json'), graphInterfaceContent);
   fs.writeFileSync(path.join(pack, 'LICENSE'), 'MIT\n');
-  fs.cpSync(path.join(root, 'schemas'), path.join(pack, 'schemas'), { recursive: true });
+  copyDirectory(path.join(root, 'schemas'), path.join(pack, 'schemas'));
   execFileSync('tar', ['-czf', releaseFile(root, target.archive), '-C', pack, 'tspec', 'graph', 'schemas', 'LICENSE']);
   fs.rmSync(pack, { recursive: true, force: true });
+}
+
+// Node 22.20 on Windows aborts in fs.cpSync for non-ASCII source paths.
+function copyDirectory(source: string, destination: string) {
+  fs.mkdirSync(destination, { recursive: true });
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    const sourcePath = path.join(source, entry.name);
+    const destinationPath = path.join(destination, entry.name);
+    if (entry.isDirectory()) {
+      copyDirectory(sourcePath, destinationPath);
+    } else {
+      fs.copyFileSync(sourcePath, destinationPath);
+    }
+  }
 }
 
 function unpackRelease(root: string, name: string): string {
@@ -716,7 +730,7 @@ describe('release packaging', () => {
     const graphDir = path.join(bundleRoot, 'dist-bin/graph');
     fs.mkdirSync(graphDir, { recursive: true });
     fs.mkdirSync(path.join(bundleRoot, 'dist-bin'), { recursive: true });
-    fs.cpSync(path.join(repoRoot, 'schemas'), path.join(bundleRoot, 'schemas'), { recursive: true });
+    copyDirectory(path.join(repoRoot, 'schemas'), path.join(bundleRoot, 'schemas'));
     fs.copyFileSync(path.join(repoRoot, 'LICENSE'), path.join(bundleRoot, 'LICENSE'));
     fs.writeFileSync(path.join(bundleRoot, `dist-bin/tspec-${target.asset}`), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "${pkgVersion}"; exit 0; fi\nexit 1\n`, { mode: 0o755 });
 
@@ -854,7 +868,7 @@ describe('release packaging', () => {
 
     for (const testCase of negativeCases) {
       const copyDir = path.join(root, `copy-${testCase.name}`);
-      fs.cpSync(installDir, copyDir, { recursive: true });
+      copyDirectory(installDir, copyDir);
       testCase.mutate(copyDir);
       if (process.platform === 'win32') {
         expect(fs.readFileSync(path.join(copyDir, 'tspec'))).toEqual(fs.readFileSync(path.join(installDir, 'tspec')));
