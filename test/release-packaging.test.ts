@@ -48,6 +48,31 @@ async function runPackage(root: string, graphContent = graphModuleContent) {
   });
 }
 
+async function verifyInstalledModuleInChildProcess(options: {
+  installDir: string;
+  cliEntry: string;
+  version: string;
+  manifestPath?: string;
+  asset?: string;
+}) {
+  const verifierUrl = pathToFileURL(path.resolve('scripts/binary/verify-installed-module.mjs')).href;
+  const { stdout } = await execFileAsync(process.execPath, [
+    '--input-type=module',
+    '-e',
+    [
+      'const [verifierUrl, optionsJson] = process.argv.slice(1);',
+      'const { verifyInstalledModule } = await import(verifierUrl);',
+      'console.log(JSON.stringify(await verifyInstalledModule(JSON.parse(optionsJson))));',
+    ].join('\n'),
+    verifierUrl,
+    JSON.stringify(options),
+  ]);
+  return JSON.parse(stdout.trim()) as {
+    graphModulePath: string;
+    graphInterface: { installEntry: string; releaseVersion: string };
+  };
+}
+
 function releaseFile(root: string, name: string): string {
   return path.join(root, 'release', name);
 }
@@ -736,7 +761,7 @@ describe('release packaging', () => {
     fs.copyFileSync(path.join(outputDir, 'release-manifest.json'), path.join(installDir, 'RELEASE-MANIFEST.json'));
     const manifestPath = path.join(outputDir, 'release-manifest.json');
 
-    const verified = await verifyInstalledModule({
+    const verified = await verifyInstalledModuleInChildProcess({
       installDir,
       cliEntry: 'tspec',
       version: pkgVersion,
@@ -831,9 +856,13 @@ describe('release packaging', () => {
       const copyDir = path.join(root, `copy-${testCase.name}`);
       fs.cpSync(installDir, copyDir, { recursive: true });
       testCase.mutate(copyDir);
-      const { stdout: cliVersion } = await execFileAsync(path.join(copyDir, 'tspec'), ['--version']);
-      expect(cliVersion.trim()).toBe(pkgVersion);
-      await expect(verifyInstalledModule({
+      if (process.platform === 'win32') {
+        expect(fs.readFileSync(path.join(copyDir, 'tspec'))).toEqual(fs.readFileSync(path.join(installDir, 'tspec')));
+      } else {
+        const { stdout: cliVersion } = await execFileAsync(path.join(copyDir, 'tspec'), ['--version']);
+        expect(cliVersion.trim()).toBe(pkgVersion);
+      }
+      await expect(verifyInstalledModuleInChildProcess({
         installDir: copyDir,
         cliEntry: 'tspec',
         version: pkgVersion,
