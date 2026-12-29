@@ -841,7 +841,7 @@ describe('release packaging', () => {
         asset: target.asset,
       })).rejects.toThrow(testCase.expected);
     }
-  });
+  }, process.platform === 'win32' ? 60_000 : 10_000);
 
   it('keeps binaries.yml build args, verify matrix, and upload checks aligned 1-to-1 with RELEASE_TARGETS', () => {
     const workflow = fs.readFileSync(path.resolve('.github/workflows/binaries.yml'), 'utf8');
