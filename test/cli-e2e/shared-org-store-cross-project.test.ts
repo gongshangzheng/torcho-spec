@@ -304,7 +304,20 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
       );
       fs.writeFileSync(
         path.join(changeDir, 'design.org'),
-        '* Architecture\nToken family tracking shared between service-a and service-b.\n',
+        [
+          '* Context',
+          'Shared Org store cross-project token rotation.',
+          '',
+          '* Architecture & Module Breakdown',
+          'Token family tracking shared between service-a and service-b.',
+          '',
+          '* Approach',
+          'Store changes in the shared Org planning root.',
+          '',
+          '* Risks & Boundaries',
+          'Keep repository references read-only.',
+          '',
+        ].join('\n'),
         'utf-8'
       );
       fs.writeFileSync(

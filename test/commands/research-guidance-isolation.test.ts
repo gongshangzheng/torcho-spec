@@ -525,12 +525,13 @@ describe('ordinary project Research isolation', () => {
     expect(fs.readFileSync(tasksPath, 'utf-8')).toBe(beforeTasks);
 
     const schemaText = fs.readFileSync(path.join(process.cwd(), 'schemas', 'spec-driven-org', 'schema.yaml'), 'utf-8');
+    const tasksInstructionText = fs.readFileSync(path.join(process.cwd(), 'instructions', 'tasks.md'), 'utf-8');
     const skillText = fs.readFileSync(path.join(process.cwd(), 'skills', 'tspec', 'SKILL.md'), 'utf-8');
     for (const legacyKey of ['SPEC_SCENARIOS', 'ACCEPTANCE_DEPENDS_ON', 'REASONING_REFS']) {
       expect(schemaText).not.toContain(legacyKey);
       expect(skillText).not.toContain(legacyKey);
     }
-    expect(schemaText).toContain('read-only projections');
+    expect(tasksInstructionText).toContain('read-only projections');
     expect(skillText).toContain('read-only projections');
     expect(skillText).toContain('Blocking states');
   });

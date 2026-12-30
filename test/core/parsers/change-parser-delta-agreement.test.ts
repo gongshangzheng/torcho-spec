@@ -275,6 +275,7 @@ async function projectWithDelta(delta: string) {
     await fs.writeFile(path.join(dir, 'proposal.md'), PROPOSAL);
     await fs.writeFile(path.join(dir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
     await fs.writeFile(path.join(dir, 'specs', 'billing', 'spec.md'), spec);
+    expect((await cli(['change', 'activate', name, '--json'])).exitCode).toBe(0);
   };
 
   expect((await cli(['init', '--tools', 'claude'])).exitCode).toBe(0);

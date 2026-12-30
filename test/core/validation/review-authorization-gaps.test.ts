@@ -99,7 +99,19 @@ async function createReviewChange(
   await fs.writeFile(path.join(changeDir, 'proposal.org'), proposal);
   await fs.writeFile(
     path.join(changeDir, 'design.org'),
-    ['* Context', 'Reviewable.', '', '* Approach', 'Use trusted authorization checks.'].join('\n')
+    [
+      '* Context',
+      'Reviewable.',
+      '',
+      '* Architecture & Module Breakdown',
+      'Policy validation and decision records.',
+      '',
+      '* Approach',
+      'Use trusted authorization checks.',
+      '',
+      '* Risks & Boundaries',
+      'Fail closed on missing adjudicators or policies.',
+    ].join('\n')
   );
   await fs.writeFile(path.join(specDir, 'spec.org'), spec);
   return { changeDir, proposal, spec };

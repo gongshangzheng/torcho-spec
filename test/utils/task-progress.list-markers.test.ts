@@ -138,6 +138,7 @@ describe('ordered and plus tasks through the CLI', () => {
       '## ADDED Requirements\n### Requirement: Invoice Generation\nThe system SHALL generate an invoice for every completed billing period.\n\n#### Scenario: Period closes\n- **WHEN** a billing period closes\n- **THEN** an invoice is generated\n'
     );
     await fs.writeFile(path.join(changeDir, 'tasks.md'), tasks);
+    expect((await cli(['change', 'activate', 'add-thing', '--json'])).exitCode).toBe(0);
     return { cli };
   }
 

@@ -28,6 +28,7 @@ function makeTask(overrides: Partial<OrgTask> = {}): OrgTask {
     line: 1,
     description: 'Do work',
     criteria: 'Unit tests pass.',
+    criteriaEntries: [],
     custom: [],
     ...overrides,
   };

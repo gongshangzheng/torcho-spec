@@ -126,7 +126,22 @@ async function writeReviewChange(root: string): Promise<{
     '- *THEN* it is rejected',
   ].join('\n');
   await fs.writeFile(path.join(changeDir, 'proposal.org'), proposal);
-  await fs.writeFile(path.join(changeDir, 'design.org'), ['* Context', 'Reviewable.', '', '* Approach', 'Use a version-bound confirmation.'].join('\n'));
+  await fs.writeFile(
+    path.join(changeDir, 'design.org'),
+    [
+      '* Context',
+      'Reviewable.',
+      '',
+      '* Architecture & Module Breakdown',
+      'Confirmation records and content hashing.',
+      '',
+      '* Approach',
+      'Use a version-bound confirmation.',
+      '',
+      '* Risks & Boundaries',
+      'Treat confirmations as non-authorizing records.',
+    ].join('\n')
+  );
   await fs.writeFile(path.join(capacityDir, 'spec.org'), spec);
   return { changeDir, proposal, spec };
 }

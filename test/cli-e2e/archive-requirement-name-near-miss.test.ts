@@ -88,6 +88,7 @@ async function seededProject() {
   await fs.writeFile(path.join(seedDir, 'proposal.md'), PROPOSAL);
   await fs.writeFile(path.join(seedDir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
   await fs.writeFile(path.join(seedDir, 'specs', 'billing', 'spec.md'), SEED);
+  expect((await cli(['change', 'activate', 'seed', '--json'])).exitCode).toBe(0);
   expect((await cli(['change', 'archive', 'seed', '--yes'])).exitCode).toBe(0);
 
   expect((await cli(['change', 'new', 'edit', '--clarified'])).exitCode).toBe(0);
@@ -95,6 +96,10 @@ async function seededProject() {
   await fs.mkdir(path.join(editDir, 'specs', 'billing'), { recursive: true });
   await fs.writeFile(path.join(editDir, 'proposal.md'), PROPOSAL);
   await fs.writeFile(path.join(editDir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
+  const editMetaPath = path.join(editDir, '.tspec.yaml');
+  const editMeta = await fs.readFile(editMetaPath, 'utf-8');
+  expect(editMeta).toContain('state: planning');
+  await fs.writeFile(editMetaPath, editMeta.replace(/^state: planning$/m, 'state: active'), 'utf-8');
 
   const mainSpec = path.join(project, 'tspec', 'specs', 'billing', 'spec.md');
   return {
