@@ -10,7 +10,7 @@
 - ~.openspec.yaml~ 路径为 ~tspec/changes/<change>/.openspec.yaml~，可选；已知键由 ~CHANGE_METADATA_KNOWN_KEYS~ 与 ~ChangeMetadataSchema~ 同步维护（测试要求两者一致）；未知键告警并忽略；已知键非法值会抛 ~ChangeMetadataError~。
 - 叶抽屉的未知属性被静默忽略；~:DRIVER:~ 词汇外取值只给 validate WARNING；结构性非法（父任务、重复、空值、跨行）是读取错误。
 
-* Goals / Non-Goals
+** Goals / Non-Goals
 
 Goals：
 
@@ -21,6 +21,10 @@ Goals：
 - 文档与 schema 指令同步更新，声明最低 CLI 版本。
 
 Non-Goals（与提案一致）：跨 change 调度、队列/抢占/配额、~orch integrate~ 重排、状态机或验收语义变化、自动重排 tasks.org、父任务优先级、旧格式兼容层。
+
+* Architecture & Module Breakdown
+
+优先级由两层存储组成：Change 元数据中的 ~priority~ 与叶任务抽屉中的 ~:PRIORITY:~；专用读取器在 metadata 边界校验并暴露解析结果，排序消费者只读取该结果，系统任务图缓存不新增字段。
 
 * Approach
 
@@ -98,7 +102,7 @@ Non-Goals（与提案一致）：跨 change 调度、队列/抢占/配额、~orc
 - 文档与 schema 指令（D9）文件独立，可与实现并行。
 - 独立验证由一个 tester 叶任务承担，只读全部实现并复跑测试，不写业务文件。
 
-* Risks / Trade-offs
+* Risks & Boundaries
 
 - 优先级可能被当作缺失依赖的替代品。缓解：文档明确优先级不创建依赖、不解锁阻塞；~task next~ 仍按现状报告受阻。
 - ~--waves~ 的成员会随优先级变化，已有 change 采用后波次与合并顺序变化。缓解：未声明时完全不变；声明是显式选择。
@@ -107,14 +111,14 @@ Non-Goals（与提案一致）：跨 change 调度、队列/抢占/配额、~orc
 - 词汇外取值让 ~task list~ 可读但排序失败，可能造成"看得见但不派发"的困惑。缓解：~validate~ ERROR 与排序错误都给出同一修复措辞。
 - ~tspec change list --sort priority~ 首次读取 ~.openspec.yaml~，新增文件读取与失败路径；只用专用读取器，避免扩大成整文件校验失败。
 
-* Migration Plan
+** Migration Plan
 
 1. 合入后，未声明优先级的仓库行为不变；CI 现有测试全绿即可证明。
 2. 采用者按需在 ~.openspec.yaml~ 写 ~priority~、在叶任务抽屉写 ~:PRIORITY:~；可选地在 ~task create/edit~ 传 ~--priority~。
 3. 若出现非法值，~validate~ 与排序命令给出同一允许值列表；修复后无需迁移数据。
 4. 回滚只需回退代码；文件中的声明对旧版是未知键/未知属性，按现有行为忽略，不阻塞归档或读取。
 
-* Open Questions
+** Open Questions
 
 - 是否让 ~tspec change show~ 也支持优先级排序？本变更只实现 ~tspec change list --sort priority~，其余留待后续需求。
 - 文本（非 JSON）任务列表是否显示优先级列？本变更只在 JSON 暴露；文本格式保持不变，避免破坏现有对齐与快照。

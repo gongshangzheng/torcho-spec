@@ -12,6 +12,10 @@
 - 模板生成：Org schema 生成 ~.org~，Markdown schema 生成 ~.md~。生成文件只包含可编辑骨架与结构占位，不写入完成状态或验收证据。~specs/<capability>/spec.org~ 骨架的 capability 路径按现有解析规则校验。
 - 调用方迁移：仍生效的提示、技能真源、工作流模板、初始化引导、编辑器脚本、smoke 脚本与测试统一迁移；归档 Change 与历史设计不改。
 
+* Approach
+
+保留现有创建实现作为唯一写盘路径；默认调用只做澄清提示，~--clarified~ 后按 schema 模板生成 artifact。命令注册、参数解析与调用方迁移按上述模块边界同步完成。
+
 * Risks & Boundaries
 
 - 模板生成必须复用目标 schema 的真源，不复制另一套模板；主分支生成物刷新仍需单独授权。

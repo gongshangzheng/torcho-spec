@@ -9,7 +9,9 @@
 
 * Architecture & Module Breakdown
 
-** Approach
+验收集成由 Criterion/Evidence 上游契约、Research 链接投影、脚本三态结果与分动作权限查询组成；脚本和 ~intelligence~ 只产出证据，结算仍归通用验收。
+
+* Approach
 
 链接目标用三类字面量表达：~research:<domain-id>:<entity-uuid>~、~spec:<change>:<capability>:<requirement-slug>[:<scenario-slug>]~ 与 ~report:<artifact-id>@<version>~。Research 查询解析这些链接时逐项授权并返回目标有效性摘要；目标缺失只报告 ~linked_target_unresolved~。脚本三态都保存本次结果和 Task 级 Evidence，供后续定向检索；~pass~ 只通过该项，~fail~ 确认不合格，~review~ 与 ~intelligence~ 合并交接。任一有效 ~fail~ 优先回到 ~DOING~；无 ~fail~ 但有执行错误则留 ~VERIFY~ 报阻塞，均不派发。没有未决项且全部通过才 ~DONE~。
 

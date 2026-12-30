@@ -10,6 +10,10 @@ CyberVerse 的 ~tspec/changes/personaplex-duplex-backend/tasks.org~ 使用旧声
 - 迁移：旧任务模型声明改为 ~#+TSPEC_TASK_MODEL: workflow-v1~，并同步 ~.openspec.yaml~ 的 ~task_model: workflow-v1~。
 - 验收：迁移后在 CyberVerse 执行任务树、任务读取、任务就绪检查、内部只读图接口的实现侧测试与严格校验；旧声明不提供兼容读取，已退役 ~tspec task graph~ 不作为迁移验收入口。
 
+* Approach
+
+先用 ~tspec doctor --change <name>~ 暴露旧声明及修复位置，再由 CyberVerse 独立迁移到 workflow-v1；本仓只提供诊断，不自动改写外部文件。
+
 * Risks & Boundaries
 
 - 本变更不改 CyberVerse 文件，只记录诊断和后续迁移边界。

@@ -9,7 +9,9 @@ Lean 适配器和 Datalog 适配器消费同一 JSON schema。Lean 的定理、�
 
 * Architecture & Module Breakdown
 
-** Approach
+内核由 Research JSON 快照、请求/响应契约、规则判定和稳定诊断组成；Org 记录提供输入，内核只返回判定，不持有规划状态。
+
+* Approach
 
 请求包含 ~contract_version~、~engine~、~engine_version~、~snapshot_hash~、~entities~、~events~、~relations~、~verification~、~axioms~、~queries~ 与 ~options~。响应包含 ~accepted~、~diagnostics~、~checked_rules~、~engine_version~、~axiom_audit~ 和 ~elapsed_ms~。诊断使用稳定 code、entity UUID、relation UUID、rule id 和 non-empty message；缺失、悬空、类型不合法、状态不合法、Verification 缺失、公理未声明或引擎不可用都产生失败。
 

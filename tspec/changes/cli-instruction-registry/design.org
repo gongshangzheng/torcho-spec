@@ -37,6 +37,10 @@ description: 音频同步需求的 Org 示例。
     - *THEN* 每个采样点的偏移绝对值不超过 40 ms
 #+END_SRC
 
+* Approach
+
+以生产指引源为索引真源，按语义键按需读取详情；帮助与预算从真实注册生成，超长只告警不截断，未决计量阈值保留在 Open Questions。
+
 * Risks & Boundaries
 
 - 状态机提示与 instructions 查询保持分离，避免重复 ~task next~。235 CLI 包拥有 ~instructions <key>~、~--list~ 与 ~--content~，本包不新增第二套入口。

@@ -239,11 +239,11 @@ State 与 Event 只在所属机器内解析。同一事件可在多个状态下�
 - 节点执行契约：~auto.org~ 的子节点通过 ~:KIND:~ 区分 ~command~ Node 与 ~agent~ Node。~command~ Node 通过 ~:CMD:~ 属性声明命令行或 ~scripts/~ 下相对脚本路径（如 ~:CMD: scripts/check.sh~ 或 ~:CMD: node scripts/check.mjs --all~），触发时在自动化目录内解析并执行；~agent~ Node 在触发时派发一个 Agent Node 执行节点正文中的任务；两者都记录运行状态与结果摘要。~:ENABLED: false~ 或上一次运行未结束时不再启动新运行。
 - 脚本边界：~:CMD:~ 中的相对脚本路径以自动化目录为基准并限定在 ~scripts/~ 内，绝对路径或越出 ~scripts/~ 的路径（如 ~..~）被拒绝；本变更只定义 schema 与目录契约，加载器、触发器解析与运行器留给后续实现。
 
-* Implementation Waves & File Ownership
+* Approach
 
 本变更自身不可再拆分实现任务；它只落盘规划制品、规则指引与能力迁移记录。后续迁移批次在 ~tasks.org~ 中按依赖排序：先创建六项核心基线 delta 与全局 FSM（本变更内容），再记录其余基础能力的当前实现与后续 owner，最后删除 ~openspec/specs/~。各批次的文件所有权按目录切分：~tspec/specs/~ 与 ~tspec/changes/~ 归规划制品任务，~openspec/specs/~ 归清单核对与删除任务；同一批次不并行写同一目录。
 
-* Technical Trade-offs
+** Technical Trade-offs
 
 - 当前安装版仍要求文件头使用 ~target~。待支持新格式后一次性迁移适用模型，目标格式拒绝旧头和双字段，不保留两套读法。
 - 只提炼六项核心能力，不一次复制 55 份旧规格。旧规格大量保留 ~openspec~ 命名与已删除命令，整目录复制会把过期契约带入新基线；六项核心覆盖当前最高频的 Change、Task、验收与 FSM 契约，其余按能力组拆到后续批次。
