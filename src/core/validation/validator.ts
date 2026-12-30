@@ -96,6 +96,7 @@ import {
 } from '../models-apply.js';
 import { checkOrgTaskGraph } from './graph-checker.js';
 import { checkOrgMarkup } from './org-markup.js';
+import type { OrgTaskExternalDependencyResolver } from '../org-task-execution.js';
 import {
   readReviewConfirmationContext,
   readReviewSubjects,
@@ -254,7 +255,14 @@ export class Validator {
    */
   async validateChangeDeltaSpecs(
     changeDir: string,
-    options: { mainSpecsDir?: string; projectRoot?: string; format?: 'markdown' | 'org'; noCache?: boolean; checkOrgMarkup?: boolean } = {}
+    options: {
+      mainSpecsDir?: string;
+      projectRoot?: string;
+      format?: 'markdown' | 'org';
+      noCache?: boolean;
+      checkOrgMarkup?: boolean;
+      externalDependencies?: OrgTaskExternalDependencyResolver;
+    } = {}
   ): Promise<ChangeValidationReport> {
     const issues: ValidationIssue[] = options.checkOrgMarkup ? await checkOrgMarkup(changeDir) : [];
     const org = options.format === 'org';
@@ -795,7 +803,12 @@ export class Validator {
 
   private async validateOrgModelAndGraph(
     changeDir: string,
-    options: { mainSpecsDir?: string; projectRoot?: string; noCache?: boolean },
+    options: {
+      mainSpecsDir?: string;
+      projectRoot?: string;
+      noCache?: boolean;
+      externalDependencies?: OrgTaskExternalDependencyResolver;
+    },
     specsSha256?: string
   ): Promise<{ issues: ValidationIssue[]; incremental: IncrementalValidationStatus }> {
     const issues: ValidationIssue[] = [];
@@ -1054,6 +1067,9 @@ export class Validator {
             const graphReport = checkOrgTaskGraph(content, {
               filePath: taskDoc.relativePath,
               strict: this.strictMode,
+              ...(options.externalDependencies
+                ? { externalDependencies: options.externalDependencies }
+                : {}),
             });
             graphIssues.push(...graphReport.issues);
             if (options.projectRoot) {

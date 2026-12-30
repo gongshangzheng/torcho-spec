@@ -2,6 +2,7 @@ import type { OrgTask, OrgTasksDocument } from './parsers/org-tasks.js';
 
 export const ORG_TASK_TAG_DEPENDENCY_PREFIX = 'tag:';
 export const ORG_TASK_HANDLE_SELECTOR_PREFIX = 'task:';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 export type OrgTaskDependencyDeclarationType = 'direct' | 'tag';
 
@@ -22,6 +23,40 @@ export interface OrgTaskDependencyIndex {
 
 export function isValidTaskSlug(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+export interface OrgTaskCrossChangeTaskSelector {
+  changeSlug: string;
+  taskSelector: string;
+  canonical: string;
+}
+
+export function parseOrgTaskCrossChangeTaskSelector(
+  value: string
+): OrgTaskCrossChangeTaskSelector | undefined {
+  const slash = value.indexOf('/');
+  if (slash <= 0 || value.indexOf('/', slash + 1) !== -1) return undefined;
+  const changeSlug = value.slice(0, slash);
+  const taskSelector = value.slice(slash + 1);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(changeSlug) || taskSelector.length === 0) {
+    return undefined;
+  }
+  return {
+    changeSlug,
+    taskSelector,
+    canonical: `${changeSlug}/${taskSelector}`,
+  };
+}
+
+export function isOrgTaskExternalDependencySelector(value: string): boolean {
+  if (
+    value.startsWith(ORG_TASK_TAG_DEPENDENCY_PREFIX) ||
+    value.startsWith(ORG_TASK_HANDLE_SELECTOR_PREFIX) ||
+    value.startsWith('id:')
+  ) {
+    return false;
+  }
+  return UUID_RE.test(value) || parseOrgTaskCrossChangeTaskSelector(value) !== undefined;
 }
 
 export function parseOrgHeadlineTags(

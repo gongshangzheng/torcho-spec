@@ -57,6 +57,7 @@ import {
   type OrgTaskEntryBlockReason,
   type OrgTaskExecutionGraph,
   type OrgTaskExecutionNode,
+  type OrgTaskExternalDependencyResolver,
 } from './org-task-execution.js';
 import {
   computeBlockedDownstreamOrgTasks,
@@ -77,9 +78,11 @@ import {
 } from './org-task-identity.js';
 import {
   buildOrgTaskDependencyDeclarations,
+  isOrgTaskExternalDependencySelector,
   isValidTaskSlug,
   ORG_TASK_HANDLE_SELECTOR_PREFIX,
   ORG_TASK_TAG_DEPENDENCY_PREFIX,
+  parseOrgTaskCrossChangeTaskSelector,
 } from './org-task-dependencies.js';
 import type { StoreDiagnostic } from './store/errors.js';
 
@@ -355,6 +358,7 @@ export interface ApplyOrgTaskMutationOptions {
   lockTimeoutMs?: number;
   changeDir?: string;
   changeSlug?: string;
+  externalDependencies?: OrgTaskExternalDependencyResolver;
   authorize?: OrgTaskMutationAuthorizationHook;
   commitHooks?: OrgTaskGraphCommitHooks;
 }
@@ -1249,7 +1253,8 @@ function validateCandidateSnapshot(
   beforeDoc: OrgTasksDocument,
   nextContent: string,
   sourcePath: string,
-  operation: OrgTaskMutation['type']
+  operation: OrgTaskMutation['type'],
+  externalDependencies?: OrgTaskExternalDependencyResolver
 ): {
   nextDoc: OrgTasksDocument;
   beforeGraph?: OrgTaskExecutionGraph;
@@ -1260,8 +1265,12 @@ function validateCandidateSnapshot(
     return { nextDoc };
   }
 
-  const beforeGraph = evaluateOrgTaskExecution(beforeDoc);
-  const nextGraph = evaluateOrgTaskExecution(nextDoc);
+  const beforeGraph = evaluateOrgTaskExecution(beforeDoc, {
+    ...(externalDependencies ? { externalDependencies } : {}),
+  });
+  const nextGraph = evaluateOrgTaskExecution(nextDoc, {
+    ...(externalDependencies ? { externalDependencies } : {}),
+  });
 
   const beforeDanglingKeys = new Set(
     beforeGraph.diagnostics
@@ -2404,9 +2413,14 @@ function applyStart(
   return { nextLines, changed: true, summary: `Started task '${taskId}'`, details: { ...baseDetails, guidance: TASK_START_GUIDANCE } };
 }
 
-function applyStartNext(doc: OrgTasksDocument) {
+function applyStartNext(
+  doc: OrgTasksDocument,
+  externalDependencies?: OrgTaskExternalDependencyResolver
+) {
   assertDispatchPriorities(doc);
-  const execution = evaluateOrgTaskExecution(doc);
+  const execution = evaluateOrgTaskExecution(doc, {
+    ...(externalDependencies ? { externalDependencies } : {}),
+  });
   const next = selectNextOrgTask(execution);
   if (next.state !== 'ready') {
     return { nextLines: doc.lines, changed: false, summary: 'No Org task started', details: { next } };
@@ -2416,9 +2430,14 @@ function applyStartNext(doc: OrgTasksDocument) {
 }
 
 
-function applyStartRunnable(doc: OrgTasksDocument) {
+function applyStartRunnable(
+  doc: OrgTasksDocument,
+  externalDependencies?: OrgTaskExternalDependencyResolver
+) {
   assertDispatchPriorities(doc);
-  const execution = evaluateOrgTaskExecution(doc);
+  const execution = evaluateOrgTaskExecution(doc, {
+    ...(externalDependencies ? { externalDependencies } : {}),
+  });
   const graph = projectOrgTaskGraph(doc, { execution });
   const runnable = selectRunnableOrgTasks(graph);
   const startable = runnable.startable;
@@ -3512,6 +3531,14 @@ function resolveMutationSelectors(doc: OrgTasksDocument, mutation: OrgTaskMutati
       }
       return selector;
     }
+    const crossChange = parseOrgTaskCrossChangeTaskSelector(selector);
+    if (crossChange) return crossChange.canonical;
+    if (
+      isOrgTaskExternalDependencySelector(selector) &&
+      !doc.tasks.some(({ task }) => task.id === selector)
+    ) {
+      return selector.toLowerCase();
+    }
     const taskId = resolve(selector, field);
     const isSelectorLikeTaskId = [
       ORG_TASK_TAG_DEPENDENCY_PREFIX,
@@ -3671,7 +3698,11 @@ function planOrgTaskMutationInternal(
   content: string,
   sourcePath: string,
   mutation: OrgTaskMutation,
-  commit?: { previewHash?: string }
+  commit?: {
+    previewHash?: string;
+    preview?: true;
+    externalDependencies?: OrgTaskExternalDependencyResolver;
+  }
 ): {
   plan: OrgTaskMutationPlan;
   beforeDoc?: OrgTasksDocument;
@@ -3680,6 +3711,7 @@ function planOrgTaskMutationInternal(
   nextDoc: OrgTasksDocument;
   nextGraph?: OrgTaskExecutionGraph;
 } {
+  const writing = commit !== undefined && commit.preview !== true;
   const generatedTimestamp = isDatedMutation(mutation) && mutation.recordedAt === undefined;
   const previewTimestamp = generatedTimestamp ? commit?.previewHash?.split('@')[1] : undefined;
   const input = previewTimestamp !== undefined && isDatedMutation(mutation)
@@ -3708,7 +3740,7 @@ function planOrgTaskMutationInternal(
     );
   }
   const { resolved: normalized, usesPosition, positionalField } = resolveMutationSelectors(doc, request);
-  if (usesPosition && commit && commit.previewHash === undefined) {
+  if (usesPosition && writing && commit?.previewHash === undefined) {
     const field = positionalField ?? 'task selector';
     throw new OrgTaskEditError(
       `Writing with the positional ${field} '${field === '--depends-on' ? 'value' : 'selector'}' requires --preview and a matching --preview-hash. Step 1: re-run with --preview to get previewHash; step 2: re-run with --preview-hash <hash> (or pass id:<org-id> for ${field}).`,
@@ -3742,7 +3774,7 @@ function planOrgTaskMutationInternal(
       applied = applyMove(doc, normalized);
       break;
     case 'split':
-      if (commit && commit.previewHash === undefined) {
+      if (writing && commit?.previewHash === undefined) {
         const example = `tspec task split id:${normalized.taskId} --change <name> --input '[{"slug":"a","title":"Part A"},{"slug":"b","title":"Part B"}]' --preview`;
         throw new OrgTaskEditError(
           `Splitting a task requires --preview and a matching --preview-hash. Step 1: run '${example}'; step 2: re-run with --preview-hash <hash>.`,
@@ -3759,15 +3791,26 @@ function planOrgTaskMutationInternal(
       break;
     case 'start':
     case 'start-next':
-      applied = normalized.type === 'start' ? applyStart(doc, normalized.taskId) : applyStartNext(doc);
-      if (!commit && applied.details.guidance) {
+      applied =
+        normalized.type === 'start'
+          ? applyStart(
+              doc,
+              normalized.taskId,
+              evaluateOrgTaskExecution(doc, {
+                ...(commit?.externalDependencies
+                  ? { externalDependencies: commit.externalDependencies }
+                  : {}),
+              })
+            )
+          : applyStartNext(doc, commit?.externalDependencies);
+      if (!writing && applied.details.guidance) {
         const { guidance: _guidance, ...details } = applied.details;
         applied = { ...applied, details };
       }
       break;
     case 'start-runnable':
-      applied = applyStartRunnable(doc);
-      if (!commit) {
+      applied = applyStartRunnable(doc, commit?.externalDependencies);
+      if (!writing) {
         const started = (applied.details.started as Array<Record<string, unknown>>).map(
           ({ guidance: _guidance, ...rest }) => rest
         );
@@ -3776,7 +3819,7 @@ function planOrgTaskMutationInternal(
       break;
     case 'claim':
       applied = applyClaim(doc, normalized, snapshotHash);
-      if (!commit) {
+      if (!writing) {
         const claimed = (applied.details.claimed as Array<Record<string, unknown>>).map(
           ({ guidance: _guidance, ...rest }) => rest
         );
@@ -3800,7 +3843,7 @@ function planOrgTaskMutationInternal(
       break;
     case 'reopen':
       applied = applyReopen(doc, normalized);
-      if (!commit && applied.details.guidance) {
+      if (!writing && applied.details.guidance) {
         const { guidance: _guidance, ...details } = applied.details;
         applied = { ...applied, details };
       }
@@ -3828,11 +3871,17 @@ function planOrgTaskMutationInternal(
   );
   const nextContent = repaired.content;
   const changed = nextContent !== content;
-  const { nextDoc, beforeGraph, nextGraph } = validateCandidateSnapshot(doc, nextContent, sourcePath, normalized.type);
+  const { nextDoc, beforeGraph, nextGraph } = validateCandidateSnapshot(
+    doc,
+    nextContent,
+    sourcePath,
+    normalized.type,
+    commit?.externalDependencies
+  );
   const executionConflicts =
     beforeGraph && nextGraph ? computeExecutionConflicts(nextDoc, beforeGraph, nextGraph) : [];
   const force = 'force' in normalized && normalized.force === true;
-  if (executionConflicts.length > 0 && commit && !force) {
+  if (executionConflicts.length > 0 && writing && !force) {
     const detail = formatExecutionConflictSummary(executionConflicts);
     throw new OrgTaskEditError(
       `Execution conflict: change would add unsatisfied prerequisites to ${executionConflicts.length} active or completed task(s): ${detail}. Pass --force to accept these impacts without altering task states or evidence.`,
@@ -3861,7 +3910,7 @@ function planOrgTaskMutationInternal(
         .join(', ')}.`
     : applied.summary;
   const summary =
-    executionConflicts.length > 0 && commit && force
+    executionConflicts.length > 0 && writing && force
       ? `${baseSummary} (forced; ${executionConflicts.length} execution conflict impact(s): ${formatExecutionConflictSummary(executionConflicts)})`
       : baseSummary;
   const previousPositions = new Map(doc.tasks.map(({ task }) => [task.id, task.position]));
@@ -3893,7 +3942,7 @@ function planOrgTaskMutationInternal(
         ...(repaired.repairs.length ? { materializedAncestors: repaired.repairs } : {}),
         ...(positionChanges === undefined ? {} : { positionChanges }),
         ...(executionConflicts.length > 0 ? { executionConflicts } : {}),
-        ...(executionConflicts.length > 0 && commit && force ? { forced: true } : {}),
+        ...(executionConflicts.length > 0 && writing && force ? { forced: true } : {}),
       },
     },
     beforeDoc: doc,
@@ -3910,7 +3959,11 @@ export function planOrgTaskMutation(
   content: string,
   sourcePath: string,
   mutation: OrgTaskMutation,
-  commit?: { previewHash?: string }
+  commit?: {
+    previewHash?: string;
+    preview?: true;
+    externalDependencies?: OrgTaskExternalDependencyResolver;
+  }
 ): OrgTaskMutationPlan {
   return planOrgTaskMutationInternal(content, sourcePath, mutation, commit).plan;
 }
@@ -3919,8 +3972,13 @@ function planOrgTaskCreateManyInternal(
   content: string,
   sourcePath: string,
   items: CreateOrgTaskMutation[],
-  commit?: { previewHash?: string }
+  commit?: {
+    previewHash?: string;
+    preview?: true;
+    externalDependencies?: OrgTaskExternalDependencyResolver;
+  }
 ): PlannedOrgTaskEdit<OrgTaskMutationPlan> {
+  const writing = commit !== undefined && commit.preview !== true;
   if (items.length === 0) {
     throw new OrgTaskEditError(
       'task create input must contain at least one task object.',
@@ -3973,7 +4031,7 @@ function planOrgTaskCreateManyInternal(
       usesPosition = true;
       positionalField ??= resolvedResult.positionalField;
     }
-    if (usesPosition && commit && commit.previewHash === undefined) {
+    if (usesPosition && writing && commit?.previewHash === undefined) {
       const field = positionalField ?? 'task selector';
       throw new OrgTaskEditError(
         `Writing with the positional ${field} '${field === '--depends-on' ? 'value' : 'selector'}' requires --preview and a matching --preview-hash. Step 1: re-run with --preview to get previewHash; step 2: re-run with --preview-hash <hash> (or pass id:<org-id> for ${field}).`,
@@ -4020,11 +4078,12 @@ function planOrgTaskCreateManyInternal(
     beforeDoc,
     nextContent,
     sourcePath,
-    'create'
+    'create',
+    commit?.externalDependencies
   );
   const executionConflicts =
     beforeGraph && nextGraph ? computeExecutionConflicts(nextDoc, beforeGraph, nextGraph) : [];
-  if (executionConflicts.length > 0 && commit) {
+  if (executionConflicts.length > 0 && writing) {
     const detail = formatExecutionConflictSummary(executionConflicts);
     throw new OrgTaskEditError(
       `Execution conflict: change would add unsatisfied prerequisites to ${executionConflicts.length} active or completed task(s): ${detail}.`,
@@ -4064,7 +4123,11 @@ export function planOrgTaskCreateMany(
   content: string,
   sourcePath: string,
   items: CreateOrgTaskMutation[],
-  commit?: { previewHash?: string }
+  commit?: {
+    previewHash?: string;
+    preview?: true;
+    externalDependencies?: OrgTaskExternalDependencyResolver;
+  }
 ): OrgTaskMutationPlan {
   return planOrgTaskCreateManyInternal(content, sourcePath, items, commit).plan;
 }

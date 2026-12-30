@@ -11,7 +11,7 @@
 * Requirements
 
 ** Requirement: Org 任务持久身份与依赖图
-系统 SHALL 以 Org 原生 ~:ID:~ 持久标识每一个任务层级，并由 CLI 生成该 ID；任务位置 SHALL 按文档树计算。系统 SHALL 从 ~:DEPENDS_ON:~ 有向边派生依赖图、可推进任务与波次，并对悬空依赖、依赖回环与非法归属报告错误。
+系统 SHALL 以 Org 原生 ~:ID:~ 持久标识每一个任务层级，并由 CLI 生成该 ID；任务位置 SHALL 按文档树计算。系统 SHALL 从 ~:DEPENDS_ON:~ 有向边派生依赖图、可推进任务与波次，并对悬空依赖、依赖回环与非法归属报告错误。~:DEPENDS_ON:~ SHALL 接受同 Change 的 ~:ID:~、任务 handle、~tag:<slug>~、跨 Change 的 ~<change-slug>/<task-id-or-handle>~，以及 Change UUID；引用 Change UUID 时只阻塞声明该依赖的任务，直到目标 Change 进入 ~completed~ 状态。
 
 *** Scenario: 生成任务并读取依赖图
 - *WHEN* 用户使用 ~tspec task create --change <name>~ 创建任务并声明 ~--depends-on id:<org-id>~
@@ -22,6 +22,12 @@
 - *GIVEN* 两条任务依赖形成回环或指向不存在的 ~:ID:~
 - *WHEN* 用户执行 ~tspec change validate <name> --strict~
 - *THEN* 校验以图错误报告涉及的 ~:ID:~ 与行号，任务不可进入执行波次
+
+*** Scenario: 跨 Change 任务与 Change 依赖
+- *GIVEN* Change ~beta~ 的叶任务声明 ~:DEPENDS_ON: alpha/<task-id>~，另一个叶任务声明 ~:DEPENDS_ON: <alpha-change-id>~
+- *WHEN* 用户执行 ~tspec task next --change beta --json~，随后完成目标任务或目标 Change
+- *THEN* 两个依赖任务在目标交付前保持 blocked，Change ~beta~ 的独立兄弟任务仍可 startable，目标交付后对应依赖任务变为 startable
+- *AND* 跨 Change 的 Task 与 Change 依赖回环由 ~tspec change validate --strict~ 拒绝
 
 ** Requirement: 可选 :FILES: 写范围提示
 叶任务的 ~:FILES:~ SHALL 可省略。省略 ~:FILES:~、声明 glob 或绝对路径而无法证明写范围不相交时，波次计算 SHALL 将任务视为冲突并排入后续波次。并行工作树中的任务 MAY 声明粗粒度目录或模块范围；系统 MUST NOT 把任务图缓存写入仓库内的 ~task-graph.json~。

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { normalizeOrgTaskDispatchPath } from '../org-task-dispatch.js';
 import {
   evaluateOrgTaskExecution,
+  type OrgTaskExternalDependencyResolver,
   type OrgTaskExecutionGraph,
 } from '../org-task-execution.js';
 import {
@@ -25,6 +26,7 @@ export interface CheckOrgTaskGraphOptions {
   strict?: boolean;
   platform?: NodeJS.Platform;
   reportDegradedWaves?: boolean;
+  externalDependencies?: OrgTaskExternalDependencyResolver;
 }
 
 export interface OrgTaskGraphCheckResult extends ValidationReport {
@@ -372,7 +374,11 @@ export function checkOrgTaskGraph(
     return buildReport(issues, strict, []);
   }
 
-  const execution = evaluateOrgTaskExecution(doc);
+  const execution = evaluateOrgTaskExecution(doc, {
+    ...(options?.externalDependencies
+      ? { externalDependencies: options.externalDependencies }
+      : {}),
+  });
 
   for (const diagnostic of execution.diagnostics) {
     if (diagnostic.code === 'dangling_dependency') {

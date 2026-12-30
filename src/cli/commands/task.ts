@@ -233,7 +233,10 @@ export function registerTaskCommand(
         .option('--title <text>', 'Task title')
         .option('--description <org>', 'Task description body')
         .option('--criteria <org>', 'Acceptance criteria body (required before recording evidence or marking DONE)')
-        .option('--depends-on <ids>', 'Comma-separated dependency task selectors')
+        .option(
+          '--depends-on <ids>',
+          'Comma-separated dependency selectors: task ID/handle, tag:<slug>, <change>/<task-id> for a cross-Change Task, or a Change ID'
+        )
         .option('--tags <slugs>', 'Comma-separated explicit Org task tags')
         .option('--files <patterns>', 'Comma-separated repository-relative file patterns')
         .option('--resources <names>', 'Comma-separated exclusive resource names')
@@ -261,7 +264,10 @@ export function registerTaskCommand(
         .option('--title <text>', 'Updated task title')
         .option('--description <org>', 'Updated description body')
         .option('--criteria <org>', 'Updated acceptance criteria body')
-        .option('--depends-on <ids>', 'Updated comma-separated dependency task IDs (empty clears)')
+        .option(
+          '--depends-on <ids>',
+          'Updated comma-separated dependency selectors: task ID/handle, tag:<slug>, <change>/<task-id>, or a Change ID (empty clears)'
+        )
         .option('--files <patterns>', 'Updated comma-separated file patterns (empty clears)')
         .option('--resources <names>', 'Updated comma-separated resource names (empty clears)')
         .option('--driver <name>', 'Updated dispatch driver (empty clears)')
@@ -549,7 +555,9 @@ export function registerTaskCommand(
 
   const dependencyCmd = task
     .command('dependency')
-    .description('List and explicitly manage direct and tag dependencies on an Org task');
+    .description(
+      'List and manage task, tag, cross-Change <change>/<task-id>, and Change ID dependencies'
+    );
   const depListCmd = addSharedOrgTaskFlags(
     dependencyCmd
       .command('list <task-id>')
@@ -568,7 +576,9 @@ export function registerTaskCommand(
       addSharedOrgTaskFlags(
         dependencyCmd
           .command(`${op} <task-id> <values...>`)
-          .description(`${op === 'add' ? 'Add' : 'Remove'} explicit direct or tag dependencies on one task`)
+          .description(
+            `${op === 'add' ? 'Add' : 'Remove'} task, tag, cross-Change, or Change ID dependencies`
+          )
           .option('--force', 'Accept new execution conflicts without altering task state or evidence')
       )
     );

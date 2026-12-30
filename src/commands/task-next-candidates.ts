@@ -6,14 +6,19 @@ import {
   type OrgTaskPriority,
 } from '../core/parsers/org-task-priority.js';
 import type { OrgTasksDocument } from '../core/parsers/org-tasks.js';
+import type { OrgTaskExecutionGraph } from '../core/org-task-execution.js';
 
 export function selectTaskNextCandidates(
   doc: OrgTasksDocument,
-  visibleTaskIds: ReadonlySet<string>
+  visibleTaskIds: ReadonlySet<string>,
+  execution?: OrgTaskExecutionGraph
 ): Array<{ task: string; title: string; priority?: OrgTaskPriority }> {
   assertDispatchPriorities(doc);
   const tasks = new Map(doc.tasks.map(({ task }) => [task.id, task]));
-  return selectRunnableOrgTasks(projectOrgTaskGraph(doc))
+  const graph = execution
+    ? projectOrgTaskGraph(doc, { execution })
+    : projectOrgTaskGraph(doc);
+  return selectRunnableOrgTasks(graph)
     .startable
     .filter(({ orgId }) => visibleTaskIds.has(orgId))
     .map(({ orgId, position }) => {
