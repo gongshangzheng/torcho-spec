@@ -292,9 +292,6 @@ export function computeKernelSnapshotHash(
 ): string {
   const normalized = {
     contract_version: snapshot.contract_version,
-    engine: snapshot.engine,
-    engine_version: snapshot.engine_version,
-    deployment_manifest: snapshot.deployment_manifest,
     ruleset_hash: snapshot.ruleset_hash,
     entities: sortById(snapshot.entities),
     events: sortById(snapshot.events),

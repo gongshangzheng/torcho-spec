@@ -8,6 +8,7 @@ import {
   LEAN_KERNEL_CONTRACT_VERSION,
   validateKernelRequest,
   validateKernelResponse,
+  type LeanKernelDiagnosticCode,
   type LeanKernelSnapshotPayload,
 } from '../../../src/core/research/lean-kernel-contract.js';
 
@@ -122,6 +123,58 @@ function audioPayload(overrides: Partial<LeanKernelSnapshotPayload> = {}): LeanK
       fail_closed: true,
     },
     ...overrides,
+  };
+}
+
+function candidatePayload(engine: 'lean' | 'datalog'): LeanKernelSnapshotPayload {
+  const engineVersion = engine === 'lean' ? '4.12.0' : 'souffle-2.4';
+  return audioPayload({
+    engine,
+    engine_version: engineVersion,
+    deployment_manifest: {
+      manifest_id: `${engine}-${engineVersion}-pinned`,
+      engine,
+      engine_version: engineVersion,
+      ruleset_hash: RULESET_HASH,
+      artifact_hash: ARTIFACT_HASH,
+    },
+  });
+}
+
+function confirmablePayload(
+  engine: 'lean' | 'datalog',
+  expState: 'planned' | 'completed' | 'archived' = 'completed'
+): LeanKernelSnapshotPayload {
+  const base = candidatePayload(engine);
+  return {
+    ...base,
+    entities: base.entities.map((entity) => {
+      if (entity.id === EXP_ID) return { ...entity, state: expState };
+      if (entity.id === JUDGMENT_ID && entity.type === 'JUDGMENT') {
+        return { ...entity, verdict: 'support' };
+      }
+      return entity;
+    }),
+    verification: [
+      {
+        id: VER_ID,
+        target_id: HYP_ID,
+        exp_id: EXP_ID,
+        judgment_id: JUDGMENT_ID,
+        authorization_ref: 'auth-1',
+        scope: ['synthetic-noisy-speech@2026-12'],
+        version: 'v1',
+      },
+    ],
+    queries: [
+      {
+        id: 'q-confirm',
+        rule_id: 'hyp_confirm',
+        target_id: HYP_ID,
+        scope: ['synthetic-noisy-speech@2026-12'],
+        version: 'v1',
+      },
+    ],
   };
 }
 
@@ -459,22 +512,22 @@ describe('declared fields, axiom audit and fail-closed diagnostics', () => {
     expect(dupAndScopeRes.axiom_audit.scope_mismatched_axioms).toEqual(['other_scope_axiom']);
   });
 
-  it('keeps lean and datalog candidates on identical axiom hashes and fails closed without runtimes', () => {
-    const leanPayload = audioPayload();
-    const datalogPayload = audioPayload({
-      engine: 'datalog',
-      engine_version: 'souffle-2.4',
-      deployment_manifest: {
-        manifest_id: 'souffle-2.4-pinned',
-        engine: 'datalog',
-        engine_version: 'souffle-2.4',
-        ruleset_hash: RULESET_HASH,
-        artifact_hash: ARTIFACT_HASH,
-      },
-    });
+  it('keeps lean and datalog candidates on the same snapshot hash and fails closed without runtimes', () => {
+    const leanPayload = candidatePayload('lean');
+    const datalogPayload = candidatePayload('datalog');
+
+    expect(computeKernelSnapshotHash(leanPayload)).toBe(computeKernelSnapshotHash(datalogPayload));
     expect(computeAxiomListHash(leanPayload.axioms)).toBe(computeAxiomListHash(datalogPayload.axioms));
-    expect(validateKernelRequest(buildKernelRequest(leanPayload)).accepted).toBe(true);
-    expect(validateKernelRequest(buildKernelRequest(datalogPayload)).accepted).toBe(true);
+    expect(leanPayload.ruleset_hash).toBe(datalogPayload.ruleset_hash);
+    expect(leanPayload.queries).toEqual(datalogPayload.queries);
+
+    const leanResponse = validateKernelRequest(buildKernelRequest(leanPayload));
+    const datalogResponse = validateKernelRequest(buildKernelRequest(datalogPayload));
+    expect(leanResponse.accepted).toBe(true);
+    expect(datalogResponse.accepted).toBe(true);
+    expect(leanResponse.diagnostics).toEqual(datalogResponse.diagnostics);
+    expect(leanResponse.checked_rules).toEqual(datalogResponse.checked_rules);
+    expect(leanResponse.axiom_audit).toEqual(datalogResponse.axiom_audit);
 
     const leanUnavailable = failClosedEngineResponse(
       leanPayload.engine_version,
@@ -493,5 +546,117 @@ describe('declared fields, axiom audit and fail-closed diagnostics', () => {
     expect(leanUnavailable.diagnostics[0].code).toBe('engine_unavailable');
     expect(datalogUnavailable.diagnostics[0].code).toBe('engine_unavailable');
     expect(leanUnavailable.axiom_audit.axiom_list_hash).toBe(datalogUnavailable.axiom_audit.axiom_list_hash);
+    expect(leanUnavailable.axiom_audit).toEqual(datalogUnavailable.axiom_audit);
+  });
+
+  it('matches diagnostics for the same queries and failure injections across lean and datalog', () => {
+    const injections: Array<{
+      expected: LeanKernelDiagnosticCode;
+      payload: (engine: 'lean' | 'datalog') => LeanKernelSnapshotPayload;
+    }> = [
+      {
+        expected: 'engine_version_mismatch',
+        payload: (engine) => {
+          const base = candidatePayload(engine);
+          return {
+            ...base,
+            deployment_manifest: { ...base.deployment_manifest, engine_version: '0.0.0' },
+          };
+        },
+      },
+      {
+        expected: 'undeclared_axiom',
+        payload: (engine) => {
+          const base = candidatePayload(engine);
+          return {
+            ...base,
+            queries: [
+              ...base.queries,
+              { id: 'q-undeclared', rule_id: 'relation_types', required_axioms: ['undeclared_premise'] },
+            ],
+          };
+        },
+      },
+      {
+        expected: 'duplicate_axiom_id',
+        payload: (engine) => {
+          const base = candidatePayload(engine);
+          return { ...base, axioms: [...base.axioms, { ...base.axioms[0] }] };
+        },
+      },
+      {
+        expected: 'verification_archived',
+        payload: (engine) => confirmablePayload(engine, 'archived'),
+      },
+      {
+        expected: 'verification_not_completed',
+        payload: (engine) => confirmablePayload(engine, 'planned'),
+      },
+      {
+        expected: 'version_mismatch',
+        payload: (engine) => {
+          const base = confirmablePayload(engine);
+          return {
+            ...base,
+            verification: base.verification.map((entry) => ({ ...entry, version: 'v0' })),
+          };
+        },
+      },
+      {
+        expected: 'judgment_not_independent',
+        payload: (engine) => {
+          const base = confirmablePayload(engine);
+          return {
+            ...base,
+            entities: base.entities.map((entity) =>
+              entity.id === JUDGMENT_ID && entity.type === 'JUDGMENT'
+                ? { ...entity, judge_id: 'research-agent@1' }
+                : entity
+            ),
+          };
+        },
+      },
+      {
+        expected: 'verification_missing',
+        payload: (engine) => {
+          const base = candidatePayload(engine);
+          return {
+            ...base,
+            queries: [...base.queries, { id: 'q-missing', rule_id: 'hyp_confirm', target_id: HYP_ID }],
+          };
+        },
+      },
+    ];
+
+    for (const injection of injections) {
+      const leanPayload = injection.payload('lean');
+      const datalogPayload = injection.payload('datalog');
+      expect(computeKernelSnapshotHash(leanPayload)).toBe(computeKernelSnapshotHash(datalogPayload));
+
+      const leanResponse = validateKernelRequest(buildKernelRequest(leanPayload));
+      const datalogResponse = validateKernelRequest(buildKernelRequest(datalogPayload));
+      expect(leanResponse.accepted).toBe(false);
+      expect(datalogResponse.accepted).toBe(false);
+      expect(leanResponse.diagnostics.some((diagnostic) => diagnostic.code === injection.expected)).toBe(true);
+      const stableDiagnostics = (
+        diagnostics: Array<{
+          code: string;
+          entity_id?: string;
+          relation_id?: string;
+          rule_id?: string;
+        }>
+      ) =>
+        diagnostics.map(({ code, entity_id, relation_id, rule_id }) => ({
+          code,
+          entity_id,
+          relation_id,
+          rule_id,
+        }));
+      expect(stableDiagnostics(datalogResponse.diagnostics)).toEqual(
+        stableDiagnostics(leanResponse.diagnostics)
+      );
+      expect(datalogResponse.checked_rules).toEqual(leanResponse.checked_rules);
+      expect(datalogResponse.axiom_audit).toEqual(leanResponse.axiom_audit);
+    }
   });
 });
