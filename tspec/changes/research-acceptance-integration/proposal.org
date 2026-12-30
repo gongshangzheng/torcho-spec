@@ -4,7 +4,7 @@
 
 研究结论可以解释世界，但不能授予权限；脚本可以结算结构，但不能替代需要独立核验或人类批准的动作。若 Evidence 被当作权限，一次成功实验会绕过资源、部署或发布授权；若可直接结算的脚本项被送入独立判断，自动化会被无意义等待拖慢。
 
-本包把研究记录、结论和独立核验映射到另一作者维护的通用 Change ~task-criterion-evidence-contract~ 的能力 ~task-criterion-evidence~。本轮只引用该 Change、能力名和已声明的最小字段语义；其最终版本由该作者定稿后作为唯一上游权威。
+本包把研究记录、结论和独立核验映射到本仓 Change ~task-criterion-evidence-contract~（~tspec/changes/task-criterion-evidence-contract/~）的能力 ~task-criterion-evidence~。本轮只引用该 Change、能力名和已声明的最小字段语义，该 Change 作为唯一上游权威。
 
 * What Changes
 
@@ -16,7 +16,7 @@
 
 * Non-Goals
 
-- 不定义或修改 Change ~task-criterion-evidence-contract~ 的能力 ~task-criterion-evidence~；不抢先写另一作者的 tspec 非 Research Change。
+- 不定义或修改 Change ~task-criterion-evidence-contract~ 的能力 ~task-criterion-evidence~；不在本包内改写该通用契约。
 - 不把 Evidence、推理链或测试通过变成权限。
 - 不允许 AI JUDGMENT 单独替代需要独立判断的 Criterion，也不允许旁路授权契约要求的人类批准。
 - 不为未声明动作提供默认允许、超时授权或隐式范围扩展。
@@ -40,5 +40,5 @@
 
 * Open Questions
 
-- 通用契约的 authorization query 版本确认形态待另一作者定稿。
+- 通用契约的 authorization query 版本确认形态以本仓 Change ~task-criterion-evidence-contract~（当前 ~state: completed~）及其后续演进为准，本包不提前冻结替代格式。
 - 纯机器项是否允许共享幂等缓存，取决于同一输入在不同权限范围内的安全边界。
