@@ -40,6 +40,10 @@ import {
   type ChangeLifecycleMetadataStatus,
   type ChangeSnapshot,
 } from '../core/change-metadata/lifecycle.js';
+import {
+  loadOrgTaskCrossChangeProject,
+  type OrgTaskCrossChangeProject,
+} from '../core/org-task-cross-change.js';
 
 type ItemType = 'change' | 'spec';
 
@@ -72,6 +76,12 @@ interface BulkItemResult {
 }
 
 type BulkScope = 'all' | 'changes' | 'specs' | 'archived';
+
+interface ChangeLifecycleValidationContext {
+  snapshot: ChangeSnapshot;
+  statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
+  crossChangeProject: OrgTaskCrossChangeProject;
+}
 
 interface BulkValidationResult<T extends BulkItemResult = BulkItemResult> {
   items: T[];
@@ -472,10 +482,7 @@ export class ValidateCommand {
 
   private async loadChangeLifecycleContext(
     root: ResolvedOpenSpecRoot
-  ): Promise<{
-    snapshot: ChangeSnapshot;
-    statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
-  }> {
+  ): Promise<ChangeLifecycleValidationContext> {
     const [changeIds, archivedIds] = await Promise.all([
       this.listChangeIds(root),
       this.listArchivedChangeIds(root),
@@ -488,9 +495,11 @@ export class ValidateCommand {
       ...changeIds.map((name) => readEntry(root.changesDir, name)),
       ...archivedIds.map((name) => readEntry(root.archiveDir, name)),
     ];
+    const snapshot = buildChangeSnapshot(inputs);
     return {
-      snapshot: buildChangeSnapshot(inputs),
+      snapshot,
       statusesByDir: new Map(inputs.map(({ changeDir, status }) => [changeDir, status])),
+      crossChangeProject: await loadOrgTaskCrossChangeProject(root),
     };
   }
 
@@ -550,10 +559,7 @@ export class ValidateCommand {
 
   private collectChangeDependencyIssues(
     changeDir: string,
-    context: {
-      snapshot: ChangeSnapshot;
-      statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
-    }
+    context: Pick<ChangeLifecycleValidationContext, 'snapshot' | 'statusesByDir'>
   ): ValidationIssue[] {
     const status = context.statusesByDir.get(changeDir) ?? readChangeLifecycleMetadata(changeDir);
     if (status.kind !== 'valid') {
@@ -614,10 +620,7 @@ export class ValidateCommand {
     root: ResolvedOpenSpecRoot,
     changeDir: string,
     noCache = false,
-    lifecycleContext?: {
-      snapshot: ChangeSnapshot;
-      statusesByDir: Map<string, ChangeLifecycleMetadataStatus>;
-    }
+    lifecycleContext?: ChangeLifecycleValidationContext
   ) {
     let format: 'markdown' | 'org';
     try {
@@ -640,19 +643,23 @@ export class ValidateCommand {
         throw error;
       }
     }
+    const context = lifecycleContext ?? (await this.loadChangeLifecycleContext(root));
+    const changeSlug = path.basename(changeDir);
+    const externalDependencies = context.crossChangeProject.resolverFor(changeSlug);
     const report = await validator.validateChangeDeltaSpecs(changeDir, {
       mainSpecsDir: format === mainSpecFormat(root.path) ? root.specsDir : undefined,
       projectRoot: root.path,
       format,
       noCache,
       checkOrgMarkup: true,
+      ...(externalDependencies ? { externalDependencies } : {}),
     });
-    const context = lifecycleContext ?? (await this.loadChangeLifecycleContext(root));
     const dependencyIssues = this.collectChangeDependencyIssues(changeDir, context);
-    if (dependencyIssues.length === 0) {
+    const crossChangeIssues = context.crossChangeProject.issuesFor(changeDir);
+    if (dependencyIssues.length === 0 && crossChangeIssues.length === 0) {
       return report;
     }
-    const issues = [...report.issues, ...dependencyIssues];
+    const issues = [...report.issues, ...dependencyIssues, ...crossChangeIssues];
     const errors = issues.filter((issue) => issue.level === 'ERROR').length;
     return {
       ...report,

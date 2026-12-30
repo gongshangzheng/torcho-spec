@@ -80,7 +80,7 @@ artifacts:
       - ~tspec instruction tasks.authoring --content~: create, edit, dependency, split, preview, and identity rules.
       - ~tspec instruction tasks.acceptance --content~: submit, accept, reject, evidence, reopen, cancel, and ready checks.
 
-      Express cross-Change dependencies on the dependent task with ~:DEPENDS_ON:~, targeting either the other Change's ID or a specific Task UUID. Use ~tspec task~ mutations for structural edits and keep all change artifacts current as work reveals new facts.
+      Express cross-Change dependencies on the dependent task with ~:DEPENDS_ON:~, targeting a specific Task as ~<change-slug>/<task-id-or-handle>~ (or a unique Task UUID) or the other Change's ID for a Change-level gate. Use ~tspec task~ mutations for structural edits and keep all change artifacts current as work reveals new facts.
     requires: [specs]
 
 apply:

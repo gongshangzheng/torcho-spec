@@ -17,6 +17,10 @@ import {
   selectRunnableOrgTasks,
   type PendingDecisionSummary,
 } from '../core/org-task-graph.js';
+import {
+  loadOrgTaskCrossChangeProject,
+} from '../core/org-task-cross-change.js';
+import type { OrgTaskExecutionGraph } from '../core/org-task-execution.js';
 import { parseOrgTasksDocument, type OrgTasksDocument } from '../core/parsers/org-tasks.js';
 import { assertDispatchPriorities } from '../core/parsers/org-task-priority.js';
 import { resolveRootForCommand, toRootOutput } from '../core/root-selection.js';
@@ -26,6 +30,7 @@ import { selectTaskNextCandidates } from './task-next-candidates.js';
 export interface VisibleTaskNextChange {
   doc: OrgTasksDocument;
   visibleTaskIds: ReadonlySet<string>;
+  execution?: OrgTaskExecutionGraph;
   pendingDecisions?: PendingDecisionSummary[];
 }
 
@@ -53,8 +58,9 @@ export async function selectTaskNextGroups(
     let tasks: TaskNextGroup['tasks'] = [];
     let pendingDecisions: PendingDecisionSummary[] | undefined;
     if (eligible) {
-      const { doc, visibleTaskIds, pendingDecisions: loadedPending } = await loadChange(entry);
-      tasks = selectTaskNextCandidates(doc, visibleTaskIds);
+      const { doc, visibleTaskIds, execution, pendingDecisions: loadedPending } =
+        await loadChange(entry);
+      tasks = selectTaskNextCandidates(doc, visibleTaskIds, execution);
       if (loadedPending && loadedPending.length > 0) {
         pendingDecisions = loadedPending;
       }
@@ -114,19 +120,22 @@ export async function taskNextGroupsCommand(
       if (!visible.has(slug)) throw new Error(`Change '${slug}' is unavailable in this planning root.`);
     }
   }
+  const crossChangeProject = await loadOrgTaskCrossChangeProject(root);
   const groups = await selectTaskNextGroups(snapshot, visible, async ({ changeDir, slug, metadata }) => {
     const sourcePath = resolveTasks(changeDir, slug, metadata.schema, root.path);
     const doc = parseOrgTasksDocument(await fs.readFile(sourcePath, 'utf8'), sourcePath, {
       expectedTaskModel: metadata.task_model ?? DEFAULT_CHANGE_TASK_MODEL,
     });
     assertDispatchPriorities(doc);
-    const graph = projectOrgTaskGraph(doc);
+    const execution = crossChangeProject.executionFor(slug);
+    const graph = projectOrgTaskGraph(doc, execution ? { execution } : {});
     const runnable = selectRunnableOrgTasks(graph);
     const decisions = readChangeDecisions(changeDir);
     const pendingDecisions = projectPendingDecisions(graph, runnable, decisions).pendingDecisions;
     return {
       doc,
       visibleTaskIds: new Set(doc.tasks.map(({ task }) => task.id)),
+      ...(execution ? { execution } : {}),
       ...(pendingDecisions.length > 0 ? { pendingDecisions } : {}),
     };
   }, requestedChanges);

@@ -19,6 +19,7 @@ import {
 import {
   groupOrgTaskWaves,
   loadProjectedOrgTaskGraph,
+  projectOrgTaskGraph,
   projectPendingDecisions,
   selectRunnableOrgTasks,
   type OrgTaskBlockedDownstreamEntry,
@@ -86,13 +87,20 @@ import {
   selectNextOrgTask,
   startBestOfNJoinOrgTask,
   suspendOrgDecisionTask,
+  type OrgTaskExternalDependencyResolver,
 } from '../core/org-task-execution.js';
 import { resolveOrgTaskGraphPaths } from '../core/org-task-graph-store.js';
+import {
+  loadOrgTaskCrossChangeProject,
+  type OrgTaskCrossChangeProject,
+} from '../core/org-task-cross-change.js';
 import { checkOrgTaskPosition, indexOrgTasks, requireOrgTaskHandle } from '../core/org-task-identity.js';
 import {
   ORG_TASK_TAG_DEPENDENCY_PREFIX,
   buildOrgTaskDependencyDeclarations,
+  isOrgTaskExternalDependencySelector,
   isValidTaskSlug,
+  parseOrgTaskCrossChangeTaskSelector,
   resolveOrgTaskDependencyValue,
 } from '../core/org-task-dependencies.js';
 import { isKebabId } from '../core/id.js';
@@ -153,6 +161,7 @@ export interface TaskMutationBaseOptions {
   previewHash?: string;
   /** Execution role for `start-next` / `start-runnable`; ignored by other mutations. */
   role?: string;
+  externalDependencies?: OrgTaskExternalDependencyResolver;
 }
 
 export interface TaskWorkflowOptions {
@@ -793,6 +802,18 @@ export async function taskMutateCommand(
   const context = await resolveOrgTaskContext(options);
   if (!context) return;
   const { root, change, changeDir, sourcePath } = context;
+  const needsCrossChangeContext =
+    mutation.type === 'start' ||
+    mutation.type === 'start-next' ||
+    mutation.type === 'start-runnable' ||
+    mutation.type === 'create' ||
+    mutation.type === 'edit' ||
+    mutation.type === 'claim';
+  const externalDependencies =
+    options.externalDependencies ??
+    (needsCrossChangeContext
+      ? (await loadOrgTaskCrossChangeProject(root)).resolverFor(change)
+      : undefined);
 
   const rootOutput = options.json ? { root: toRootOutput(root) } : {};
 
@@ -805,7 +826,10 @@ export async function taskMutateCommand(
       if (mutation.type !== 'create') throw new Error(`Missing Org tasks file: ${sourcePath}`);
       currentContent = '';
     }
-    const plan = planOrgTaskMutation(currentContent, sourcePath, mutation);
+    const plan = planOrgTaskMutation(currentContent, sourcePath, mutation, {
+      preview: true,
+      ...(externalDependencies ? { externalDependencies } : {}),
+    });
     if (options.json) {
       console.log(
         JSON.stringify(
@@ -841,6 +865,7 @@ export async function taskMutateCommand(
     previewHash: options.previewHash,
     changeDir,
     changeSlug: change,
+    ...(externalDependencies ? { externalDependencies } : {}),
   }).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new Error(`Missing Org tasks file: ${sourcePath}`, { cause: error });
@@ -1708,6 +1733,7 @@ export async function taskCreateCommand(options: TaskCreateOptions): Promise<voi
     const context = await resolveOrgTaskContext(options);
     if (!context) return;
     const { root, change, changeDir, sourcePath } = context;
+    const externalDependencies = (await loadOrgTaskCrossChangeProject(root)).resolverFor(change);
     const rootOutput = options.json ? { root: toRootOutput(root) } : {};
     if (options.preview) {
       let currentContent: string;
@@ -1717,7 +1743,10 @@ export async function taskCreateCommand(options: TaskCreateOptions): Promise<voi
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         currentContent = '';
       }
-      const plan = planOrgTaskCreateMany(currentContent, sourcePath, items);
+      const plan = planOrgTaskCreateMany(currentContent, sourcePath, items, {
+        preview: true,
+        externalDependencies,
+      });
       if (options.json) {
         console.log(
           JSON.stringify(
@@ -1751,6 +1780,7 @@ export async function taskCreateCommand(options: TaskCreateOptions): Promise<voi
       previewHash: options.previewHash,
       changeDir,
       changeSlug: change,
+      externalDependencies,
     });
     if (options.json) {
       console.log(
@@ -2005,6 +2035,26 @@ function normalizeDependencyArg(
     }
     return { canonical: trimmed, key: trimmed };
   }
+  const crossChange = parseOrgTaskCrossChangeTaskSelector(trimmed);
+  if (crossChange) {
+    return {
+      canonical: crossChange.canonical,
+      key: `external:${crossChange.canonical}`,
+    };
+  }
+  const tasksById = new Map(doc.tasks.map(({ task }) => [task.id, task]));
+  const tasksByHandle = new Map(
+    doc.tasks.flatMap(({ task }) => (task.handle ? [[task.handle, task] as const] : []))
+  );
+  if (isOrgTaskExternalDependencySelector(trimmed)) {
+    const resolved = resolveOrgTaskDependencyValue(trimmed, tasksById, tasksByHandle);
+    if (resolved.targetId === undefined) {
+      return {
+        canonical: trimmed.toLowerCase(),
+        key: `external:${trimmed.toLowerCase()}`,
+      };
+    }
+  }
   const target = resolveTaskStructureBySelector(doc, trimmed);
   return { canonical: `id:${target.task.id}`, key: target.task.id };
 }
@@ -2035,6 +2085,7 @@ export async function taskDependencyListCommand(
   const index = buildOrgTaskDependencyDeclarations(doc);
   const execution = evaluateOrgTaskExecution(doc);
   const tasksById = new Map(doc.tasks.map(({ task }) => [task.id, task]));
+  const crossChangeProject = await loadOrgTaskCrossChangeProject(root);
   const rootOutput = options.json ? { root: toRootOutput(root) } : {};
 
   if (options.reverse) {
@@ -2069,6 +2120,37 @@ export async function taskDependencyListCommand(
 
   const outgoing = index.bySourceTaskId.get(target.task.id) ?? [];
   const dependencies = outgoing.map((entry) => {
+    const externalTarget =
+      entry.type === 'direct' && entry.targetId === undefined
+        ? crossChangeProject.targetFor(change, entry.declaration)
+        : undefined;
+    if (externalTarget) {
+      return {
+        declaration: entry.declaration,
+        type: externalTarget.kind === 'task' ? 'cross_change_task' : 'change',
+        targetId: externalTarget.dependencyId,
+        ...(externalTarget.changeSlug ? { changeSlug: externalTarget.changeSlug } : {}),
+        ...(externalTarget.taskId ? { taskId: externalTarget.taskId } : {}),
+        memberCount: 1,
+        satisfiedCount: externalTarget.satisfied ? 1 : 0,
+        ...(options.expand
+          ? {
+              members: [
+                {
+                  id: externalTarget.dependencyId,
+                  ...(externalTarget.taskHandle ? { handle: externalTarget.taskHandle } : {}),
+                  title: externalTarget.taskTitle ?? externalTarget.dependencyId,
+                  state:
+                    externalTarget.taskState ??
+                    externalTarget.changeState?.toUpperCase() ??
+                    'UNKNOWN',
+                  delivered: externalTarget.satisfied,
+                },
+              ],
+            }
+          : {}),
+      };
+    }
     const members = entry.memberIds.map((memberId) => {
       const member = tasksById.get(memberId);
       const delivered = execution.byId.get(memberId)?.delivery.delivered === true;
@@ -3169,7 +3251,11 @@ export async function taskCommand(
       const raw = await fs.readFile(context.sourcePath, 'utf-8');
       const doc = parseOrgTasksDocument(raw, context.sourcePath, { expectedTaskModel: taskModel });
       assertDispatchPriorities(doc);
-      const next = selectNextOrgTask(evaluateOrgTaskExecution(doc));
+      const crossChangeProject = await loadOrgTaskCrossChangeProject(context.root);
+      const execution = crossChangeProject.executionFor(context.change);
+      const next = selectNextOrgTask(
+        execution ?? evaluateOrgTaskExecution(doc)
+      );
       if (next.state === 'ready' && next.orgId) {
         const target = doc.tasks.find((entry) => entry.task.id === next.orgId)?.task;
         if (
@@ -3200,6 +3286,15 @@ export async function taskCommand(
     });
     if (loaded.missing) throw new Error(`Missing Org tasks file: ${loaded.sourcePath}`);
     assertDispatchPriorities(loaded.doc);
+    const crossChangeProject = await loadOrgTaskCrossChangeProject(context.root);
+    const crossChangeExecution = crossChangeProject.executionFor(context.change);
+    const graph = crossChangeExecution
+      ? projectOrgTaskGraph(loaded.doc, {
+          execution: crossChangeExecution,
+          sourcePath: loaded.sourceRelativePath,
+          sourceSha256: loaded.sourceSha256,
+        })
+      : loaded.graph;
     const rootOutput = options.json ? { root: toRootOutput(context.root) } : {};
     const graphWarnings = loaded.persistenceWarning
       ? { warnings: [loaded.persistenceWarning] }
@@ -3288,9 +3383,9 @@ export async function taskCommand(
         ...taskHierarchy(task, hierarchyLookup),
       };
     };
-    const rawRunnable = selectRunnableOrgTasks(loaded.graph);
+    const rawRunnable = selectRunnableOrgTasks(graph);
     const decisions = readChangeDecisions(context.changeDir);
-    const pendingProjection = projectPendingDecisions(loaded.graph, rawRunnable, decisions);
+    const pendingProjection = projectPendingDecisions(graph, rawRunnable, decisions);
     const sanitizeDeep = (value: unknown): unknown => {
       if (options.identityIds) return value;
       if (typeof value === 'string') return sanitizeText(value);

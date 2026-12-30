@@ -8,6 +8,7 @@ import {
 } from './change-decisions.js';
 import {
   buildOrgTaskDependencyDeclarations,
+  resolveOrgTaskDependencyValue,
 } from './org-task-dependencies.js';
 import {
   evaluateOrgTaskEvidence,
@@ -48,6 +49,21 @@ export interface OrgTaskEntryState {
   ownDependencies: string[];
   effectiveDependencies: string[];
   blockedBy: OrgTaskEntryBlocker[];
+}
+
+export interface OrgTaskExternalDependencyResolution {
+  dependencyId: string;
+  satisfied: boolean;
+  reason: Extract<OrgTaskEntryBlockReason, 'not_delivered' | 'unknown' | 'cycle'>;
+}
+
+export type OrgTaskExternalDependencyResolver = (
+  sourceTaskId: string,
+  declaration: string
+) => OrgTaskExternalDependencyResolution | undefined;
+
+export interface EvaluateOrgTaskExecutionOptions {
+  externalDependencies?: OrgTaskExternalDependencyResolver;
 }
 
 export type OrgTaskDeliveryReason =
@@ -317,11 +333,19 @@ function extractShortestCycle(
   return undefined;
 }
 
-export function evaluateOrgTaskExecution(doc: OrgTasksDocument): OrgTaskExecutionGraph {
+export function evaluateOrgTaskExecution(
+  doc: OrgTasksDocument,
+  options: EvaluateOrgTaskExecutionOptions = {}
+): OrgTaskExecutionGraph {
   const structures = doc.tasks;
   const taskCount = structures.length;
   const indexById = new Map<string, number>();
   const childIndices: number[][] = Array.from({ length: taskCount }, () => []);
+  const tasksById = new Map(structures.map(({ task }) => [task.id, task]));
+  const tasksByHandle = new Map(
+    structures.flatMap(({ task }) => (task.handle ? [[task.handle, task] as const] : []))
+  );
+  const resolveExternal = options.externalDependencies;
 
   for (let i = 0; i < taskCount; i++) {
     indexById.set(structures[i].task.id, i);
@@ -443,6 +467,19 @@ export function evaluateOrgTaskExecution(doc: OrgTasksDocument): OrgTaskExecutio
           addPrereq(entryV, 2 * depIdx + 1, 'depends_on');
         }
       } else {
+        const localResolution = resolveOrgTaskDependencyValue(
+          declaration.declaration,
+          tasksById,
+          tasksByHandle
+        );
+        const externalResolution =
+          localResolution.targetId === undefined
+            ? resolveExternal?.(task.id, declaration.declaration)
+            : undefined;
+        if (externalResolution !== undefined) {
+          if (!externalResolution.satisfied && !isBestOfNJoin) remaining[entryV]++;
+          continue;
+        }
         if (!isBestOfNJoin) remaining[entryV]++;
         danglingDiagnostics.push({
           code: 'dangling_dependency',
@@ -659,6 +696,24 @@ export function evaluateOrgTaskExecution(doc: OrgTasksDocument): OrgTaskExecutio
         const isEmptyTag = declaration.type === 'tag' && declaration.memberIds.length === 0;
         const unresolvedDirect =
           declaration.type === 'direct' && declaration.targetId === undefined;
+        const externalResolution =
+          unresolvedDirect
+            ? resolveExternal?.(sourceTask.id, declaration.declaration)
+            : undefined;
+        if (externalResolution !== undefined) {
+          effectiveDepSet.add(externalResolution.dependencyId);
+          if (externalResolution.satisfied) continue;
+          const blockerKey = `${sourceTask.id}\0${externalResolution.dependencyId}`;
+          if (blockedKeys.has(blockerKey)) continue;
+          blockedBy.push({
+            dependencyId: externalResolution.dependencyId,
+            sourceTaskId: sourceTask.id,
+            inherited: sourceIdx !== i,
+            reason: externalResolution.reason,
+          });
+          blockedKeys.add(blockerKey);
+          continue;
+        }
         const targetIds = isEmptyTag || unresolvedDirect
           ? [declaration.declaration]
           : declaration.type === 'tag'
@@ -902,7 +957,7 @@ export function selectNextOrgTask(graph: OrgTaskExecutionNextInput): OrgTaskNext
     }
     const dep = graph.byId.get(blocker.dependencyId);
     if (!dep) {
-      unknown.add(`id:${blocker.dependencyId}`);
+      incomplete.add(blocker.dependencyId);
       continue;
     }
     if (blocker.reason === 'cancelled') {

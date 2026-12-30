@@ -11,6 +11,7 @@
 # - ~gate~: ~:CHECK:~ plus three ~:STAGE:~ pass records (~auto~, ~independent~ with ~:RECORDER:~ distinct from guarded ~:DRIVER:~, and ~manual~).
 # - revision loop: ~:REVISITS: <target-id>~ with mutually exclusive ~:MAX_ROUNDS: <n>~ or ~:UNTIL: <expression>~ (~:ROUND:~ is CLI-maintained).
 # - ~join~: ~:JOIN_MODE: all~ (default) or ~:JOIN_MODE: best_of_n~ over incoming ~:DEPENDS_ON:~ branches.
+# - ~:DEPENDS_ON:~ accepts same-Change task IDs or handles, ~tag:<slug>~, cross-Change ~<change-slug>/<task-id-or-handle>~, and Change IDs for a Change-level gate on that one task.
 
 * TODO Deployment
 :PROPERTIES:
