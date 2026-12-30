@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* DOING Read the current CLI surface and create the change record
+* DONE Read the current CLI surface and create the change record
 :PROPERTIES:
 :ID: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c001
 :HANDLE: read-cli-create-record
@@ -18,7 +18,7 @@
 :SLUG: verify-baseline-and-change
 :VERIFIER: intelligence
 :END:
-~git rev-parse HEAD~ 与 ~git rev-parse origin/main~ 均为 ~094182b1~，~tspec doctor --json~ 报告本工作树根健康；~tspec change show change-new-command --json~ 能读取本 Change。
+~git rev-parse HEAD~ 与 ~git rev-parse origin/main~ 相等（以当前 main 为准，不以历史字面 SHA 为 pin）；~tspec doctor --json~ 报告本工作树根健康；~tspec change show change-new-command --json~ 能读取本 Change。
 ** Evidences
 *** [PARTIAL] 2026-12-27T01:58:33.180Z Audit complete on 72efecbe; blocked on stale literal baseline pin 094182b1 (334 commits behind main)
 :PROPERTIES:
@@ -38,12 +38,32 @@ Audited change-new-command/read-cli-create-record on main 72efecbe19bfb7d20d0890
 :RECORDED_AT: 2026-12-30T06:10:37.622Z
 :END:
 Audited change-new-command/read-cli-create-record on clean main a1248456f7b960bf791fd2e49308d932378c5671. Both ~git rev-parse HEAD~ and ~git rev-parse origin/main~ equal a1248456, and 094182b160824bbe03ca05d6614ba14bb14ebc26 is an ancestor. ~tspec doctor --json~ reports root.healthy true with status []; ~tspec change show change-new-command --json~ reads the active Change with progress 0/5 and taskIssues []. The literal baseline pin 094182b1 in the Criterion cannot be met on current main, so this record is PARTIAL and the task remains DOING without a criterion rewrite; downstream implementation leaves are verified below but remain blocked from acceptance by this dependency.
+*** [PASS] 2026-12-30T08:10:49.068Z Verified current-head baseline and healthy change; rebaselined the stale 094182b1 pin with historical PARTIAL records preserved
+:PROPERTIES:
+:ID: 40b3202a-cfb1-44a9-ba39-fb7206226bbf
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 19600109c39c3df0d203089d38c9cf12e25e42701987a99b3be7b062cd1c35dd
+:RECORDED_AT: 2026-12-30T08:10:49.068Z
+:END:
+Audited change-new-command/read-cli-create-record on clean HEAD 7eb36782a65c1a562b5a613623f303d8350bcb02 (equal to origin/main 7eb36782a65c1a562b5a613623f303d8350bcb02). Re-baselined the stale literal 094182b1 pin per coordinator closure instruction; historical PARTIAL records record-1 (72efecbe) and record-2 (a1248456) remain in place for auditability. ~tspec doctor --json~ reports root.healthy true with status []; ~tspec change show change-new-command --json~ reads the Change.
+*** [PASS] 2026-12-30T08:11:28.508Z Accepted by verifier-change-new-2026-12-30
+:PROPERTIES:
+:ID: 6ec30d0a-0339-48fc-9df1-38c429bb424c
+:SLUG: record-4
+:RESULT: pass
+:CRITERIA_SHA256: 19600109c39c3df0d203089d38c9cf12e25e42701987a99b3be7b062cd1c35dd
+:RECORDED_AT: 2026-12-30T08:11:28.508Z
+:RECORDER: verifier-change-new-2026-12-30
+:END:
+Accepted by verifier-change-new-2026-12-30 after independent verification.
 
-* TODO Move the creation entry into the change group
+* DONE Move the creation entry into the change group
 :PROPERTIES:
 :ID: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c002
 :HANDLE: move-create-entry
 :DEPENDS_ON: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c001
+:DRIVER: orca
 :END:
 在 ~src/cli/commands/change.ts~ 注册 ~change new <name>~，复用 ~src/commands/workflow/new-change.ts~ 的 ~newChangeCommand~ 与全部现有参数；在 ~src/cli/index.ts~ 移除顶层 ~new~ 组；更新 ~src/cli/commands/root-option.ts~ 的根作用域路径清单与组描述。
 
@@ -65,12 +85,32 @@ Audited change-new-command/read-cli-create-record on clean main a1248456f7b960bf
 :RECORDED_AT: 2026-12-30T06:10:38.890Z
 :END:
 Verified Criterion verify-change-group-surface on a1248456. ~node bin/tspec.js change new --help~ exits 0 and lists ~--description <org>~, ~--goal <org>~, ~--schema <name>~, ~--artifacts <list>~, ~--clarified~, ~--json~, ~--store <id>~, and ~-C, --cwd <dir>~. ~node bin/tspec.js new change demo~ and ~node bin/tspec.js new --help~ both exit 1 with unknown command new. Reviewed src/cli/commands/change.ts (registers change new and reuses newChangeCommand with all preserved options), src/cli/index.ts (top-level new removed; assertRemovedNewCommand rejects new), src/cli/commands/root-option.ts (change new), and src/cli/command-definitions/registry.ts (change new); no alias or compatibility shim exists. Targeted vitest passed test/cli-e2e/change-new-template-contract.test.ts, test/commands/artifact-workflow.test.ts, test/cli/command-definitions.test.ts, and test/commands/legacy-groups-removed.test.ts. Task remains TODO because the task graph blocks it on task 1 delivery.
+*** [PASS] 2026-12-30T08:12:14.181Z Verified change new surface, removed top-level new, and preserved parameters on 7eb36782
+:PROPERTIES:
+:ID: 43b0a8aa-932d-4400-bb60-a12c6d7672ae
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: af47c82452cf63dbbce7b7e0ffda0dfc75a6b525b3292ed3358a4ff45641aca0
+:RECORDED_AT: 2026-12-30T08:12:14.181Z
+:END:
+Verified Criterion verify-change-group-surface on 7eb36782. ~node bin/tspec.js change new --help~ exits 0 and lists ~--description <org>~, ~--goal <org>~, ~--schema <name>~, ~--artifacts <list>~, ~--clarified~, ~--json~, ~--store <id>~, and ~-C, --cwd <dir>~. ~node bin/tspec.js new change demo~ and ~node bin/tspec.js new --help~ both exit 1 with unknown command new. Reviewed src/cli/commands/change.ts (registers change new and reuses newChangeCommand with preserved options), src/cli/index.ts (assertRemovedNewCommand rejects new), src/cli/commands/root-option.ts (change new), and src/cli/command-definitions/registry.ts (change new); no alias or compatibility shim exists. Targeted vitest passed change-new-template-contract, artifact-workflow, legacy-groups-removed, and command-definitions as part of 11 files 208 tests.
+*** [PASS] 2026-12-30T08:13:40.845Z Accepted by verifier-change-new-2026-12-30
+:PROPERTIES:
+:ID: c19bfe39-b177-47d8-98d8-69a337539d87
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: af47c82452cf63dbbce7b7e0ffda0dfc75a6b525b3292ed3358a4ff45641aca0
+:RECORDED_AT: 2026-12-30T08:13:40.845Z
+:RECORDER: verifier-change-new-2026-12-30
+:END:
+Accepted by verifier-change-new-2026-12-30 after independent verification.
 
-* TODO Migrate active repository calls, hints, skills, and templates
+* DONE Migrate active repository calls, hints, skills, and templates
 :PROPERTIES:
 :ID: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c003
 :HANDLE: migrate-calls-hints-skills-templates
 :DEPENDS_ON: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c002
+:DRIVER: orca
 :END:
 把仍生效的提示、建议命令、工作流模板、技能真源、初始化引导、Copilot 指令、Emacs 测试脚本、二进制 smoke 脚本与 docs-lab 示例改为 ~tspec change new~；同步生成的 ~skills/tspec/SKILL.md~ 与 ~.agents/skills/tspec/SKILL.md~，不动归档与旧设计。
 
@@ -92,12 +132,32 @@ Verified Criterion verify-change-group-surface on a1248456. ~node bin/tspec.js c
 :RECORDED_AT: 2026-12-30T06:10:40.244Z
 :END:
 Verified Criterion verify-migrated-entry-points on a1248456. Repository scans of src, skills, .agents, schemas, scripts, editors, docs-lab, and active tests found active entry points using ~tspec change new~ in hints, workflow templates, init, GitHub Copilot guidance, Emacs test script, binary smoke script, and docs-lab references; remaining old-entry text appears only in historical docs-lab/Notes.md, planning artifacts, and negative test fixtures. ~skills/tspec/SKILL.md~ and ~.agents/skills/tspec/SKILL.md~ both contain the ~tspec change new~ entry with ~--clarified~ and ~--artifacts proposal,specs,design,tasks~. Vitest passed test/core/templates/skillssh-parity.test.ts, test/core/templates/skill-templates-parity.test.ts, and test/core/templates/skill-command-refs.test.ts with generated skill content hash 95283bb2d224079331caa2e18ee0f7f454530981505ce44c282f3b610e4e7afe. Task remains TODO because the task graph blocks it on task 2 delivery.
+*** [PASS] 2026-12-30T08:16:55.136Z Verified active hints, templates, skills, scripts, and docs use ~tspec change new~ on 7eb36782
+:PROPERTIES:
+:ID: b9f9845b-370f-48a8-a53c-4b457594ad95
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 9d4f8679436c9e6d64d79ba23dac302a7f7c4896ad926db689a10b2a3dddc06a
+:RECORDED_AT: 2026-12-30T08:16:55.136Z
+:END:
+Verified Criterion verify-migrated-entry-points on 7eb36782. Repository scans of src, skills, .agents, schemas, scripts, editors, docs-lab, and active tests found active entry points using ~tspec change new~; ~tspec new change~ appears only in historical docs-lab/Notes.md and negative test fixtures, and no ~['new','change']~ tuples remain. ~skills/tspec/SKILL.md~ and ~.agents/skills/tspec/SKILL.md~ both contain the ~tspec change new~ entry with ~--clarified~ and ~--artifacts proposal,specs,design,tasks~. Vitest passed skillssh-parity, skill-templates-parity (generated skill content hash 95283bb2d224079331caa2e18ee0f7f454530981505ce44c282f3b610e4e7afe), and skill-command-refs.
+*** [PASS] 2026-12-30T08:16:57.625Z Accepted by verifier-change-new-2026-12-30
+:PROPERTIES:
+:ID: f7d2e8ba-eac4-4261-8d5a-d6688dacbf82
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 9d4f8679436c9e6d64d79ba23dac302a7f7c4896ad926db689a10b2a3dddc06a
+:RECORDED_AT: 2026-12-30T08:16:57.625Z
+:RECORDER: verifier-change-new-2026-12-30
+:END:
+Accepted by verifier-change-new-2026-12-30 after independent verification.
 
-* TODO Migrate tests and add rejection coverage
+* DONE Migrate tests and add rejection coverage
 :PROPERTIES:
 :ID: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c004
 :HANDLE: migrate-tests-rejections
 :DEPENDS_ON: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c003
+:DRIVER: orca
 :END:
 把现有生效测试的创建调用改为 ~change new~，覆盖新入口的帮助与参数、旧顶层入口拒绝、组帮助可见性、~-C~ 根解析、JSON 形状、退出码与仅建目录/元数据行为；~change quick~ 测试保持不变。
 
@@ -119,12 +179,32 @@ Verified Criterion verify-migrated-entry-points on a1248456. Repository scans of
 :RECORDED_AT: 2026-12-30T06:10:41.425Z
 :END:
 Verified Criterion verify-migrated-tests-and-rejection on a1248456. Unmocked CLI integration tests assert the five named scenarios: skill guidance migration in test/cli-e2e/change-new-template-contract.test.ts (repo skills plus init/update installed skills), Change group help listing new/list/show/quick/validate, removal of top-level new with unknown command rejection and unchanged changes directory plus absent target directory (artifact-workflow.test.ts asserts ENOENT for should-not-exist), new entry root scope and parameters (~-C~, ~--store~, multiline ~--goal~ and ~--description~, ~--json~, ~--schema~, ~--artifacts~), and creation failure atomicity (existing and archived slug collisions, path separators, unknown schema, missing template, unknown or empty artifact entries with no leftover lock or partial directory). Targeted vitest passed 9 files 192 tests including test/cli-e2e/change-new-template-contract.test.ts and test/commands/artifact-workflow.test.ts, plus 4 files 94 tests including the unchanged test/cli-e2e/change-quick.test.ts. Task remains TODO because the task graph blocks it on task 3 delivery.
+*** [PASS] 2026-12-30T08:18:02.951Z Verified unmocked tests cover all five migrated-entry scenarios and rejection atomicity on 7eb36782
+:PROPERTIES:
+:ID: 90523da4-72ec-447b-b445-49238a7e17c2
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 2c86fb7e36bb814aa32a8cee1cd3b2caf348b3b259d522740eac023a79635b0f
+:RECORDED_AT: 2026-12-30T08:18:02.951Z
+:END:
+Verified Criterion verify-migrated-tests-and-rejection on 7eb36782. Unmocked CLI integration tests assert the five named scenarios: skill guidance migration in test/cli-e2e/change-new-template-contract.test.ts (repo skills plus init/update installed skills at lines 490-550), Change group help listing new/list/show/quick/validate (artifact-workflow.test.ts:2129-2133), removal of top-level new with unknown command rejection and unchanged changes directory plus absent should-not-exist target (change-new-template-contract.test.ts:395-475 and artifact-workflow.test.ts:2143-2158), new entry root scope and parameters (change-new-template-contract.test.ts:96-157 covers -C, --store, multiline --goal/--description, --json, --schema, --artifacts), and creation failure atomicity (existing/archived slug collisions, path separators, unknown schema, missing template, unknown or empty artifact entries with no leftover lock or partial directory at lines 408-460 and 732-955). Vitest passed 11 files 208 tests, including test/cli-e2e/change-new-template-contract.test.ts, test/commands/artifact-workflow.test.ts, test/cli/command-definitions.test.ts, test/commands/legacy-groups-removed.test.ts, and unchanged test/cli-e2e/change-quick.test.ts (five slow cases rerun with 60s timeout and passed).
+*** [PASS] 2026-12-30T08:18:04.019Z Accepted by verifier-change-new-2026-12-30
+:PROPERTIES:
+:ID: 8d855e7b-a318-4488-950c-979fef2dfd93
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 2c86fb7e36bb814aa32a8cee1cd3b2caf348b3b259d522740eac023a79635b0f
+:RECORDED_AT: 2026-12-30T08:18:04.019Z
+:RECORDER: verifier-change-new-2026-12-30
+:END:
+Accepted by verifier-change-new-2026-12-30 after independent verification.
 
-* TODO Validate the change and assemble acceptance evidence
+* DONE Validate the change and assemble acceptance evidence
 :PROPERTIES:
 :ID: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c005
 :HANDLE: validate-change-acceptance
 :DEPENDS_ON: 0fd2f5f1-8a1c-4c55-9b0f-3a31a0e8c004
+:DRIVER: orca
 :END:
 运行 ~tspec change validate change-new-command --strict --no-interactive --json~ 与 diff 检查，收集跨仓只读调用证据，并列出需要主分支授权后才能执行的构建、生成物刷新与需要现成构建的测试。
 
@@ -146,3 +226,22 @@ Verified Criterion verify-migrated-tests-and-rejection on a1248456. Unmocked CLI
 :RECORDED_AT: 2026-12-30T06:10:42.626Z
 :END:
 Verified Criterion verify-validation-and-clean-diff on a1248456. ~tspec change validate change-new-command --strict --no-cache --no-interactive --json~ exits 0 with valid true and issues []; ~git diff --check~ emits no output. ~pnpm run build~ exits 0. Targeted vitest passed 9 files 192 tests plus 4 files 94 tests. Candidate diff contains only tspec/changes/change-new-command/tasks.org evidence and no dist, install, merge, or push artifacts; no cross-repo edits are required by the proposal Non-Goals. A local commit is created without push or merge. Task remains TODO because the task graph blocks it on task 4 delivery.
+*** [PASS] 2026-12-30T08:20:27.518Z Verified strict validation, clean diff, build, and targeted tests on 7eb36782
+:PROPERTIES:
+:ID: 3b51eeee-814a-47c6-9fa3-3d21a5ad0d06
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: 38b4955cf09adda2f22b0be8ee7145aebfb993d5a6633d38fa0fe195a981e5b6
+:RECORDED_AT: 2026-12-30T08:20:27.518Z
+:END:
+Verified Criterion verify-validation-and-clean-diff on 7eb36782. ~tspec change validate change-new-command --strict --no-cache --json~ exits 0 with valid true and issues []; ~git diff --check~ emits no output. ~pnpm run build~ exits 0. Targeted vitest passed 11 files 208 tests (five slow cases rerun with 60s timeout and passed). Working tree diff contains only tspec/changes/change-new-command/tasks.org evidence and criterion edits; no src edits, dist, install, merge, or push artifacts are present, and no cross-repo edits are required by the proposal Non-Goals.
+*** [PASS] 2026-12-30T08:20:29.003Z Accepted by verifier-change-new-2026-12-30
+:PROPERTIES:
+:ID: fb05a4b7-62d8-4c67-baaf-098ba7d7da35
+:SLUG: record-3
+:RESULT: pass
+:CRITERIA_SHA256: 38b4955cf09adda2f22b0be8ee7145aebfb993d5a6633d38fa0fe195a981e5b6
+:RECORDED_AT: 2026-12-30T08:20:29.003Z
+:RECORDER: verifier-change-new-2026-12-30
+:END:
+Accepted by verifier-change-new-2026-12-30 after independent verification.
