@@ -52,6 +52,25 @@ async function initRoot(root: string, changeName: string, env: NodeJS.ProcessEnv
   expect(init.exitCode, init.stdout + init.stderr).toBe(0);
   const created = await runCLI(['change', 'new', changeName, '--clarified', '--json'], { cwd: root, env });
   expect(created.exitCode, created.stdout + created.stderr).toBe(0);
+  const metadataPath = path.join(root, 'tspec', 'changes', changeName, '.tspec.yaml');
+  await fs.writeFile(metadataPath, `${await fs.readFile(metadataPath, 'utf-8')}skip_specs: true\n`);
+  await fs.writeFile(
+    path.join(root, 'tspec', 'changes', changeName, 'tasks.org'),
+    [
+      '#+TITLE: Tasks',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
+      '#+TODO: TODO DOING | DONE CANCELLED',
+      '',
+      '* TODO Implementation',
+      ':PROPERTIES:',
+      `:ID: 11111111-1111-4111-8111-${changeName === 'alpha' ? '111111111111' : '222222222222'}`,
+      ':HANDLE: implementation',
+      ':END:',
+      '',
+    ].join('\n')
+  );
+  const activated = await runCLI(['change', 'activate', changeName, '--json'], { cwd: root, env });
+  expect(activated.exitCode, activated.stdout + activated.stderr).toBe(0);
 }
 
 describe('openspec -C on every root-scoped command', () => {

@@ -27,6 +27,15 @@
 :RECORDED_AT: 2026-12-27T02:08:11.199Z
 :END:
 Audited on torcho-spec origin/main debb7e9e without modifying external repositories. All four torcho-spec implementation leaves (b820f36b, 3cdbfd82, 8b293cf3, 36ed519d) are already DONE. This leaf belongs to external Rust repository torcho-core (/Volumes/LEGION_PSSD/code/torcho-core: master worktree queenfish at 812c1c17, primary checkout on gongshangzheng/impl-automation-v1-runtime at 734bebd3, docs-update-design-principles worktree staghorn at b2abd963, e780afe7 at nerite). Installed ~$HOME/.local/bin/hc~ reports ~hc 0.1.23~ and ~hc design-principles --json~ fails with unrecognized subcommand. Per coordinator decision, leaving 1469ef27 open (TODO) for the dedicated torcho-core queue.
+**** [PARTIAL] 2026-12-30T13:46:36.624Z Audited without editing torcho-core. torcho-core master worktree queenfish at...
+:PROPERTIES:
+:ID: 2a298b23-c2de-4a83-b0f7-83a9bfe29c55
+:SLUG: record-2
+:RESULT: partial
+:CRITERIA_SHA256: 5356c81d85a3b64bd324b7ebf526726c9907aa7ab5bb61487cc55f2c2da0915c
+:RECORDED_AT: 2026-12-30T13:46:36.624Z
+:END:
+Audited without editing torcho-core. torcho-core master worktree queenfish at d947725f contains crates/herdr-core/src/cli/design_principles.rs and the hc design-principles help entry; installed hc 0.1.23 returns schemaVersion 1, coreVersion 0.1.23, and contentSha256 cf0307dd8eacd5e4cca4e5fd02ce54a8f42394c8dae5e172a978166ba7f4bdc8. Required independent source-byte/content identity, offline no-daemon verification, and torcho-core integration-test acceptance remain unrecorded, so the externally owned leaf remains TODO.
 ** TODO 核实发布归档与安装产物的离线内容链
 :PROPERTIES:
 :ID: e7fdd66f-78f6-47e1-907c-e1b0d5639b22
@@ -61,6 +70,15 @@ torcho-app 启动参数测试或隔离实例确认：configured 为 =~/= 路径�
 :RECORDED_AT: 2026-12-27T02:08:11.918Z
 :END:
 Audited on torcho-spec origin/main debb7e9e without modifying external repositories. All four torcho-spec implementation leaves (b820f36b, 3cdbfd82, 8b293cf3, 36ed519d) are already DONE. This leaf belongs to external Rust repository torcho-app (/Volumes/LEGION_PSSD/code/torcho-app, master at bad705f). ~TORCHO_TASK_GRAPH_CORE_MODE~ and ~TORCHO_TASK_GRAPH_CORE_STATUS~ are currently referenced only in torcho-app/tspec/changes/torcho-viewer-wiki-entry/ and are not yet implemented in src/core_bin.rs, src/main.rs, or src/extensions/task_graph_host.rs. Per coordinator decision, leaving 8a61232c open (TODO) for the dedicated torcho-app queue.
+**** [PARTIAL] 2026-12-30T13:46:37.682Z Audited without editing torcho-app. torcho-app master at 9b79fe1 implements s...
+:PROPERTIES:
+:ID: 3af8d812-1378-4150-ba02-e8a119586d05
+:SLUG: record-2
+:RESULT: partial
+:CRITERIA_SHA256: 9bb3007289d713c5248c516544415afbd4894507b4ba3e489a1c295da5018f1b
+:RECORDED_AT: 2026-12-30T13:46:37.682Z
+:END:
+Audited without editing torcho-app. torcho-app master at 9b79fe1 implements startup pinning in src/core_bin.rs, invokes it in src/main.rs, and passes mutually exclusive successful/failed core state to ~tspec graph~ in src/extensions/task_graph_host.rs. Its own task evidence records implementation with Cargo tests pending; required App integration and isolated WKWebView acceptance remain unrecorded, so the externally owned leaf remains TODO.
 * DOING torcho-spec 侧：Wiki 读取、服务端与页面实现
 :PROPERTIES:
 :ID: f7db223f-40ea-4bf4-9b36-5d8b09f234b3
