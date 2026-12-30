@@ -49,7 +49,7 @@ describe('artifact-workflow CLI commands', () => {
     const values: Record<string, unknown> = {};
     for (const key of keys) {
       const result = await runCLI(
-        ['instructions', surface, '--change', change, '--detail', key, '--json', ...extra],
+        ['change', 'show', change, '--artifact', surface, '--detail', key, '--json', ...extra],
         { cwd: tempDir, ...(env ? { env } : {}) }
       );
       expect(result.exitCode, getOutput(result)).toBe(0);
@@ -113,7 +113,17 @@ describe('artifact-workflow CLI commands', () => {
   async function createOrgChange(changeName: string): Promise<string> {
     const changeDir = path.join(changesDir, changeName);
     await fs.mkdir(path.join(changeDir, 'specs', 'demo'), { recursive: true });
-    await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven-org\n');
+    await fs.writeFile(
+      path.join(changeDir, '.tspec.yaml'),
+      [
+        'schema: spec-driven-org',
+        `id: ${globalThis.crypto.randomUUID()}`,
+        `slug: ${changeName}`,
+        'state: active',
+        'created: "2026-01-01"',
+        '',
+      ].join('\n')
+    );
     await fs.writeFile(path.join(changeDir, 'proposal.org'), '* Why\nOrg proposal.\n');
     await fs.writeFile(path.join(changeDir, 'specs', 'demo', 'spec.org'), '* ADDED Requirements\n');
     await fs.writeFile(path.join(changeDir, 'design.org'), '* Context\nOrg design.\n');
@@ -198,12 +208,6 @@ rules:
       const apiPath = path.join(changeDir, 'reviews', 'api', 'notes.md');
       const uiPath = path.join(changeDir, 'reviews', 'ui', 'notes.md');
 
-      async function readJson(args: string[]) {
-        const result = await runCLI([...args, '--change', changeName, '--json'], { cwd: tempDir });
-        expect(result.exitCode).toBe(0);
-        return JSON.parse(result.stdout);
-      }
-
       const empty = (await runCLI(['change', 'show', changeName, '--artifacts', '--json'], { cwd: tempDir }));
       expect(empty.exitCode).toBe(0);
       expect(JSON.parse(empty.stdout).changes[0].artifacts).toMatchObject([
@@ -266,31 +270,32 @@ rules:
       ]);
     }, 60_000);
 
-    it('shows instructions for proposal on scaffolded change', async () => {
+    it('shows the proposal instruction for a scaffolded change', async () => {
       // Create empty change directory (no proposal.md)
       const changeDir = path.join(changesDir, 'scaffolded-change');
       await fs.mkdir(changeDir, { recursive: true });
       await fs.writeFile(path.join(changeDir, '.tspec.yaml'), 'schema: spec-driven\n');
 
-      const result = await runCLI(['instructions', 'proposal', '--change', 'scaffolded-change'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout.trim().split('\n')).toHaveLength(1);
-      expect(result.stdout).not.toContain('--detail <key>');
+      const result = await runCLI(
+        ['change', 'show', 'scaffolded-change', '--artifact', 'proposal', '--detail', 'instruction', '--json'],
+        { cwd: tempDir }
+      );
+      expect(result.exitCode, getOutput(result)).toBe(0);
+      expect(JSON.parse(result.stdout).detail.key).toBe('instruction');
+      expect(typeof JSON.parse(result.stdout).detail.value).toBe('string');
       const template = await detail('proposal', ['template'], 'scaffolded-change');
       expect(template.template).toContain('## ');
     });
 
-    it('shows instructions for design artifact', async () => {
+    it('shows the design instruction', async () => {
       await createTestChange('instr-change');
 
-      const result = await runCLI(['instructions', 'design', '--change', 'instr-change'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout.trim().split('\n')).toHaveLength(1);
-      expect(result.stdout).not.toContain('--detail <key>');
+      const result = await runCLI(
+        ['change', 'show', 'instr-change', '--artifact', 'design', '--detail', 'instruction', '--json'],
+        { cwd: tempDir }
+      );
+      expect(result.exitCode, getOutput(result)).toBe(0);
+      expect(JSON.parse(result.stdout).detail.key).toBe('instruction');
       const template = await detail('design', ['template'], 'instr-change');
       expect(template.template).toContain('## ');
     });
@@ -299,11 +304,12 @@ rules:
       // tasks depends on design and specs, which are not done yet
       await createTestChange('blocked-change');
 
-      const result = await runCLI(['instructions', 'tasks', '--change', 'blocked-change', '--json'], {
-        cwd: tempDir,
-      });
-      expect(result.exitCode).toBe(0);
-      expect(Object.keys(JSON.parse(result.stdout)).sort()).toEqual(['description', 'key']);
+      const result = await runCLI(
+        ['change', 'show', 'blocked-change', '--artifact', 'tasks', '--detail', 'instruction', '--json'],
+        { cwd: tempDir }
+      );
+      expect(result.exitCode, getOutput(result)).toBe(0);
+      expect(JSON.parse(result.stdout).detail.key).toBe('instruction');
       const deps = await detail('tasks', ['dependencies'], 'blocked-change');
       expect((deps.dependencies as Array<{ done: boolean }>).some((d) => !d.done)).toBe(true);
     });
@@ -311,7 +317,7 @@ rules:
     it('renders the Org syntax card for .org artifacts of an Org schema', async () => {
       await createOrgChange('org-card-change');
 
-      const result = await runCLI(['instructions', 'design', '--change', 'org-card-change', '--detail', 'syntaxHint'], {
+      const result = await runCLI(['change', 'show', 'org-card-change', '--artifact', 'design', '--detail', 'syntaxHint'], {
         cwd: tempDir,
       });
       expect(result.exitCode, getOutput(result)).toBe(0);
@@ -324,7 +330,7 @@ rules:
       );
 
       const json = await runCLI(
-        ['instructions', 'design', '--change', 'org-card-change', '--detail', 'template', '--json'],
+        ['change', 'show', 'org-card-change', '--artifact', 'design', '--detail', 'template', '--json'],
         { cwd: tempDir }
       );
       expect(json.exitCode, getOutput(json)).toBe(0);
@@ -333,48 +339,51 @@ rules:
       expect(payload.detail.value).toContain('Org syntax only');
 
       await createTestChange('md-card-change', ['proposal']);
-      const markdown = await runCLI(['instructions', 'design', '--change', 'md-card-change', '--detail', 'syntaxHint', '--json'], {
+      const markdown = await runCLI(['change', 'show', 'md-card-change', '--artifact', 'design', '--detail', 'syntaxHint', '--json'], {
         cwd: tempDir,
       });
       expect(markdown.exitCode).toBe(1);
       expect(JSON.parse(markdown.stdout).status[0].message).toContain('Unknown artifact detail key');
     });
 
-    it('outputs JSON for instructions', async () => {
+    it('outputs JSON for an instruction detail', async () => {
       await createTestChange('json-instr', ['proposal']);
 
-      const result = await runCLI(['instructions', 'design', '--change', 'json-instr', '--json'], {
-        cwd: tempDir,
-      });
+      const result = await runCLI(
+        ['change', 'show', 'json-instr', '--artifact', 'design', '--detail', 'instruction', '--json'],
+        { cwd: tempDir }
+      );
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
 
       const json = JSON.parse(result.stdout);
-      expect(Object.keys(json).sort()).toEqual(['description', 'key']);
-      expect(json.key).toBe('design');
-      expect(typeof json.description).toBe('string');
-      expect(json.description.length).toBeGreaterThan(0);
+      expect(json.detail.key).toBe('instruction');
+      expect(typeof json.detail.value).toBe('string');
+      expect(json.detail.value.length).toBeGreaterThan(0);
       const values = await detail('design', ['template', 'dependencies'], 'json-instr');
       expect(typeof values.template).toBe('string');
       expect(Array.isArray(values.dependencies)).toBe(true);
     });
 
-    it('errors when artifact argument is missing', async () => {
+    it('errors when --detail is used without --artifact', async () => {
       await createTestChange('test-change');
 
-      const result = await runCLI(['instructions', '--change', 'test-change'], { cwd: tempDir });
+      const result = await runCLI(
+        ['change', 'show', 'test-change', '--detail', 'instruction', '--json'],
+        { cwd: tempDir }
+      );
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
-      expect(output).toContain('Missing required argument <artifact>');
-      expect(output).toContain('Valid artifacts');
+      expect(output).toContain('--detail option requires --artifact');
     });
 
     it('errors for unknown artifact', async () => {
       await createTestChange('test-change');
 
-      const result = await runCLI(['instructions', 'unknown-artifact', '--change', 'test-change'], {
-        cwd: tempDir,
-      });
+      const result = await runCLI(
+        ['change', 'show', 'test-change', '--artifact', 'unknown-artifact', '--detail', 'instruction', '--json'],
+        { cwd: tempDir }
+      );
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
       expect(output).toContain("Artifact 'unknown-artifact' not found");
@@ -385,12 +394,14 @@ rules:
       await createTestChange('2026-07-04-voice-copilot-v1', ['proposal']);
 
       const result = await runCLI(
-        ['instructions', 'design', '--change', '2026-07-04-voice-copilot-v1', '--json'],
+        ['change', 'show', '2026-07-04-voice-copilot-v1', '--artifact', 'design', '--detail', 'instruction', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
-      expect(JSON.parse(result.stdout)).toMatchObject({ key: 'design' });
-      expect(Object.keys(JSON.parse(result.stdout)).sort()).toEqual(['description', 'key']);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        changeName: '2026-07-04-voice-copilot-v1',
+        artifactId: 'design',
+      });
     });
   });
 
@@ -517,7 +528,7 @@ rules:
       expect(textResult.exitCode).toBe(0);
       const lines = textResult.stdout.trimEnd().split(/\r?\n/);
       expect(lines.length).toBeLessThanOrEqual(3);
-      expect(textResult.stdout).toContain('tspec instructions clarify');
+      expect(textResult.stdout).toContain('tspec instruction clarify');
       expect(textResult.stdout).toContain('tspec change new draft-only --clarified');
       expect(await fs.readdir(changesDir)).toEqual(before);
 
@@ -532,7 +543,7 @@ rules:
       };
       expect(payload.status).toBe('clarification_required');
       expect(payload.prompt.split(/\r?\n/).length).toBeLessThanOrEqual(3);
-      expect(payload.instructions).toBe('tspec instructions clarify');
+      expect(payload.instructions).toBe('tspec instruction clarify');
       expect(payload.create).toBe('tspec change new draft-only --clarified');
       expect(payload.shape.schema).toBe('spec-driven-org');
       expect(Array.isArray(payload.shape.artifacts)).toBe(true);
@@ -1331,7 +1342,7 @@ The system SHALL support the example behavior.
       await createTestChange('apply-detail', ['proposal', 'design', 'specs', 'tasks']);
 
       const detailResult = await runCLI(
-        ['instructions', 'apply', '--change', 'apply-detail', '--detail', 'progress', '--json'],
+        ['change', 'show', 'apply-detail', '--artifact', 'apply', '--detail', 'progress', '--json'],
         { cwd: tempDir }
       );
       expect(detailResult.exitCode).toBe(0);
@@ -1340,7 +1351,7 @@ The system SHALL support the example behavior.
       });
 
       const full = await runCLI(
-        ['instructions', 'apply', '--change', 'apply-detail', '--full', '--json'],
+        ['change', 'show', 'apply-detail', '--artifact', 'apply', '--full', '--json'],
         { cwd: tempDir }
       );
       expect(full.exitCode).toBe(1);
@@ -1353,13 +1364,13 @@ The system SHALL support the example behavior.
     it('shows apply instructions for spec-driven schema with tasks', async () => {
       await createTestChange('apply-change', ['proposal', 'design', 'specs', 'tasks']);
 
-      const result = await runCLI(['instructions', 'apply', '--change', 'apply-change', '--json'], {
+      const result = await runCLI(['change', 'show', 'apply-change', '--artifact', 'apply', '--json'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
       expect(Object.keys(JSON.parse(result.stdout)).sort()).toEqual(['description', 'key']);
       expect(JSON.parse(result.stdout).key).toBe('apply');
-      const applyDetail = await runCLI(['instructions', 'apply', '--change', 'apply-change', '--detail', 'state', '--json'], {
+      const applyDetail = await runCLI(['change', 'show', 'apply-change', '--artifact', 'apply', '--detail', 'state', '--json'], {
         cwd: tempDir,
       });
       expect(applyDetail.exitCode).toBe(0);
@@ -1380,7 +1391,7 @@ operations:
       // Only create proposal - missing tasks (required by spec-driven apply block)
       await createTestChange('blocked-apply', ['proposal']);
 
-      const result = await runCLI(['instructions', 'apply', '--change', 'blocked-apply', '--json'], {
+      const result = await runCLI(['change', 'show', 'blocked-apply', '--artifact', 'apply', '--json'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -1395,7 +1406,7 @@ operations:
       await createTestChange('json-apply', ['proposal', 'design', 'specs', 'tasks']);
 
       const summary = await runCLI(
-        ['instructions', 'apply', '--change', 'json-apply', '--json'],
+        ['change', 'show', 'json-apply', '--artifact', 'apply', '--json'],
         { cwd: tempDir }
       );
       expect(summary.exitCode).toBe(0);
@@ -1487,7 +1498,7 @@ rules:
       await createTestChange('apply-no-inputs', ['proposal', 'design', 'specs', 'tasks']);
 
       const json = await detail('apply', ['state'], 'apply-no-inputs');
-      const summary = JSON.parse((await runCLI(['instructions', 'apply', '--change', 'apply-no-inputs', '--json'], { cwd: tempDir })).stdout);
+      const summary = JSON.parse((await runCLI(['change', 'show', 'apply-no-inputs', '--artifact', 'apply', '--json'], { cwd: tempDir })).stdout);
       expect(Object.keys(summary).sort()).toEqual(['description', 'key']);
       expect(json.context).toBeUndefined();
       expect(json.operationGuidance).toBeUndefined();
@@ -1544,7 +1555,7 @@ operations:
       await createTestChange('apply-one-warning', ['proposal', 'design', 'specs', 'tasks']);
 
       const result = await runCLI(
-        ['instructions', 'apply', '--change', 'apply-one-warning', '--json'],
+        ['change', 'show', 'apply-one-warning', '--artifact', 'apply', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
@@ -1607,7 +1618,7 @@ apply:
       ]);
 
       const applyResult = await runCLI(
-        ['instructions', 'apply', '--change', 'single-star-glob', '--json'],
+        ['change', 'show', 'single-star-glob', '--artifact', 'apply', '--json'],
         { cwd: tempDir }
       );
       expect(applyResult.exitCode).toBe(0);
@@ -1624,7 +1635,7 @@ apply:
     it('shows schema instruction from apply block', async () => {
       await createTestChange('instr-apply', ['proposal', 'design', 'specs', 'tasks']);
 
-      const result = await runCLI(['instructions', 'apply', '--change', 'instr-apply', '--detail', 'instruction'], {
+      const result = await runCLI(['change', 'show', 'instr-apply', '--artifact', 'apply', '--detail', 'instruction'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -1654,7 +1665,7 @@ operations:
         '## Tasks\n- [x] Task 1\n- [x] Task 2'
       );
 
-      const result = await runCLI(['instructions', 'apply', '--change', 'done-apply', '--detail', 'instruction'], {
+      const result = await runCLI(['change', 'show', 'done-apply', '--artifact', 'apply', '--detail', 'instruction'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -1673,7 +1684,7 @@ operations:
       await createTestChange('apply-schema-test', ['proposal', 'design', 'specs', 'tasks']);
 
       const result = await runCLI(
-        ['instructions', 'apply', '--change', 'apply-schema-test', '--schema', 'spec-driven', '--detail', 'state', '--json'],
+        ['change', 'show', 'apply-schema-test', '--artifact', 'apply', '--schema', 'spec-driven', '--detail', 'state', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
@@ -1685,7 +1696,7 @@ operations:
       await createTestChange('apply-config-test', ['proposal', 'design', 'specs', 'tasks']);
 
       const result = await runCLI(
-        ['instructions', 'apply', '--change', 'apply-config-test', '--detail', 'state', '--json'],
+        ['change', 'show', 'apply-config-test', '--artifact', 'apply', '--detail', 'state', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
@@ -1730,7 +1741,7 @@ artifacts:
 
       // Run with XDG_DATA_HOME pointing to our temp user data dir
       const result = await runCLI(
-        ['instructions', 'apply', '--change', 'no-apply-test', '--schema', 'no-apply', '--detail', 'state', '--json'],
+        ['change', 'show', 'no-apply-test', '--artifact', 'apply', '--schema', 'no-apply', '--detail', 'state', '--json'],
         {
           cwd: tempDir,
           env: { XDG_DATA_HOME: userDataDir },
@@ -1777,7 +1788,7 @@ artifacts:
       await fs.writeFile(path.join(changeDir, 'only.md'), '# Content');
 
       const result = await runCLI(
-        ['instructions', 'apply', '--change', 'no-apply-full-test', '--schema', 'no-apply-full', '--detail', 'state', '--json'],
+        ['change', 'show', 'no-apply-full-test', '--artifact', 'apply', '--schema', 'no-apply-full', '--detail', 'state', '--json'],
         {
           cwd: tempDir,
           env: { XDG_DATA_HOME: userDataDir },
@@ -1803,7 +1814,7 @@ artifacts:
     it('returns slim one-line description on default apply and exposes roleContract via --detail', async () => {
       await createOrgChange('role-apply-change');
 
-      const text = await runCLI(['instructions', 'apply', '--change', 'role-apply-change'], {
+      const text = await runCLI(['change', 'show', 'role-apply-change', '--artifact', 'apply'], {
         cwd: tempDir,
       });
       expect(text.exitCode, getOutput(text)).toBe(0);
@@ -1823,7 +1834,7 @@ artifacts:
       await createOrgChange('role-apply-json');
 
       const result = await runCLI(
-        ['instructions', 'apply', '--change', 'role-apply-json', '--detail', 'roleContract', '--json'],
+        ['change', 'show', 'role-apply-json', '--artifact', 'apply', '--detail', 'roleContract', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode, getOutput(result)).toBe(0);
@@ -1838,20 +1849,15 @@ artifacts:
       await createOrgChange('instr-guidance-contract');
 
       const artifactDefault = await runCLI(
-        ['instructions', 'design', '--change', 'instr-guidance-contract', '--json'],
+        ['change', 'show', 'instr-guidance-contract', '--artifact', 'design', '--json'],
         { cwd: tempDir }
       );
       expect(artifactDefault.exitCode, getOutput(artifactDefault)).toBe(0);
       const artifactJson = JSON.parse(artifactDefault.stdout);
-      expect(Object.keys(artifactJson).sort()).toEqual(['description', 'key']);
-      expect(artifactJson.key).toBe('design');
-      expect(typeof artifactJson.description).toBe('string');
-      for (const expandedKey of ['instruction', 'template', 'context', 'rules', 'syntaxHint', 'detailPath', 'hint', 'details']) {
-        expect(artifactJson).not.toHaveProperty(expandedKey);
-      }
+      expect(artifactJson.changes[0].artifacts[0]).toMatchObject({ id: 'design' });
 
       const singleDetail = await runCLI(
-        ['instructions', 'design', '--change', 'instr-guidance-contract', '--detail', 'instruction', '--json'],
+        ['change', 'show', 'instr-guidance-contract', '--artifact', 'design', '--detail', 'instruction', '--json'],
         { cwd: tempDir }
       );
       expect(singleDetail.exitCode, getOutput(singleDetail)).toBe(0);
@@ -1864,7 +1870,7 @@ artifacts:
       }
 
       const unknownDetail = await runCLI(
-        ['instructions', 'design', '--change', 'instr-guidance-contract', '--detail', 'noSuchKey', '--json'],
+        ['change', 'show', 'instr-guidance-contract', '--artifact', 'design', '--detail', 'noSuchKey', '--json'],
         { cwd: tempDir }
       );
       expect(unknownDetail.exitCode).toBe(1);
@@ -1872,7 +1878,7 @@ artifacts:
       expect(getOutput(unknownDetail)).toContain('Available keys:');
 
       const applyWithRole = await runCLI(
-        ['instructions', 'apply', '--change', 'instr-guidance-contract', '--role', 'executor', '--detail', 'roleContract', '--json'],
+        ['change', 'show', 'instr-guidance-contract', '--artifact', 'apply', '--role', 'executor', '--detail', 'roleContract', '--json'],
         { cwd: tempDir }
       );
       expect(applyWithRole.exitCode, getOutput(applyWithRole)).toBe(0);
@@ -1908,7 +1914,11 @@ artifacts:
 
       for (const surface of ['design', 'apply', 'archive']) {
         const suspended = await runCLI(
-          ['instructions', surface, '--change', 'instr-guidance-contract', '--json'],
+          [
+            'change', 'show', 'instr-guidance-contract', '--artifact', surface,
+            ...(surface === 'design' ? ['--detail', 'instruction'] : []),
+            '--json',
+          ],
           { cwd: tempDir }
         );
         expect(suspended.exitCode, `${surface}: ${getOutput(suspended)}`).toBe(0);
@@ -1931,7 +1941,7 @@ artifacts:
       await createTestChange('archive-detail');
 
       const detailResult = await runCLI(
-        ['instructions', 'archive', '--change', 'archive-detail', '--json'],
+        ['change', 'show', 'archive-detail', '--artifact', 'archive', '--json'],
         { cwd: tempDir }
       );
       expect(detailResult.exitCode).toBe(0);
@@ -1939,7 +1949,7 @@ artifacts:
       expect(JSON.parse(detailResult.stdout).key).toBe('archive');
 
       const full = await runCLI(
-        ['instructions', 'archive', '--change', 'archive-detail', '--full', '--json'],
+        ['change', 'show', 'archive-detail', '--artifact', 'archive', '--full', '--json'],
         { cwd: tempDir }
       );
       expect(full.exitCode).toBe(1);
@@ -1969,7 +1979,7 @@ operations:
       await createTestChange('archive-inputs', ['proposal', 'design', 'specs', 'tasks']);
 
       const result = await runCLI(
-        ['instructions', 'archive', '--change', 'archive-inputs', '--json'],
+        ['change', 'show', 'archive-inputs', '--artifact', 'archive', '--json'],
         { cwd: tempDir }
       );
       expect(result.exitCode).toBe(0);
@@ -1977,7 +1987,7 @@ operations:
       const archive = await detail('archive', ['context', 'next', 'operationGuidance'], 'archive-inputs');
       expect(archive).toEqual({
         context: 'Archive project context',
-        next: 'All planning artifacts are complete. Run tspec instructions apply --change "archive-inputs" --json to inspect implementation progress.',
+        next: 'All planning artifacts are complete. Run tspec change show "archive-inputs" --artifacts --json to inspect implementation progress.',
         operationGuidance: ['Archive guidance'],
       });
       expect(result.stdout).not.toContain('Apply guidance');
@@ -2011,11 +2021,11 @@ operations:
       await createTestChange('archive-no-inputs');
 
       const jsonResult = await runCLI(
-        ['instructions', 'archive', '--change', 'archive-no-inputs', '--json'],
+        ['change', 'show', 'archive-no-inputs', '--artifact', 'archive', '--json'],
         { cwd: tempDir }
       );
       const textResult = await runCLI(
-        ['instructions', 'archive', '--change', 'archive-no-inputs'],
+        ['change', 'show', 'archive-no-inputs', '--artifact', 'archive'],
         { cwd: tempDir }
       );
 
@@ -2030,18 +2040,11 @@ operations:
     it('requires a change and rejects changes outside the selected root', async () => {
       await createTestChange('available-change');
 
-      const missing = await runCLI(['instructions', 'archive', '--json'], {
-        cwd: tempDir,
-      });
       const invalid = await runCLI(
-        ['instructions', 'archive', '--change', 'missing-change', '--json'],
+        ['change', 'show', 'missing-change', '--artifact', 'archive', '--json'],
         { cwd: tempDir }
       );
 
-      expect(missing.exitCode).toBe(1);
-      expect(JSON.parse(missing.stdout).status[0].message).toContain(
-        'Missing required option --change'
-      );
       expect(invalid.exitCode).toBe(1);
       expect(JSON.parse(invalid.stdout).status[0].message).toContain(
         "Change 'missing-change' not found"
@@ -2112,9 +2115,9 @@ operations:
     });
 
     it('instructions command help shows description', async () => {
-      const result = await runCLI(['instructions', '--help']);
+      const result = await runCLI(['instruction', '--help']);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('List Instruction directories or read a semantic Instruction page');
+      expect(result.stdout).toContain('Read a semantic instruction page or list registered instruction IDs');
     });
 
     it('templates command help shows description', async () => {
@@ -2222,7 +2225,7 @@ rules:
 
         // Get instructions for proposal
         const result = await runCLI(
-          ['instructions', 'proposal', '--change', 'config-test', '--json'],
+          ['change', 'show', 'config-test', '--artifact', 'proposal', '--json'],
           { cwd: tempDir, timeoutMs: 30000 }
         );
         expect(result.exitCode).toBe(0);
@@ -2271,12 +2274,11 @@ rules:
 
         // Instructions command should work
         const instrResult = await runCLI(
-          ['instructions', 'design', '--change', 'no-config-change', '--json'],
+          ['change', 'show', 'no-config-change', '--artifact', 'design', '--detail', 'instruction', '--json'],
           { cwd: tempDir, timeoutMs: 30000 }
         );
         expect(instrResult.exitCode).toBe(0);
-        expect(Object.keys(JSON.parse(instrResult.stdout)).sort()).toEqual(['description', 'key']);
-        expect(JSON.parse(instrResult.stdout).key).toBe('design');
+        expect(JSON.parse(instrResult.stdout).detail.key).toBe('instruction');
       }, 60000);
 
       it('changes with metadata work without config file', async () => {

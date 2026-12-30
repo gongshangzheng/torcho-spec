@@ -238,7 +238,7 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     expect(JSON.parse(showRes.stdout).changes[0].artifacts.map((a: { id: string }) => a.id)).toContain('tasks');
 
     const applyInstr = await runCLI(
-      ['instructions', 'apply', '--change', 'org-life', '--store', 'org-store', '--detail', 'orgTaskPath', '--json'],
+      ['change', 'show', 'org-life', '--artifact', 'apply', '--store', 'org-store', '--detail', 'orgTaskPath', '--json'],
       { cwd: nestedCwd, env }
     );
     expect(applyInstr.exitCode, applyInstr.stdout + applyInstr.stderr).toBe(0);

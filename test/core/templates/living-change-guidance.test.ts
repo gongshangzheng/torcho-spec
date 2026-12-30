@@ -21,7 +21,9 @@ describe('living change guidance across workflow templates', () => {
   it('documents living change guidance in router references', () => {
     const router = getSkillTemplates().find(({ workflowId }) => workflowId === 'router')!.template;
     expect(router.instructions).toContain('## Next / Decide Discipline');
-    expect(router.instructions).toContain('tspec instructions <artifact-id|apply|archive>');
+    expect(router.instructions).toContain(
+      'tspec change show "<name>" --artifact <artifact-id> --detail <key> --json'
+    );
   });
 
   it('recommends task next --start and runnable waves on the apply command surface', () => {

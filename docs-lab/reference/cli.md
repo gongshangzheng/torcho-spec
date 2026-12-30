@@ -32,7 +32,7 @@ Your agent runs most of these during the workflow.
 |---|---|
 | [`tspec change new`](#tspec-change-new) | Create a new change directory. |
 | [`tspec change show`](#tspec-change) | Change state, leaf progress, blockers, and artifacts (`--artifacts`). |
-| [`tspec instructions`](#tspec-instructions) | Instructions for creating an artifact, applying, or archiving. |
+| [`tspec instruction`](#tspec-instruction) | Read a semantic instruction page or list registered instruction IDs. |
 | [`tspec templates`](#tspec-templates) | Resolved template paths for a schema's artifacts. |
 | [`tspec schemas`](#tspec-schemas) | List available workflow schemas. |
 | [`tspec schema`](#tspec-schema) | Inspect, fork, or create a schema (experimental). |
@@ -81,7 +81,7 @@ tspec task next --change add-rate-limit -C ../checkout-api  # work in that chang
 | Without the option | Behavior is unchanged: the search starts at the working directory, and the commands that accept an implicit root still do. |
 | Reported root | `--json` puts the resolved root in `root`: `path` is that root's directory and `source` is `nearest`, `declared`, `store`, `global_default`, or `implicit`. |
 
-`-C` is declared per command, not as a global option. It is offered on `change` (`new`, `list`, `show`, `activate`, `abort`, `reopen`, `cancel`, `dependency`, `archive`, `validate`), `spec` (`list`, `show`, `validate`, `search`, `diff`), `fsm` (`list`, `show`, `create`, `edit`, `remove`, `rename`), `automation` (`list`, `show`), `research` (`diagnostics`, `query`), `instructions`, `sync`, `schemas`, `doctor`, `graph`, `decide`, and every `tspec task` subcommand. Commands that resolve no root, such as `init`, `update`, `version`, `config`, and `schema`, do not accept it.
+`-C` is declared per command, not as a global option. It is offered on `change` (`new`, `init`, `list`, `show`, `activate`, `abort`, `reopen`, `cancel`, `dependency`, `archive`, `validate`), `spec` (`list`, `show`, `validate`, `search`, `diff`), `fsm` (`list`, `show`, `create`, `edit`, `remove`, `rename`), `automation` (`list`, `show`), `research` (`diagnostics`, `query`), `instruction`, `sync`, `schemas`, `doctor`, `graph`, `decide`, and every `tspec task` subcommand. Commands that resolve no root, such as `init`, `update`, `version`, `config`, and `schema`, do not accept it.
 
 **Exit codes**
 
@@ -643,8 +643,9 @@ Create and manage torcho-spec changes.
 
 ```bash
 tspec change new <name> [--description <text>] [--goal <text>] [--schema <name>] [--json] [--store <id>]
+tspec change init <name> <artifact...> [--json] [--store <id>]
 tspec change list [--archived] [--all] [--state planning|active|aborted|completed|cancelled] [--sort recent|name|priority] [--json]
-tspec change show <slug...> [--actions] [--artifacts | --artifact <id,...>] [--json]
+tspec change show <slug...> [--actions] [--artifacts | --artifact <id,...>] [--detail <key>] [--role <role>] [--schema <name>] [--json]
 tspec change activate <slug> [--json] [--store <id>]
 tspec change abort <slug> [--json] [--store <id>]
 tspec change reopen <slug> [--json] [--store <id>]
@@ -663,9 +664,11 @@ tspec change quick <name> [--summary <text>] [--spec <capability>] [--fsm <name>
 
 `change dependency list <slug>` prints declared `depends_on` relationships with resolved state and satisfaction status (`satisfied`, `blocked`, `dangling`, or `conflict`). `change dependency add <slug> <dep...>` and `change dependency remove <slug> <dep...>` accept change slugs or UUIDs (removing a dangling UUID already present in `depends_on` is supported), and `change dependency set <slug> [dep...]` replaces the full list or clears it with `--clear` alone. Mutations update `.tspec.yaml` atomically while preserving formatting and reject self-dependencies, dangling references, conflicted duplicate identities, and cyclic `depends_on` chains without modifying metadata.
 
-`change list --sort` accepts `recent` (default), `name`, or `priority`; any other value exits non-zero listing those three values. With `--sort priority`, `tspec` reads top-level `priority` from each change's `.tspec.yaml` (`high`, `normal`, or `low`; omitted counts as `normal`), breaks ties by change name ascending without consulting modification times, emits `priority` in `--json` only when declared, and exits non-zero without partial table or JSON output if any listed change declares an invalid `priority`. Default `recent` and `name` neither read nor emit `priority`. `tspec change validate` reports invalid change-level `priority` as an `ERROR` on `.tspec.yaml` while leaving `instructions` and `change archive` unaffected. Minimum CLI version for priority support: `0.1.0`; older CLI versions were not tested and may silently ignore priority declarations without error.
+`change list --sort` accepts `recent` (default), `name`, or `priority`; any other value exits non-zero listing those three values. With `--sort priority`, `tspec` reads top-level `priority` from each change's `.tspec.yaml` (`high`, `normal`, or `low`; omitted counts as `normal`), breaks ties by change name ascending without consulting modification times, emits `priority` in `--json` only when declared, and exits non-zero without partial table or JSON output if any listed change declares an invalid `priority`. Default `recent` and `name` neither read nor emit `priority`. `tspec change validate` reports invalid change-level `priority` as an `ERROR` on `.tspec.yaml` while leaving `change show --artifact apply` and `change archive` unaffected. Minimum CLI version for priority support: `0.1.0`; older CLI versions were not tested and may silently ignore priority declarations without error.
 
-`change show <slug...>` prints state, leaf progress, startable count, visible upstream dependencies (`DEPENDENCIES`), and visible task issues (`TASK ISSUES`) in input order without proposal summaries, section headings, artifact bodies, or default next-step hints. Add `--actions` to list legal lifecycle actions on demand, or `--artifacts` / `--artifact <id,...>` (mutually exclusive) to inspect visible artifact statuses and capability/FSM names without file paths or contents. Use READ to inspect proposal or artifact bodies. Retired `--section`, `--full`, and `--diff` flags are rejected as unknown options (`--diff` prints a migration hint to `tspec spec diff <capability> --change <slug>`). `change validate --no-cache` replaces the removed `change validate --full` option: it bypasses the incremental validation cache and re-runs all applicable checkers while keeping default cached runs and `--report full|findings` unchanged.
+`change show <slug...>` prints state, leaf progress, startable count, visible upstream dependencies (`DEPENDENCIES`), and visible task issues (`TASK ISSUES`) in input order without proposal summaries, section headings, artifact bodies, or default next-step hints. Add `--actions` to list legal lifecycle actions on demand, or `--artifacts` / `--artifact <id,...>` (mutually exclusive) to inspect visible artifact statuses and capability/FSM names without file paths or contents. Add `--artifact <id> --detail <key>` to read one artifact field (`description`, `instruction`, `syntaxHint`, `context`, `rules`, `template`, `dependencies`, `unlocks`, `references`, `outputPath`, `resolvedOutputPath`, `existingOutputPaths`, `planningHome`, `optional`, `skipped`, `warning`, `warnings`, or `research`). `--artifact apply` reads change-scoped apply guidance (accepting `--role solo|planner|executor|verifier` and apply detail keys); `--artifact archive` reads archive inputs (`context`, `operationGuidance`, `next`). `--schema <name>` overrides the schema for detail lookups. Use READ to inspect proposal or artifact bodies. Retired `--section`, `--full`, and `--diff` flags are rejected as unknown options (`--diff` prints a migration hint to `tspec spec diff <capability> --change <slug>`). `change validate --no-cache` replaces the removed `change validate --full` option: it bypasses the incremental validation cache and re-runs all applicable checkers while keeping default cached runs and `--report full|findings` unchanged.
+
+`change init <name> <artifact...>` scaffolds official artifact templates into an existing change without overwriting existing files. Comma-separated and repeated artifact IDs are accepted, for example `tspec change init add-caching design,tasks`. `change new <name> --clarified --artifacts proposal,design,tasks` scaffolds the same templates while creating the change.
 
 `tspec change validate` also validates `depends_on` entries in `.tspec.yaml` across active, archived, and completed changes, reporting `ERROR` diagnostics for self-dependencies, dangling references, conflicted duplicate change identities, and cyclic `depends_on` chains.
 
@@ -1003,52 +1006,43 @@ Only the parent's title line changes. Its acceptance criteria, evidence, and oth
 - `0`: the task was created, or a preview printed.
 - `1`: a placement, anchor, hash, or dependency rule refused the write.
 
-## tspec instructions
+## tspec instruction
 
-Prints instructions for creating an artifact, applying, or archiving. Your agent runs this during the workflow to fetch the instruction text for its next step.
+Reads the built-in semantic instruction pages under `instructions/`. The command is pure and stateless: it does not read a change, a schema, or a store.
 
 ```bash
-tspec instructions proposal --change add-rate-limit   # how to write one artifact
-tspec instructions apply --change add-rate-limit      # how to implement the change
-tspec instructions archive --change add-rate-limit    # inputs for archiving
+tspec instruction --list                        # list registered instruction IDs
+tspec instruction task.dependency               # summary: id, description, and title/stage when present
+tspec instruction task.dependency --content     # full Markdown body
+tspec instruction task --list                   # list IDs under the task prefix
+tspec instruction --files                       # list relative source paths
 ```
 
 **Arguments**
 
 | Argument | What it is |
 |---|---|
-| `artifact` | An artifact id from the schema (`proposal`, `specs`, `design`, `tasks` in `spec-driven`), or the reserved words `apply` and `archive`. |
+| `id` | A dotted instruction ID such as `task.dependency`, or a prefix such as `task`. |
 
 **Options**
 
 | Flag | Effect |
 |---|---|
-| `--change <id>` | The change to generate instructions for. Required. |
-| `--schema <name>` | Override the schema. Auto-detected from `config.yaml` otherwise. |
-| `--detail <key>` | Read one detail key from the artifact, apply, or archive instruction result. |
-| `--json` | Print a structured object instead of text. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
+| `--list` | List registered instructions. With a positional ID, list the entries matching that prefix. |
+| `--prefix <prefix>` | Filter by dotted ID prefix. |
+| `--files` | List relative instruction file paths. |
+| `--content` | Print the full Markdown body instead of the summary. |
+| `--json` | Print a structured array or object instead of text. |
+| `--store <id>` | Accepted for CLI consistency; instruction lookup does not read a store. |
+| `-C, --cwd <dir>` | Accepted for CLI consistency; instruction lookup does not resolve a project root. |
 
 **Output**
 
-By default text mode prints only a one-line `description` for artifact, `apply`, and `archive` surfaces (no query path, rules, template, context, or role contract). `--json` returns only `{ "key": "...", "description": "..." }`. Use `--detail <key>` to read one workflow field or `tspec instructions <key> --content` to read one semantic Instruction page.
+An exact ID without `--content` prints the summary (`id`, `description`, and optional `title`/`stage`) plus `use --content for full text`. With `--json`, the summary object contains only those fields. An exact ID with `--content` prints the Markdown body; with `--json` it returns the full entry (`id`, `description`, optional `title`/`stage`, `file`, and `body`). A prefix without `--content` lists matching entries. `--list` or no positional argument lists all registered instructions; text mode prints one compact line per entry and JSON returns an array of summaries. `--files` lists relative paths.
 
-The artifact surface accepts `description`, `instruction`, `syntaxHint`, `context`, `rules`, `template`, `dependencies`, `unlocks`, and `references`. The apply surface accepts `instruction`, `tasks`, `contextFiles`, `progress`, `next`, `missingArtifacts`, `missingPrerequisites`, `warnings`, `references`, `context`, `operationGuidance`, and `roleContract`. The archive surface accepts `context`, `operationGuidance`, and `next`.
+Unknown IDs exit 1 with `unknown instruction id '<id>'; run tspec instruction --list`.
 
-With `--json`, each default surface returns one compact object:
-
-```json
-{
-  "key": "proposal",
-  "description": "Initial proposal for human review of intent, scope, permission requests, and acceptance"
-}
-```
-
-`--detail instruction --json` returns only `changeName`, `artifactId`, `schemaName`, `detail`, and `root`, where `detail` is `{ "key": "instruction", "value": ... }`.
-
-The Markdown Instruction pages use a separate surface: `tspec instructions <key>` prints the page description, `--content` prints only that page body, and bare or `--list` lists visible direct children. Unknown or hidden keys return `unknown_instruction_key`.
-
-`--detail tasks` on the apply surface returns the task list described below.
+Change-scoped artifact and workflow guidance lives on `tspec change show`: use `tspec change show <name> --artifact <artifact-id> --detail <key> --json` for artifact fields, `--artifact apply` for apply guidance, and `--artifact archive` for archive inputs. `--detail tasks` on the apply surface returns the task list described below.
 
 Each `tasks` entry carries `id`, `description`, `done`, `sourcePath`, and `line`. `sourcePath` is the absolute path to the tracked file that supplied the task. `line` is the task checkbox's one-based line number in that file. `description` is the task's full text: a task wrapped onto several lines comes back as one line, with a trailing `\` line break removed.
 
@@ -1056,8 +1050,8 @@ Each `tasks` entry carries `id`, `description`, `done`, `sourcePath`, and `line`
 
 **Exit codes**
 
-- `0`: instructions printed.
-- `1`: unknown artifact, unknown change, unknown schema, or missing `--change`. Each error lists the valid values.
+- `0`: instruction summary, body, or list printed.
+- `1`: unknown instruction ID or mutually exclusive flags.
 
 ## tspec templates
 

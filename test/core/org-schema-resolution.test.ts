@@ -136,7 +136,7 @@ describe('org schema resolution and forked schema generalization', () => {
     const orgTaskPathDetail = JSON.parse(
       (
         await runCLI(
-          ['instructions', 'apply', '--change', 'forked-change', '--detail', 'orgTaskPath', '--json'],
+          ['change', 'show', 'forked-change', '--artifact', 'apply', '--detail', 'orgTaskPath', '--json'],
           { cwd }
         )
       ).stdout
@@ -145,7 +145,7 @@ describe('org schema resolution and forked schema generalization', () => {
     const progressDetail = JSON.parse(
       (
         await runCLI(
-          ['instructions', 'apply', '--change', 'forked-change', '--detail', 'progress', '--json'],
+          ['change', 'show', 'forked-change', '--artifact', 'apply', '--detail', 'progress', '--json'],
           { cwd }
         )
       ).stdout
@@ -221,7 +221,7 @@ describe('org schema resolution and forked schema generalization', () => {
     const orgInstructions = JSON.parse(
       (
         await runCLI(
-          ['instructions', 'proposal', '--change', 'syntax-card', '--detail', 'syntaxHint', '--json'],
+          ['change', 'show', 'syntax-card', '--artifact', 'proposal', '--detail', 'syntaxHint', '--json'],
           { cwd }
         )
       ).stdout
@@ -244,7 +244,7 @@ describe('org schema resolution and forked schema generalization', () => {
     );
     expect(mdChange.change.schema).toBe('spec-driven');
     const mdInstructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'markdown-card', '--detail', 'syntaxHint', '--json'],
+      ['change', 'show', 'markdown-card', '--artifact', 'proposal', '--detail', 'syntaxHint', '--json'],
       { cwd }
     );
     expect(mdInstructions.exitCode).toBe(1);

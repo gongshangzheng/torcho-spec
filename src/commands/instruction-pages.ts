@@ -1,11 +1,15 @@
+import { fileURLToPath } from 'node:url';
+
 import {
-  hasVisibleInstructionChildren,
-  listInstructionChildren,
+  filterInstructionEntriesByPrefix,
+  formatInstructionListLine,
+  formatInstructionSummary,
   loadInstructionIndex,
-  readInstructionPage,
+  readInstructionEntry,
+  toInstructionEntrySummary,
+  visibleInstructionEntries,
 } from '../core/instruction-registry.js';
 import { StoreError } from '../core/store/errors.js';
-import { fileURLToPath } from 'node:url';
 
 let builtinInstructionSourceRootOverride: (() => string) | undefined;
 
@@ -18,150 +22,99 @@ export function getBuiltinInstructionSourceRoot(): string {
   return fileURLToPath(new URL('../../instructions/', import.meta.url));
 }
 
-export interface InstructionPageOptions {
-  change?: string;
-  schema?: string;
-  store?: string;
-  role?: string;
-  detail?: string;
+export interface InstructionOptions {
   list?: boolean;
+  prefix?: string;
+  files?: boolean;
   content?: boolean;
   json?: boolean;
 }
 
-interface RouteOptions {
-  change?: string;
-  schema?: string;
-  store?: string;
-  role?: string;
-  detail?: string;
-  list?: boolean;
-  content?: boolean;
+function unknownInstructionId(id: string): StoreError {
+  return new StoreError(
+    `unknown instruction id '${id}'; run tspec instruction --list`,
+    'unknown_instruction_key',
+    { target: id }
+  );
 }
 
-export type InstructionRouteMode = 'pages' | 'workflow';
-
-const hasArtifactContext = (options: RouteOptions): boolean =>
-  options.change !== undefined || options.schema !== undefined;
-
-const hasDocumentConflict = (options: RouteOptions): boolean =>
-  options.store !== undefined || options.role !== undefined || options.detail !== undefined;
-
-const hasWorkflowContext = (options: RouteOptions): boolean =>
-  hasArtifactContext(options) || hasDocumentConflict(options);
-
-export async function shouldRouteInstructionPages(
-  key: string | undefined,
-  options: RouteOptions
-): Promise<InstructionRouteMode> {
-  if (key === 'apply' || key === 'archive') {
-    if (options.list === true || options.content === true) {
-      throw new Error(`--list and --content cannot be used with ${key}.`);
-    }
-    return 'workflow';
-  }
-
+export async function instructionCommand(
+  id: string | undefined,
+  options: InstructionOptions
+): Promise<void> {
   if (options.list === true && options.content === true) {
     throw new Error('--list and --content are mutually exclusive.');
   }
-
-  if (options.list === true || options.content === true) {
-    if (hasArtifactContext(options) || hasDocumentConflict(options)) {
-      throw new Error(
-        '--list and --content are mutually exclusive with --change, --schema, --role, --detail, and --store.'
-      );
-    }
-    return 'pages';
+  if (options.files === true && options.content === true) {
+    throw new Error('--files and --content are mutually exclusive.');
   }
-
-  if (key === undefined) {
-    return hasWorkflowContext(options) ? 'workflow' : 'pages';
+  if (options.files === true && options.list === true) {
+    throw new Error('--files and --list are mutually exclusive.');
+  }
+  if (options.content === true && id === undefined) {
+    throw new Error('Missing required <id> when --content is used.');
   }
 
   const index = await loadInstructionIndex(getBuiltinInstructionSourceRoot());
-  if (hasArtifactContext(options)) {
-    return 'workflow';
-  }
-  if (index.pages.has(key) || index.directories.has(key)) {
-    if (hasDocumentConflict(options)) {
-      throw new Error(
-        `Instruction key '${key}' is a document page or directory. --detail, --role, and --store require an explicit --change or --schema artifact context.`
-      );
-    }
-    return 'pages';
-  }
-  throw new StoreError(
-    `Unknown Instruction key '${key}'.`,
-    'unknown_instruction_key',
-    { target: key, fix: 'Run `tspec instructions --list`.' }
+  const listPrefix = options.prefix ?? id;
+  const entries = filterInstructionEntriesByPrefix(
+    visibleInstructionEntries(index),
+    options.list === true || options.files === true ? listPrefix : options.prefix
   );
-}
 
-export async function instructionPagesCommand(
-  key: string | undefined,
-  options: InstructionPageOptions
-): Promise<void> {
-  const index = await loadInstructionIndex(getBuiltinInstructionSourceRoot());
-  const page = key === undefined ? undefined : index.pages.get(key);
-
-  if (
-    key !== undefined &&
-    options.content === true &&
-    page?.visibility !== 'public'
-  ) {
-    const directoryHasVisibleChildren =
-      index.directories.has(key) && hasVisibleInstructionChildren(index, key);
-    if (!directoryHasVisibleChildren) {
-      throw new StoreError(`Unknown Instruction key '${key}'.`, 'unknown_instruction_key', {
-        target: key,
-        fix: 'Run `tspec instructions --list`.',
-      });
-    }
-    throw new StoreError(
-      `Instruction key '${key}' is a directory and has no page content.`,
-      'invalid_instruction_key',
-      { target: key, fix: `Run \`tspec instructions ${key} --list\`.` }
-    );
-  }
-
-  if (key !== undefined && options.list !== true && options.content !== true && index.pages.has(key)) {
-    const { description } = await readInstructionPage(index, key);
+  if (options.files === true) {
+    const files = entries.map((entry) => entry.relativePath).sort();
     if (options.json) {
-      console.log(JSON.stringify({ key, description }, null, 2));
+      console.log(JSON.stringify(files, null, 2));
       return;
     }
-    console.log(description);
+    console.log(files.join('\n'));
     return;
   }
 
-  if (options.content === true) {
-    if (key === undefined) {
-      throw new Error('Missing required <key> when --content is used.');
-    }
-    const page = await readInstructionPage(index, key);
+  if (options.list === true || id === undefined) {
+    const summaries = entries.map(toInstructionEntrySummary);
     if (options.json) {
-      console.log(JSON.stringify({ key: page.key, content: page.content }, null, 2));
+      console.log(JSON.stringify(summaries, null, 2));
       return;
     }
-    console.log(page.content);
+    console.log(summaries.map(formatInstructionListLine).join('\n'));
     return;
   }
 
-  const children = listInstructionChildren(index, key ?? '');
-  if (options.json) {
-    console.log(JSON.stringify({ entries: children }, null, 2));
+  const exact = entries.find((entry) => entry.key === id);
+  if (exact) {
+    if (options.content === true) {
+      const page = await readInstructionEntry(index, exact.key);
+      if (options.json) {
+        console.log(JSON.stringify(page, null, 2));
+        return;
+      }
+      process.stdout.write(page.body.endsWith('\n') ? page.body : `${page.body}\n`);
+      return;
+    }
+    const summary = toInstructionEntrySummary(exact);
+    if (options.json) {
+      console.log(JSON.stringify(summary, null, 2));
+      return;
+    }
+    console.log(formatInstructionSummary(summary));
     return;
   }
-  console.log(
-    children
-      .map((child) =>
-        [
-          child.hasChildren ? `${child.key}/` : child.key,
-          child.description,
-        ]
-          .filter(Boolean)
-          .join(' — ')
-      )
-      .join('\n')
-  );
+
+  const children = filterInstructionEntriesByPrefix(entries, id);
+  if (children.length > 0) {
+    if (options.content === true) {
+      throw unknownInstructionId(id);
+    }
+    const summaries = children.map(toInstructionEntrySummary);
+    if (options.json) {
+      console.log(JSON.stringify(summaries, null, 2));
+      return;
+    }
+    console.log(summaries.map(formatInstructionListLine).join('\n'));
+    return;
+  }
+
+  throw unknownInstructionId(id);
 }

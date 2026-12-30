@@ -255,7 +255,9 @@ describe('Pi extension lifecycle harness', () => {
     expect(first.message.customType).toBe('tspec-harness');
     expect(first.message.display).toBe(false);
     expect(first.message.content).toContain('[planning: proposal]');
-    expect(first.message.content).toContain('tspec instructions proposal --change add-auth --json');
+    expect(first.message.content).toContain(
+      'tspec change show add-auth --artifact proposal --detail instruction --json'
+    );
     expect(first.message.content).toContain(PLANNING_REMINDER);
     expect(first.message.content).toContain('tspec task next --start --change add-auth --json');
     expect(first.message.content).toContain('tspec task next --runnable --waves --change add-auth --json');
@@ -282,7 +284,9 @@ describe('Pi extension lifecycle harness', () => {
     )) as { message: { content: string } };
     expect(specsStage.message.content).toContain('[planning: specs]');
     expect(specsStage.message.content).toContain(PLANNING_REMINDER);
-    expect(specsStage.message.content).toContain('tspec instructions specs --change add-auth --json');
+    expect(specsStage.message.content).toContain(
+      'tspec change show add-auth --artifact specs --detail instruction --json'
+    );
 
     writePlanningArtifacts(changeDir, { proposal: true, specs: true, design: true });
     const tasksPlanStage = (await emit(

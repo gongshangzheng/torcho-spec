@@ -83,7 +83,7 @@ ${PROJECT_ROOT_GUARD}
 
    Before the first main-spec write, obtain one current specs-rule snapshot:
    - If archive invoked this workflow inline and supplied a valid snapshot from
-     \`tspec instructions specs --change "<name>" --detail rules --json\`, reuse it and do not
+     \`tspec change show "<name>" --artifact specs --detail rules --json\`, reuse it and do not
      fetch the same instructions again.
    - Otherwise run that command once now with the same selected-root flags.
    - If the direct lookup exits non-zero or returns an invalid detail JSON
@@ -375,7 +375,7 @@ ${PROJECT_ROOT_GUARD}
 
    Before the first main-spec write, obtain one current specs-rule snapshot:
    - If archive invoked this workflow inline and supplied a valid snapshot from
-     \`tspec instructions specs --change "<name>" --detail rules --json\`, reuse it and do not
+     \`tspec change show "<name>" --artifact specs --detail rules --json\`, reuse it and do not
      fetch the same instructions again.
    - Otherwise run that command once now with the same selected-root flags.
    - If the direct lookup exits non-zero or returns an invalid detail JSON

@@ -200,7 +200,7 @@ describe('command definitions', () => {
   it('accepts positional operands on leaf commands before --help', async () => {
     for (const argv of [
       ['change', 'show', 'some-change', '--help'],
-      ['instructions', 'proposal', '--help'],
+      ['instruction', 'task.dependency', '--help'],
       ['task', 'show', 'fix-tests', '--help'],
     ]) {
       const result = await runCLI(argv);

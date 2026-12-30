@@ -16,4 +16,4 @@
 
 * Risks & Boundaries
 # Document known risks, non-goals, operational boundaries, and mitigations.
-# Reference files like ~schemas/spec-driven-org/templates/design.org~, sibling FSMs like ~fsms/<slug>.mmd~, commands like ~tspec instructions design --change "<name>" --json~, and source blocks with ~#+BEGIN_SRC org~ and ~#+END_SRC~.
+# Reference files like ~schemas/spec-driven-org/templates/design.org~, sibling FSMs like ~fsms/<slug>.mmd~, commands like ~tspec instruction design --content~, and source blocks with ~#+BEGIN_SRC org~ and ~#+END_SRC~.

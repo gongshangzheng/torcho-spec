@@ -71,7 +71,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
       /tasks\.md/,
     ],
     markdownPreservedPatterns: [
-      /tspec instructions apply --change "<name>" --json/,
+      /tspec change show "<name>" --artifact apply --json/,
       /Mark the task complete at its returned `sourcePath` and `line`: `- \[ \]` → `- \[x\]`/,
     ],
   },
@@ -128,7 +128,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
     markdownPreservedPatterns: [
       /### Requirement:/,
       /#### Scenario:/,
-      /tspec instructions apply --change "<name>" --json/,
+      /tspec change show "<name>" --artifact apply --json/,
     ],
   },
   sync: {
@@ -213,7 +213,7 @@ const EXPECTATIONS: Record<WorkflowId, WorkflowSurfaceExpectation> = {
     ],
     markdownPreservedPatterns: [
       /tspec change list --json/,
-      /tspec instructions archive/,
+      /tspec change show "<selected-change>" --artifact archive/,
     ],
   },
 };

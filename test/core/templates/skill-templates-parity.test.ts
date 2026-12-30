@@ -48,22 +48,22 @@ function specDrivenTitles(): Record<string, string> {
 }
 
 const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
-  getOpsxExploreCommandTemplate: 'bc2aeb2bcb70593bfbf9dbf8b1381f589582856c3b90fcf09217adc4fac4e08c',
-  getOpsxNewCommandTemplate: 'ab5499d0b4dd7a657dd7c0e3815d224a07bbda0facae3ff5e446147e9918bed5',
-  getOpsxContinueCommandTemplate: '27028ca76b938df14cad69577f2737e78f367bd8f7a702c569d0978575f9973b',
-  getOpsxApplyCommandTemplate: 'b71ad83e2519347b0ff1aad449e6914218f01fa3794e939fe996e362d6903800',
-  getOpsxFfCommandTemplate: '07358addc6f03c4a3c1b4aaaf5896caee06cb8857533b78b18b38671cac5dde4',
-  getOpsxSyncCommandTemplate: '72e2a59af1133c7c65d0c8551894febef9594018e1622409eb2e7c55225cf34d',
-  getOpsxArchiveCommandTemplate: 'dc1c1209730f5170a65924065af872328ca65c5e7328f3bebd46e90b730e0707',
-  getOpsxOnboardCommandTemplate: '1e2106ea15ee7a63c0ea264299193fd7a86cecee94405ffbb40b378dc84100fb',
-  getOpsxBulkArchiveCommandTemplate: '6452f577898cc7ea13cf424bb051f707f7ca522a8bb586bf2a6d24fe0f487580',
-  getOpsxVerifyCommandTemplate: 'bee043f97bd2d3500856054f675bd7110e18fa379941b2f57f841db16de2f7a2',
-  getOpsxProposeCommandTemplate: 'ddaf2525debcece6149246047ab4358295e8b9726515afc6d40965403a437a6b',
-  getOpsxUpdateCommandTemplate: 'ddab74ea2fa4273e3464b2cce200517bf1a519a1f1432e699f54f63a5c8b11c8',
+  getOpsxExploreCommandTemplate: 'e30c21ac7429ab8d2eaec2694ee3cc247668782ed050f3eded682e57377bc4b5',
+  getOpsxNewCommandTemplate: 'daa6d946dfeb79e465daa9384a6937ebe5fcf9809655fb0a1b25b1ad94a74a8e',
+  getOpsxContinueCommandTemplate: '59eec48aa40bd0a7848821c9118d0686bf68bd4b098a1f11f93c9b7f67871e65',
+  getOpsxApplyCommandTemplate: '50636f5900c5ca79e8dacb4257af56adfbf6eb04f577b58004bef36afbc1fa12',
+  getOpsxFfCommandTemplate: '41f9932c1ccc152aca6d6046b67b470386ab7ec98b9fee9d1e68d4a708bf9a8c',
+  getOpsxSyncCommandTemplate: '50841fb390876627cd228be82921c65b4f51dbe7e2f679db99d573a3622d7936',
+  getOpsxArchiveCommandTemplate: 'ed5f703ca6b7aae48287cc18082ee018b8b65df487fe63ef70722789e71a8e52',
+  getOpsxOnboardCommandTemplate: '91a6412f5b9228fa99001afa4509e923528e1f84545bfa0b0438eaacddb6cc15',
+  getOpsxBulkArchiveCommandTemplate: 'c88eb77128a5169f044ba98745bb19f4a1644a3ae8b1ae8a6158ad792000cf4a',
+  getOpsxVerifyCommandTemplate: '85396654ee6c367082df070f4ee88c8b1f7484b967165c52b68abdae6e0744f9',
+  getOpsxProposeCommandTemplate: '7c4629d5135b29155c456545378de3bcb9dcfef238aa08a1571ba890facdde7b',
+  getOpsxUpdateCommandTemplate: 'e574bcea2341eafdedfab8a7837f0c16ff63f6cb3ccc52b60a9a31ea9bf79a07',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'tspec': '95283bb2d224079331caa2e18ee0f7f454530981505ce44c282f3b610e4e7afe',
+  'tspec': 'da5a4f690540bce5c93d2c5ee65c7abe61ed519d1d56bdaced610e3ce070afd6',
 };
 
 const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [
@@ -120,7 +120,7 @@ describe('skill templates split parity', () => {
         '**PAUSE** - Wait for user approval/feedback.\n\n' +
         'After approval, fetch the tasks output path:\n' +
         '```bash\n' +
-        'tspec instructions tasks --change "<name>" --detail resolvedOutputPath --json\n' +
+        'tspec change show "<name>" --artifact tasks --detail resolvedOutputPath --json\n' +
         '```\n' +
         'Save to the `detail.value` of `resolvedOutputPath`.'
       );
@@ -781,7 +781,7 @@ describe('skill templates split parity', () => {
 
     for (const [variant, content] of archiveVariants) {
       expect(content, variant).toContain(
-        'tspec instructions archive --change "<name>" --json'
+        'tspec change show "<name>" --artifact archive --json'
       );
       expect(content, variant).toContain('same selected-root flags');
       // The archive-inputs lookup is a new CLI command, so a skill installed
@@ -812,12 +812,16 @@ describe('skill templates split parity', () => {
       expect(content, variant).toContain('`specs` entry is missing');
       expect(content, variant).toContain('do not infer\n   delta specs from other artifacts');
       expect(content, variant).toContain(
-        'tspec instructions specs --change "<name>" --json'
+        'tspec change show "<name>" --artifact specs --detail rules --json'
       );
-      expect(content, variant).toContain('stop\n   before writing any main spec or moving the change');
-      expect(content, variant).toContain('valid response with omitted\n   `rules`');
+      expect(content, variant).toContain(
+        'stop before\n   writing any main spec or moving the change'
+      );
+      expect(content, variant).toContain(
+        'omitted or undefined `detail.value` means no artifact rules are configured'
+      );
       expect(content, variant).toContain('inline sync must reuse that snapshot');
-      expect(content, variant).toContain('do not use them as archive guidance');
+      expect(content, variant).toContain('do not use it as archive guidance');
       expect(content, variant).toContain(
         'Existing CLI checks, resolved paths, prompts, and command contracts are unchanged'
       );
@@ -857,7 +861,7 @@ describe('skill templates split parity', () => {
     for (const [variant, content] of variants) {
       expect(content, variant).toContain('archive inputs once for the selected root');
       expect(content, variant).toContain(
-        'tspec instructions archive --change "<selected-change>"'
+        'tspec change show "<selected-change>" --artifact archive'
       );
       expect(content, variant).toContain('--detail context');
       expect(content, variant).toContain('--detail operationGuidance');

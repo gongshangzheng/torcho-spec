@@ -101,9 +101,9 @@ describe('tspec decide and unified single-line next hints', () => {
       runTspec(['change', 'show', 'demo-change'], tempDir),
       runTspec(['change', 'list', '--json'], tempDir),
       runTspec(['change', 'list'], tempDir),
-      runTspec(['instructions', 'proposal', '--change', 'demo-change', '--json'], tempDir),
-      runTspec(['instructions', 'apply', '--change', 'demo-change', '--json'], tempDir),
-      runTspec(['instructions', 'archive', '--change', 'demo-change', '--json'], tempDir),
+      runTspec(['change', 'show', 'demo-change', '--artifact', 'proposal', '--detail', 'instruction', '--json'], tempDir),
+      runTspec(['change', 'show', 'demo-change', '--artifact', 'apply', '--json'], tempDir),
+      runTspec(['change', 'show', 'demo-change', '--artifact', 'archive', '--json'], tempDir),
       runTspec(['decide', '--change', 'demo-change', '--json'], tempDir),
     ]);
 
@@ -240,20 +240,19 @@ describe('tspec decide and unified single-line next hints', () => {
     expect(fs.existsSync(path.join(changeDir, 'decisions.yaml'))).toBe(false);
   }, 30_000);
 
-  it('emits slim description on artifact and archive instructions when not suspended', async () => {
+  it('emits slim description on artifact and archive lookups when not suspended', async () => {
     const [proposalInstr, proposalText, archiveInstr] = await Promise.all([
-      runTspec(['instructions', 'proposal', '--change', 'demo-change', '--json'], tempDir),
-      runTspec(['instructions', 'proposal', '--change', 'demo-change'], tempDir),
-      runTspec(['instructions', 'archive', '--change', 'demo-change', '--json'], tempDir),
+      runTspec(['change', 'show', 'demo-change', '--artifact', 'proposal', '--detail', 'description', '--json'], tempDir),
+      runTspec(['change', 'show', 'demo-change', '--artifact', 'proposal', '--detail', 'description'], tempDir),
+      runTspec(['change', 'show', 'demo-change', '--artifact', 'archive', '--json'], tempDir),
     ]);
     expect(proposalInstr.status, proposalInstr.stderr).toBe(0);
     const payload = JSON.parse(proposalInstr.stdout);
-    expect(Object.keys(payload).sort()).toEqual(['description', 'key']);
-    expect(payload.key).toBe('proposal');
-    expect(payload.description).not.toContain('\n');
+    expect(payload.detail.key).toBe('description');
+    expect(payload.detail.value).not.toContain('\n');
 
     expect(proposalText.status, proposalText.stderr).toBe(0);
-    expect(proposalText.stdout.trim()).toBe(payload.description);
+    expect(proposalText.stdout.trim()).toBe(payload.detail.value);
 
     expect(archiveInstr.status, archiveInstr.stderr).toBe(0);
     const archivePayload = JSON.parse(archiveInstr.stdout);

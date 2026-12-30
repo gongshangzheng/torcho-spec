@@ -142,6 +142,8 @@ const APPLY_DETAIL_KEYS = [
 ] as const;
 
 const ARCHIVE_DETAIL_KEYS = ['context', 'operationGuidance', 'next'] as const;
+const APPLY_DESCRIPTION = 'Execute tasks in a change and track implementation progress.';
+const ARCHIVE_DESCRIPTION = 'Prepare archive inputs, context, and guidance for completing a change.';
 
 function detailValue(
   source: Record<string, unknown>,
@@ -155,11 +157,15 @@ function detailValue(
   return source[key];
 }
 
-const APPLY_DESCRIPTION = 'Execute tasks in a change and track implementation progress.';
-const ARCHIVE_DESCRIPTION = 'Prepare archive inputs, context, and guidance for completing a change.';
-
 function oneLineDescription(description: string): string {
   return description.replace(/\s+/g, ' ').trim();
+}
+
+function definedDetailKeys(
+  source: Record<string, unknown>,
+  keys: readonly string[]
+): string[] {
+  return keys.filter((key) => source[key] !== undefined);
 }
 
 // -----------------------------------------------------------------------------
@@ -329,13 +335,11 @@ export async function instructionsCommand(
       projectConfig,
       references,
     });
-    const detailKeys = ARTIFACT_DETAIL_KEYS.filter((key) => instructions[key] !== undefined);
-
     if (options.detail !== undefined) {
       const value = detailValue(
         instructions as unknown as Record<string, unknown>,
         options.detail,
-        detailKeys,
+        definedDetailKeys(instructions as unknown as Record<string, unknown>, ARTIFACT_DETAIL_KEYS),
         'artifact'
       );
       spinner?.stop();
@@ -355,6 +359,7 @@ export async function instructionsCommand(
         );
         return;
       }
+      if (value === undefined) return;
       if (typeof value === 'string') {
         console.log(value);
       } else {
@@ -609,7 +614,7 @@ function describeArtifactRemedy(
   const target = artifactId ?? '<artifact>';
   const verb = options.many ? 'Create each with' : 'Create it with';
   return (
-    `${verb} \`tspec instructions ${target} --change ${changeName}\`` +
+    `${verb} \`tspec change show ${changeName} --artifact ${target} --detail instruction\`` +
     ` (\`tspec change show ${changeName} --artifacts\` shows what is left).`
   );
 }
@@ -712,7 +717,7 @@ async function collectApplyWarnings(input: {
   const metadataPath = path.join(changeDir, METADATA_FILENAME);
   // The command names the artifact this schema actually declares, never the
   // literal `specs`. A schema whose spec-producing artifact is `contracts` was
-  // told to run `tspec instructions specs`, an artifact it does not have,
+  // told to run `tspec change show --artifact specs`, an artifact it does not have,
   // so the warning dead-ended at the exact step meant to resolve it. With more
   // than one such artifact there is no single right answer, so the id becomes
   // a placeholder rather than a guess.
@@ -720,7 +725,7 @@ async function collectApplyWarnings(input: {
   return [
     ...warnings,
     `This change has no delta specs and does not declare \`skip_specs: true\`, so \`tspec change validate ${changeName}\` fails on it. ` +
-      `Write the delta specs before implementing (\`tspec instructions ${specTarget} --change ${changeName}\`), ` +
+      `Write the delta specs before implementing (\`tspec change show ${changeName} --artifact ${specTarget} --detail instruction\`), ` +
       `or add \`skip_specs: true\` to ${metadataPath} if this change really changes no specified behavior.`,
   ];
 }
@@ -1147,7 +1152,7 @@ export async function applyInstructionsCommand(options: ApplyInstructionsOptions
       const value = detailValue(
         instructions as unknown as Record<string, unknown>,
         options.detail,
-        APPLY_DETAIL_KEYS.filter((key) => (instructions as unknown as Record<string, unknown>)[key] !== undefined),
+        definedDetailKeys(instructions as unknown as Record<string, unknown>, APPLY_DETAIL_KEYS),
         'apply'
       );
       if (options.json) {
@@ -1165,6 +1170,7 @@ export async function applyInstructionsCommand(options: ApplyInstructionsOptions
         );
         return;
       }
+      if (value === undefined) return;
       if (typeof value === 'string') console.log(value);
       else console.log(JSON.stringify(value, null, 2));
       return;
@@ -1356,9 +1362,13 @@ export async function archiveInstructionsCommand(
     spinner?.stop();
 
     const detailSource = { ...instructions, ...(next ? { next } : {}) } as unknown as Record<string, unknown>;
-    const detailKeys = ARCHIVE_DETAIL_KEYS.filter((key) => detailSource[key] !== undefined);
     if (options.detail !== undefined) {
-      const value = detailValue(detailSource, options.detail, detailKeys, 'archive');
+      const value = detailValue(
+        detailSource,
+        options.detail,
+        definedDetailKeys(detailSource, ARCHIVE_DETAIL_KEYS),
+        'archive'
+      );
       if (options.json) {
         console.log(
           JSON.stringify(
@@ -1373,6 +1383,7 @@ export async function archiveInstructionsCommand(
         );
         return;
       }
+      if (value === undefined) return;
       if (typeof value === 'string') console.log(value);
       else console.log(JSON.stringify(value, null, 2));
       return;

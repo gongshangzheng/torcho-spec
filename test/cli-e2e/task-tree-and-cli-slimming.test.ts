@@ -792,8 +792,8 @@ describe('task tree and compact read contracts', () => {
       { args: ['change', 'show', 'demo', '--full', '--json'], expectedFlag: '--full' },
       { args: ['spec', 'show', 'cap', '--full', '--json'], expectedFlag: '--full' },
       { args: ['fsm', 'show', 'flow', '--full', '--json'], expectedFlag: '--full' },
-      { args: ['instructions', 'proposal', '--change', 'demo', '--full'], expectedFlag: '--full' },
-      { args: ['instructions', 'proposal', '--change', 'demo', '--full', '--json'], expectedFlag: '--full' },
+      { args: ['change', 'show', 'demo', '--artifact', 'proposal', '--full'], expectedFlag: '--full' },
+      { args: ['change', 'show', 'demo', '--artifact', 'proposal', '--full', '--json'], expectedFlag: '--full' },
       { args: ['change', 'validate', 'demo', '--full'], expectedFlag: '--full' },
       { args: ['change', 'validate', 'demo', '--full', '--json'], expectedFlag: '--full' },
       { args: ['change', 'validate', 'demo', '--cache'], expectedFlag: '--cache' },
@@ -889,72 +889,70 @@ describe('task tree and compact read contracts', () => {
     expect(await fs.readdir(changeDir)).toEqual(filesBefore);
   });
 
-  it('slims instructions to one line description and keeps JSON to key and description', async () => {
+  it('slims artifact and workflow descriptions to one line and keeps apply and archive JSON to key and description', async () => {
     const before = await fs.readFile(tasksPath);
-    const proposal = await cli(['instructions', 'proposal', '--change', 'demo']);
+    const proposal = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--detail', 'description']);
     expect(proposal.exitCode, proposal.stdout + proposal.stderr).toBe(0);
     expect(proposal.stdout.trim().split('\n')).toHaveLength(1);
     expect(proposal.stdout.trim().length).toBeGreaterThan(0);
-    expect(proposal.stdout).not.toContain('--detail');
     expect(proposal.stdout).not.toContain('<rules>');
     expect(proposal.stdout).not.toContain('<template>');
     expect(proposal.stdout).not.toContain('PROJECT_CONTEXT_SENTINEL');
     expect(proposal.stdout).not.toContain('PROJECT_RULE_SENTINEL');
 
-    const apply = await cli(['instructions', 'apply', '--change', 'demo']);
+    const apply = await cli(['change', 'show', 'demo', '--artifact', 'apply']);
     expect(apply.exitCode, apply.stdout + apply.stderr).toBe(0);
     expect(apply.stdout.trim().split('\n')).toHaveLength(1);
     expect(apply.stdout).not.toContain('--detail');
     expect(apply.stdout).not.toContain('Role Contract');
 
-    const archive = await cli(['instructions', 'archive', '--change', 'demo']);
+    const archive = await cli(['change', 'show', 'demo', '--artifact', 'archive']);
     expect(archive.exitCode, archive.stdout + archive.stderr).toBe(0);
     expect(archive.stdout.trim().split('\n')).toHaveLength(1);
     expect(archive.stdout).not.toContain('--detail');
 
-    const json = await cli(['instructions', 'proposal', '--change', 'demo', '--json']);
+    const json = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--detail', 'description', '--json']);
     expect(json.exitCode, json.stdout + json.stderr).toBe(0);
     const payload = JSON.parse(json.stdout);
-    expect(Object.keys(payload).sort()).toEqual(['description', 'key']);
-    expect(payload.key).toBe('proposal');
-    expect(typeof payload.description).toBe('string');
-    expect(payload.description).toBe(proposal.stdout.trim());
+    expect(payload.detail.key).toBe('description');
+    expect(typeof payload.detail.value).toBe('string');
+    expect(payload.detail.value).toBe(proposal.stdout.trim());
     expect(json.stdout).not.toContain('PROJECT_CONTEXT_SENTINEL');
     expect(json.stdout).not.toContain('PROJECT_RULE_SENTINEL');
 
-    const applyJson = await cli(['instructions', 'apply', '--change', 'demo', '--json']);
+    const applyJson = await cli(['change', 'show', 'demo', '--artifact', 'apply', '--json']);
     expect(applyJson.exitCode, applyJson.stdout + applyJson.stderr).toBe(0);
     expect(JSON.parse(applyJson.stdout)).toEqual({
       key: 'apply',
       description: apply.stdout.trim(),
     });
 
-    const archiveJson = await cli(['instructions', 'archive', '--change', 'demo', '--json']);
+    const archiveJson = await cli(['change', 'show', 'demo', '--artifact', 'archive', '--json']);
     expect(archiveJson.exitCode, archiveJson.stdout + archiveJson.stderr).toBe(0);
     expect(JSON.parse(archiveJson.stdout)).toEqual({
       key: 'archive',
       description: archive.stdout.trim(),
     });
 
-    const pageContent = await cli(['instructions', 'clarify', '--content', '--json']);
+    const pageContent = await cli(['instruction', 'clarify', '--content', '--json']);
     expect(pageContent.exitCode, pageContent.stdout + pageContent.stderr).toBe(0);
-    expect(JSON.parse(pageContent.stdout).key).toBe('clarify');
-    expect(typeof JSON.parse(pageContent.stdout).content).toBe('string');
+    expect(JSON.parse(pageContent.stdout).id).toBe('clarify');
+    expect(typeof JSON.parse(pageContent.stdout).body).toBe('string');
 
-    const details = await cli(['instructions', 'proposal', '--change', 'demo', '--detail', 'rules', '--json']);
+    const details = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--detail', 'rules', '--json']);
     expect(details.exitCode, details.stdout + details.stderr).toBe(0);
     expect(JSON.parse(details.stdout).detail).toMatchObject({ key: 'rules' });
     expect(details.stdout).toContain('PROJECT_RULE_SENTINEL');
-    const template = await cli(['instructions', 'proposal', '--change', 'demo', '--detail', 'template', '--json']);
+    const template = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--detail', 'template', '--json']);
     expect(template.exitCode, template.stdout + template.stderr).toBe(0);
     expect(JSON.parse(template.stdout).detail).toMatchObject({ key: 'template' });
-    const context = await cli(['instructions', 'proposal', '--change', 'demo', '--detail', 'context', '--json']);
+    const context = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--detail', 'context', '--json']);
     expect(context.exitCode, context.stdout + context.stderr).toBe(0);
     expect(JSON.parse(context.stdout).detail.value).toContain('PROJECT_CONTEXT_SENTINEL');
-    const detailText = await cli(['instructions', 'proposal', '--change', 'demo', '--detail', 'rules']);
+    const detailText = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--detail', 'rules']);
     expect(detailText.exitCode, detailText.stdout + detailText.stderr).toBe(0);
     expect(detailText.stdout).toContain('PROJECT_RULE_SENTINEL');
-    const full = await cli(['instructions', 'proposal', '--change', 'demo', '--full', '--json']);
+    const full = await cli(['change', 'show', 'demo', '--artifact', 'proposal', '--full', '--json']);
     expect(full.exitCode).toBe(1);
     expect(JSON.parse(full.stdout).status[0]).toMatchObject({
       code: 'unknown_option',

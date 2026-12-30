@@ -388,7 +388,7 @@ describe('explore templates', () => {
       const transition = newChangeTransition(body, label);
       const scaffold = transition.indexOf('1. Run `tspec change new "<name>"`');
       const retainStore = transition.indexOf(
-        'Keep the selected `--store <id>` on every applicable follow-up `status` and `instructions` command'
+        'Keep the selected `--store <id>` on every applicable follow-up `change show` command'
       );
       const initialStatus = transition.indexOf(
         '2. Run `tspec change show "<name>" --artifacts --json`'
@@ -412,7 +412,7 @@ describe('explore templates', () => {
 
       expect(transition, label).toContain('tspec change show "<name>" --artifacts --json');
       expect(transition, label).toContain(
-        'tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json'
+        'tspec change show "<name>" --artifact "<artifact-id>" --detail instruction --json'
       );
       expect(transition, label).toContain('Capture the artifact(s) the user requested');
       expect(transition, label).toContain(
@@ -441,7 +441,7 @@ describe('explore templates', () => {
         '2. Run `tspec change show "<name>" --artifacts --json`'
       );
       const readyInstructions = transition.indexOf(
-        'For each requested artifact that is `ready`, run `tspec instructions'
+        'For each requested artifact that is `ready`, run `tspec change show'
       );
       const verifyOutput = transition.indexOf(
         'Verify that the selected concrete output exists'
@@ -461,11 +461,11 @@ describe('explore templates', () => {
         label
       ).toBe(2);
       expect(
-        occurrenceCount(transition, 'tspec instructions "<artifact-id>"'),
+        occurrenceCount(transition, 'tspec change show "<name>" --artifact "<artifact-id>"'),
         label
       ).toBe(2);
       expect(
-        occurrenceCount(transition, 'tspec instructions "<prerequisite-id>"'),
+        occurrenceCount(transition, 'tspec change show "<name>" --artifact "<prerequisite-id>"'),
         label
       ).toBe(1);
       expect(
@@ -526,13 +526,13 @@ describe('explore templates', () => {
     for (const [label, body] of bodies) {
       const transition = newChangeTransition(body, label);
       const requestedInstructions = transition.indexOf(
-        'For each requested artifact that is `ready`, run `tspec instructions'
+        'For each requested artifact that is `ready`, run `tspec change show'
       );
       const evaluateRequestedCondition = transition.indexOf(
         'evaluate any condition in the returned `detail.value`'
       );
       const inspectPrerequisite = transition.indexOf(
-        'run `tspec instructions "<prerequisite-id>"'
+        'run `tspec change show "<name>" --artifact "<prerequisite-id>"'
       );
       const evaluateCondition = transition.indexOf(
         'evaluate that condition against the explored change'
@@ -548,7 +548,7 @@ describe('explore templates', () => {
       );
 
       expect(transition, label).toContain(
-        'run `tspec instructions "<prerequisite-id>" --change "<name>" --detail instruction --json` (append the confirmed `--store "<id>"` only for a registered standalone store) for that prerequisite whether it is `ready` or `blocked`'
+        'run `tspec change show "<name>" --artifact "<prerequisite-id>" --detail instruction --json` (append the confirmed `--store "<id>"` only for a registered standalone store) for that prerequisite whether it is `ready` or `blocked`'
       );
       expect(transition, label).toContain(
         'record a deliberate skip instead when the condition does not apply'
@@ -566,7 +566,7 @@ describe('explore templates', () => {
       expect(transition, label).toContain('remember it, and do not reconsider it');
       expect(transition, label).toContain('Dependencies are enablers, not gates');
       expect(transition, label).toContain(
-        'run `tspec instructions "<artifact-id>" --change "<name>" --detail instruction --json` (append the confirmed `--store "<id>"` only for a registered standalone store) despite the blocked status'
+        'run `tspec change show "<name>" --artifact "<artifact-id>" --detail instruction --json` (append the confirmed `--store "<id>"` only for a registered standalone store) despite the blocked status'
       );
       expect(transition, label).toContain(
         'only when those recorded conditional skips are its sole missing dependencies'

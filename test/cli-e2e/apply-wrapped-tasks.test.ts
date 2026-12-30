@@ -47,14 +47,14 @@ describe('wrapped task text (#2227)', () => {
     };
 
     const progressResult = await runCLI(
-      ['instructions', 'apply', '--change', 'repro-multiline-tasks', '--detail', 'progress', '--json'],
+      ['change', 'show', 'repro-multiline-tasks', '--artifact', 'apply', '--detail', 'progress', '--json'],
       { cwd: project, env, timeoutMs: 60_000 }
     );
     expect(progressResult.exitCode).toBe(0);
     expect(JSON.parse(progressResult.stdout).detail.value).toEqual({ total: 2, complete: 0, remaining: 2 });
 
     const tasksResult = await runCLI(
-      ['instructions', 'apply', '--change', 'repro-multiline-tasks', '--detail', 'tasks', '--json'],
+      ['change', 'show', 'repro-multiline-tasks', '--artifact', 'apply', '--detail', 'tasks', '--json'],
       { cwd: project, env, timeoutMs: 60_000 }
     );
     expect(tasksResult.exitCode).toBe(0);

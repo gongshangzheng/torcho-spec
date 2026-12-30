@@ -870,7 +870,7 @@ rules:
       expect(status.next).toContain(
         'tspec decide spec-driven --change "my-change" --reason "<why>"'
       );
-      expect(status.next).not.toContain('instructions');
+      expect(status.next).not.toContain('--artifact');
       expect(status.next).not.toContain('apply');
       expect(status.next).not.toContain('\n');
 
@@ -901,7 +901,7 @@ rules:
       expect(load().pendingDecision).toBeUndefined();
       const status = formatChangeStatus(load());
       expect(status.next).toBe(
-        'Run tspec instructions proposal --change "my-change" --json before writing that artifact.'
+        'Run tspec change show "my-change" --artifact proposal --detail instruction --json before writing that artifact.'
       );
       expect(status.nextSteps).toEqual([status.next]);
 
@@ -1149,7 +1149,7 @@ rules:
           status: 'ready',
           optional: true,
         });
-        expect(preTasksStatus.nextSteps[0]).toContain('tspec instructions tasks');
+        expect(preTasksStatus.nextSteps[0]).toContain('tspec change show "lean-org" --artifact tasks');
 
         // After tasks.org exists: planning is complete without design.org or fsms/<name>.mmd
         createOrgTasks(changeDir);
@@ -1167,14 +1167,14 @@ rules:
           status: 'ready',
           optional: true,
         });
-        expect(status.nextSteps[0]).toContain('tspec instructions apply');
+        expect(status.nextSteps[0]).toContain('tspec change show "lean-org" --artifacts --json');
 
         const statusText = formatStatusText(status);
         expect(statusText).toContain('3/3 required artifacts complete (0/2 optional)');
         expect(statusText).toContain('design (optional)');
         expect(statusText).toContain('fsm (optional)');
         expect(statusText).toContain('All planning artifacts complete!');
-        expect(statusText).toContain('Next: tspec instructions apply --change "lean-org" --json');
+        expect(statusText).toContain('Next: tspec change show "lean-org" --artifacts --json');
 
         // Apply instructions omit absent optional files from contextFiles and do not report them missing
         const applyWithoutOptional = await generateApplyInstructions(tempDir, 'lean-org');

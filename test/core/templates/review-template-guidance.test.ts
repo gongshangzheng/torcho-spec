@@ -237,7 +237,7 @@ describe('spec-driven-org human review template guidance', () => {
       expect(payload.items[0]).toMatchObject({ valid: true, issues: [] });
 
       const instructions = await runCLI(
-        ['instructions', 'design', '--change', 'review-template-check', '--detail', 'instruction', '--json'],
+        ['change', 'show', 'review-template-check', '--artifact', 'design', '--detail', 'instruction', '--json'],
         { cwd: tempRoot }
       );
       expect(instructions.exitCode, instructions.stdout + instructions.stderr).toBe(0);
@@ -589,28 +589,34 @@ describe('spec-driven-org human review template guidance', () => {
       );
     });
 
-    it('keeps default instructions output to compact key and description', async () => {
+    it('keeps the artifact description lookup compact and the workflow defaults to key and description', async () => {
       const compact = await runCLI(
-        ['instructions', 'proposal', '--change', 'review-template-check', '--json'],
+        ['change', 'show', 'review-template-check', '--artifact', 'proposal', '--detail', 'description', '--json'],
         { cwd: tempRoot }
       );
       expect(compact.exitCode, compact.stdout + compact.stderr).toBe(0);
       const compactJson = JSON.parse(compact.stdout);
-      expect(Object.keys(compactJson).sort()).toEqual(['description', 'key']);
-      expect(compactJson.key).toBe('proposal');
-      expect(typeof compactJson.description).toBe('string');
+      expect(compactJson.detail.key).toBe('description');
+      expect(typeof compactJson.detail.value).toBe('string');
       expect(compactJson).not.toHaveProperty('instruction');
       expect(compactJson).not.toHaveProperty('template');
 
+      const apply = await runCLI(
+        ['change', 'show', 'review-template-check', '--artifact', 'apply', '--json'],
+        { cwd: tempRoot }
+      );
+      expect(apply.exitCode, apply.stdout + apply.stderr).toBe(0);
+      expect(Object.keys(JSON.parse(apply.stdout)).sort()).toEqual(['description', 'key']);
+
       const expanded = await runCLI(
-        ['instructions', 'proposal', '--change', 'review-template-check', '--detail', 'template', '--json'],
+        ['change', 'show', 'review-template-check', '--artifact', 'proposal', '--detail', 'template', '--json'],
         { cwd: tempRoot }
       );
       expect(expanded.exitCode, expanded.stdout + expanded.stderr).toBe(0);
       const expandedJson = JSON.parse(expanded.stdout);
       expect(expandedJson.detail.value).toContain('* Intent');
       const instruction = await runCLI(
-        ['instructions', 'proposal', '--change', 'review-template-check', '--detail', 'instruction', '--json'],
+        ['change', 'show', 'review-template-check', '--artifact', 'proposal', '--detail', 'instruction', '--json'],
         { cwd: tempRoot }
       );
       expect(JSON.parse(instruction.stdout).detail.value).toContain('Permissions Requested');

@@ -178,7 +178,7 @@ export async function collectInstructionGuidance(
     )
     .map(([key, page]): InstructionBudgetEntry => ({
       key,
-      command: `tspec instructions ${key}`,
+      command: `tspec instruction ${key}`,
       source: {
         root: registry.root,
         file: page.path,
@@ -194,7 +194,7 @@ export async function collectInstructionGuidance(
       if (!frontMatter) throw new Error(`Instruction page '${key}' lost its front matter during budget collection.`);
       return {
         key,
-        command: `tspec instructions ${key} --content`,
+        command: `tspec instruction ${key} --content`,
         source: {
           root: registry.root,
           file: page.path,

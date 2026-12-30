@@ -246,7 +246,7 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
       expect(fs.existsSync(path.join(serviceB, 'openspec'))).toBe(false);
 
       const proposalInstrRes = await runCLI(
-        ['instructions', 'proposal', '--change', 'cross-repo-auth', '--store', 'org-planning', '--detail', 'references', '--json'],
+        ['change', 'show', 'cross-repo-auth', '--artifact', 'proposal', '--store', 'org-planning', '--detail', 'references', '--json'],
         { cwd: serviceB, env }
       );
       expect(proposalInstrRes.exitCode, proposalInstrRes.stderr).toBe(0);
@@ -385,7 +385,7 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
       expect(doneRes.exitCode, doneRes.stderr + doneRes.stdout).toBe(0);
 
       const applyInstrRes = await runCLI(
-        ['instructions', 'apply', '--change', 'cross-repo-auth', '--store', 'org-planning', '--detail', 'references', '--json'],
+        ['change', 'show', 'cross-repo-auth', '--artifact', 'apply', '--store', 'org-planning', '--detail', 'references', '--json'],
         { cwd: serviceB, env }
       );
       expect(applyInstrRes.exitCode, applyInstrRes.stderr).toBe(0);

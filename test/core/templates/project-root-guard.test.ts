@@ -134,7 +134,7 @@ describe('project root guard', () => {
       'tspec change new',
       'tspec change archive',
       'tspec sync',
-      'tspec instructions',
+      'tspec change show',
       'tspec change validate',
     ];
 

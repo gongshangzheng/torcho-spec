@@ -3,6 +3,7 @@ import { STORE_OPTION_DESCRIPTION } from './root-option.js';
 import type { ArchiveOptions } from '../../core/archive.js';
 import type { NewChangeOptions } from '../../commands/workflow/index.js';
 import { DEFAULT_SCHEMA } from '../../commands/workflow/default-schema.js';
+import { WORKFLOW_ROLES } from '../../commands/workflow/role-contract.js';
 
 export interface RegisterChangeCommandHelpers {
   failWithError: (
@@ -38,6 +39,25 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
     });
 
   change
+    .command('init <name> <artifact...>')
+    .description('Scaffold official artifact templates into an existing change')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (name: string, artifacts: string[], options?: { json?: boolean; store?: string }) => {
+      try {
+        const { changeInitCommand } = await import('../../commands/workflow/change-init.js');
+        await changeInitCommand(name, artifacts, options ?? {});
+      } catch (error) {
+        await failWithError(error, {
+          enabled: options?.json,
+          payload: { change: name ?? null, schema: null, artifacts: [] },
+          fallbackCode: 'change_init_error',
+        });
+        process.exitCode = 1;
+      }
+    });
+
+  change
     .command('list')
     .description('List active and archived changes')
     .option('--archived', 'Show only archived changes')
@@ -67,8 +87,11 @@ export function registerChangeCommand(program: Command, helpers: RegisterChangeC
     .option('--actions', 'Show legal actions for each target on demand')
     .option('--artifacts', 'List all visible artifacts in schema order')
     .option('--artifact <id,...>', 'Filter artifacts by comma-separated artifact IDs')
+    .option('--detail <key>', 'Read one artifact detail by stable key (requires one --artifact)')
+    .option('--role <role>', `Execution role for apply details: ${WORKFLOW_ROLES.join(', ')}`)
+    .option('--schema <name>', 'Schema override for artifact or apply details')
     .option('--store <id>', STORE_OPTION_DESCRIPTION)
-    .action(async (changeNames: string[], options?: { json?: boolean; actions?: boolean; artifacts?: boolean; artifact?: string; store?: string }) => {
+    .action(async (changeNames: string[], options?: { json?: boolean; actions?: boolean; artifacts?: boolean; artifact?: string; detail?: string; role?: string; schema?: string; store?: string }) => {
       try {
         const { ShowCommand } = await import('../../commands/show.js');
         await new ShowCommand().execute(changeNames, options ?? {});

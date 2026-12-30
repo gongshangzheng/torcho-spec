@@ -24,6 +24,9 @@ export interface ShowExecuteOptions {
   actions?: boolean;
   artifacts?: boolean;
   artifact?: string;
+  detail?: string;
+  role?: string;
+  schema?: string;
   store?: string;
 }
 
@@ -32,8 +35,72 @@ export class ShowCommand {
     if (options.artifacts && options.artifact !== undefined) {
       throw new Error('The --artifacts and --artifact options are mutually exclusive.');
     }
-    const artifactFilter =
+    if (options.detail !== undefined && options.artifacts) {
+      throw new Error('The --detail and --artifacts options are mutually exclusive.');
+    }
+    const artifactIds =
       options.artifact !== undefined ? parseArtifactFilter(options.artifact) : undefined;
+    const workflowSurface =
+      artifactIds?.length === 1 && (artifactIds[0] === 'apply' || artifactIds[0] === 'archive')
+        ? artifactIds[0]
+        : undefined;
+
+    if (workflowSurface !== undefined) {
+      if (changeNames.length !== 1) {
+        throw new Error('Change-scoped guidance requires exactly one change name.');
+      }
+      if (workflowSurface === 'archive' && options.role !== undefined) {
+        throw new Error('The --role option is only valid for apply guidance.');
+      }
+      const { applyInstructionsCommand, archiveInstructionsCommand } = await import(
+        './workflow/instructions.js'
+      );
+      const shared = {
+        change: changeNames[0],
+        json: options.json,
+        ...(options.detail !== undefined ? { detail: options.detail } : {}),
+        ...(options.schema !== undefined ? { schema: options.schema } : {}),
+        ...(options.store !== undefined ? { store: options.store } : {}),
+      };
+      if (workflowSurface === 'apply') {
+        await applyInstructionsCommand({
+          ...shared,
+          ...(options.role !== undefined ? { role: options.role } : {}),
+        });
+      } else {
+        await archiveInstructionsCommand(shared);
+      }
+      return;
+    }
+
+    if (options.detail !== undefined) {
+      if (changeNames.length !== 1) {
+        throw new Error('The --detail option requires exactly one change name.');
+      }
+      if (artifactIds === undefined) {
+        throw new Error('The --detail option requires --artifact <id>.');
+      }
+      if (artifactIds.length !== 1) {
+        throw new Error('The --detail option requires exactly one --artifact ID.');
+      }
+      const { instructionsCommand } = await import('./workflow/instructions.js');
+      await instructionsCommand(artifactIds[0], {
+        change: changeNames[0],
+        detail: options.detail,
+        json: options.json,
+        ...(options.role !== undefined ? { role: options.role } : {}),
+        ...(options.schema !== undefined ? { schema: options.schema } : {}),
+        ...(options.store !== undefined ? { store: options.store } : {}),
+      });
+      return;
+    }
+
+    if (options.role !== undefined) {
+      throw new Error('The --role option requires --detail.');
+    }
+    if (options.schema !== undefined) {
+      throw new Error('The --schema option requires --detail.');
+    }
 
     const root = await resolveRootForCommand(options, {
       json: options.json,
@@ -103,7 +170,7 @@ export class ShowCommand {
       summaries.push(
         await loadChangeShowSummary(root, snapshot, visibleSlugs, entry, {
           artifacts: options.artifacts,
-          artifactFilter,
+          artifactFilter: artifactIds,
           actions: options.actions,
         })
       );
@@ -125,7 +192,7 @@ export class ShowCommand {
 
     console.log(
       formatChangeShowText(summaries, {
-        artifactsMode: Boolean(options.artifacts || artifactFilter),
+        artifactsMode: Boolean(options.artifacts || artifactIds),
       })
     );
   }

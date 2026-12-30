@@ -84,7 +84,7 @@ describe('declared store fallback (3.2)', () => {
     });
 
     const instructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'billing-rework', '--json'],
+      ['change', 'show', 'billing-rework', '--artifact', 'proposal', '--json'],
       { cwd: pointerRepo, env }
     );
     expect(instructions.exitCode).toBe(0);
@@ -147,7 +147,7 @@ describe('declared store fallback (3.2)', () => {
     expect(created.exitCode).toBe(0);
 
     const instructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'ref-check', '--detail', 'references', '--json'],
+      ['change', 'show', 'ref-check', '--artifact', 'proposal', '--detail', 'references', '--json'],
       { cwd: pointerRepo, env }
     );
     const refs = parseJson(instructions).detail.value;

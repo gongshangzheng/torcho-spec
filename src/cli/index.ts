@@ -10,7 +10,7 @@ import { registerChangeCommand } from './commands/change.js';
 import { registerConfigCommand } from './commands/config.js';
 import { registerSchemaCommand } from './commands/schema.js';
 import { registerDoctorCommand } from './commands/doctor.js';
-import { registerInstructionCommand } from './commands/instructions.js';
+import { registerInstructionCommand } from './commands/instruction.js';
 import { registerTaskCommand } from './commands/task.js';
 import { registerGraphCommand } from './commands/graph.js';
 import { registerAutomationCommand } from './commands/automation.js';

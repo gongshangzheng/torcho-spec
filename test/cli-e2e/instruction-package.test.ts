@@ -63,6 +63,7 @@ describe('packaged built-in Instruction pages', () => {
     expect(entries).toContain('package/package.json');
     expect(entries.filter((entry) => entry.startsWith('package/instructions/'))).toEqual([
       'package/instructions/clarify.md',
+      'package/instructions/design.md',
       'package/instructions/role-contract/executor.md',
       'package/instructions/role-contract/planner.md',
       'package/instructions/role-contract/solo.md',
@@ -93,35 +94,41 @@ describe('packaged built-in Instruction pages', () => {
     const runPackageCLI = (args: string[]) =>
       run(process.execPath, [cliEntry, ...args], projectDirectory);
 
-    const root = await runPackageCLI(['instructions', '--list', '--json']);
+    const root = await runPackageCLI(['instruction', '--list', '--json']);
     expect(root.exitCode, `stderr: ${root.stderr}\nstdout: ${root.stdout}`).toBe(0);
-    expect(JSON.parse(root.stdout).entries).toEqual([
-      {
-        key: 'clarify',
-        description: 'Confirm goal, scope, permissions, and acceptance criteria before creating a change.',
-        hasChildren: false,
-      },
-      { key: 'role-contract', description: undefined, hasChildren: true },
-      {
-        key: 'specs',
-        description: 'Draft observable spec deltas using Requirements, Constraints, and Scenarios.',
-        hasChildren: true,
-      },
-      { key: 'task', description: undefined, hasChildren: true },
-    ]);
+    const listed = JSON.parse(root.stdout) as Array<{ id: string; description: string }>;
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        {
+          id: 'clarify',
+          description: 'Confirm goal, scope, permissions, and acceptance criteria before creating a change.',
+        },
+        {
+          id: 'design',
+          description: 'Write an optional design.org with Context, Architecture & Module Breakdown, Approach, and Risks & Boundaries.',
+        },
+        {
+          id: 'specs',
+          description: 'Draft observable spec deltas using Requirements, Constraints, and Scenarios.',
+        },
+      ])
+    );
+    expect(listed.every((entry) => !('file' in entry) && !('body' in entry))).toBe(true);
 
-    const description = await runPackageCLI(['instructions', 'task.dependency', '--json']);
+    const description = await runPackageCLI(['instruction', 'task.dependency', '--json']);
     expect(description.exitCode).toBe(0);
     expect(JSON.parse(description.stdout)).toEqual({
-      key: 'task.dependency',
+      id: 'task.dependency',
       description: 'Define dependencies between existing tasks without editing the task body.',
     });
 
-    const content = await runPackageCLI(['instructions', 'task.dependency', '--content', '--json']);
+    const content = await runPackageCLI(['instruction', 'task.dependency', '--content', '--json']);
     expect(content.exitCode).toBe(0);
     expect(JSON.parse(content.stdout)).toEqual({
-      key: 'task.dependency',
-      content: 'Use `task dependency` for relationships only. Read the complete example separately with `tspec instructions task.dependency.example1 --content`.\n',
+      id: 'task.dependency',
+      description: 'Define dependencies between existing tasks without editing the task body.',
+      file: 'task/dependency.md',
+      body: 'Use `task dependency` for relationships only. Read the complete example separately with `tspec instruction task.dependency.example1 --content`.\n',
     });
     await expect(fs.access(path.join(projectDirectory, 'instructions'))).rejects.toMatchObject({
       code: 'ENOENT',
@@ -164,10 +171,11 @@ describe('packaged built-in Instruction pages', () => {
       process.execPath,
       [
         cliEntry,
-        'instructions',
-        'design',
-        '--change',
+        'change',
+        'show',
         'detail-probe',
+        '--artifact',
+        'design',
         '--detail',
         'instruction',
         '--json',
@@ -182,7 +190,7 @@ describe('packaged built-in Instruction pages', () => {
 
     const full = await run(
       process.execPath,
-      [cliEntry, 'instructions', 'design', '--change', 'detail-probe', '--full', '--json'],
+      [cliEntry, 'change', 'show', 'detail-probe', '--artifact', 'design', '--full', '--json'],
       projectDirectory
     );
     expect(full.exitCode).toBe(1);

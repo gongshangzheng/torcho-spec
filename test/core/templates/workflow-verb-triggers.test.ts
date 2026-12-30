@@ -54,7 +54,7 @@ describe('single tspec skill contract', () => {
       'config',
       'schema',
       'doctor',
-      'instructions',
+      'instruction',
       'task',
       'graph',
       'automation',

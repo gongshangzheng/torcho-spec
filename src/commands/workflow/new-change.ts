@@ -8,7 +8,7 @@
 import chalk from 'chalk';
 import type { Ora } from 'ora';
 import path from 'path';
-import { lstat, readFile, rm, stat } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { createChange, validateChangeName } from '../../utils/change-utils.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { formatChangeLocation } from '../../core/planning-home.js';
@@ -24,10 +24,9 @@ import {
 import { readProjectConfig } from '../../core/project-config.js';
 import { resolveSchema } from '../../core/artifact-graph/index.js';
 import { getSchemaDir } from '../../core/artifact-graph/resolver.js';
-import { isGlobPattern, resolveArtifactOutputPath } from '../../core/artifact-graph/outputs.js';
-import type { Artifact, SchemaYaml } from '../../core/artifact-graph/types.js';
 import { buildCommand } from '../../cli/command-definitions/derive.js';
 import { printJson, statusFromError, validateSchemaExists } from './shared.js';
+import { parseRequestedArtifacts, planCreationTemplates } from './change-templates.js';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -64,100 +63,6 @@ interface NewChangeOutput {
   next: string;
   context?: string;
   root: RootOutput;
-}
-
-interface PlannedTemplate {
-  outputPath: string;
-  content: string;
-}
-
-function parseRequestedArtifacts(value: string | undefined, schema: SchemaYaml): string[] {
-  const availableIds = schema.artifacts.map((entry) => entry.id);
-  const availableSet = new Set(availableIds);
-  const availableText = availableIds.join(', ');
-  if (value === undefined) {
-    return availableSet.has('proposal') ? ['proposal'] : [];
-  }
-  const requested = Array.from(new Set(value.split(',').map((artifactId) => artifactId.trim())));
-  const empty = requested.find((artifactId) => artifactId === '');
-  if (empty !== undefined) {
-    throw new Error(`Unknown artifact '' in --artifacts. Valid artifact IDs: ${availableText}`);
-  }
-  const missingFromSchema = requested.find((artifactId) => !availableSet.has(artifactId));
-  if (missingFromSchema !== undefined) {
-    throw new Error(
-      `Unknown artifact '${missingFromSchema}' for schema '${schema.name}'. Available artifacts: ${availableText}`
-    );
-  }
-  return requested;
-}
-
-function resolveCreationOutputPath(
-  changeDir: string,
-  artifact: Artifact,
-  fallbackName: string
-): string {
-  const generates = FileSystemUtils.toPosixPath(artifact.generates);
-  if (!isGlobPattern(generates)) {
-    return resolveArtifactOutputPath(changeDir, generates);
-  }
-  if (artifact.id !== 'specs') {
-    throw new Error(`Artifact '${artifact.id}' uses glob output '${generates}', which is not supported by template generation`);
-  }
-  const generatesBase = path.posix.basename(generates);
-  const fileName = isGlobPattern(generatesBase)
-    ? path.posix.basename(FileSystemUtils.toPosixPath(artifact.template))
-    : generatesBase;
-  return resolveArtifactOutputPath(
-    changeDir,
-    path.join('specs', fallbackName, fileName)
-  );
-}
-
-async function planCreationTemplates(
-  schema: SchemaYaml,
-  schemaDir: string,
-  changeDir: string,
-  changeName: string,
-  requestedArtifacts: string[]
-): Promise<PlannedTemplate[]> {
-  const artifacts = new Map(schema.artifacts.map((artifact) => [artifact.id, artifact]));
-  const templatesDir = path.join(schemaDir, 'templates');
-  const planned: PlannedTemplate[] = [];
-  for (const artifactId of requestedArtifacts) {
-    const artifact = artifacts.get(artifactId);
-    if (!artifact) {
-      const available = schema.artifacts.map((entry) => entry.id).join(', ');
-      throw new Error(`Unknown artifact '${artifactId}' for schema '${schema.name}'. Available artifacts: ${available}`);
-    }
-
-    const outputPath = resolveCreationOutputPath(changeDir, artifact, changeName);
-    const templatePath = path.join(templatesDir, FileSystemUtils.toPosixPath(artifact.template));
-    FileSystemUtils.assertPathWithin(templatesDir, templatePath);
-    let outputExists = false;
-    try {
-      await lstat(outputPath);
-      outputExists = true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw error;
-      }
-    }
-    if (outputExists) {
-      throw new Error(`Artifact '${artifact.id}' already exists at ${outputPath}`);
-    }
-    try {
-      await stat(templatePath);
-      const template = await readFile(templatePath, 'utf-8');
-      planned.push({ outputPath, content: template });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        throw new Error(`Template file '${artifact.template}' not found for artifact '${artifact.id}'`);
-      }
-      throw error;
-    }
-  }
-  return planned;
 }
 
 // -----------------------------------------------------------------------------
@@ -253,7 +158,7 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
       const clarificationPayload: ClarificationRequiredOutput = {
         status: 'clarification_required',
         prompt: 'Confirm goal, scope/permissions, and acceptance criteria before creating.',
-        instructions: 'tspec instructions clarify',
+        instructions: 'tspec instruction clarify',
         create: buildCommand({
           path: ['change', 'new'],
           positionals: [name],

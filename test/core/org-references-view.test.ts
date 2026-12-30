@@ -150,22 +150,23 @@ describe('Org references, tspec view, and completion discovery', () => {
     expect(created.exitCode, created.stderr).toBe(0);
 
     const instructionsRes = await runCLI(
-      ['instructions', 'proposal', '--change', 'ref-check', '--store', 'org-planning', '--json'],
+      ['change', 'show', 'ref-check', '--artifact', 'proposal', '--detail', 'description', '--store', 'org-planning', '--json'],
       { cwd: tempDir, env }
     );
     expect(instructionsRes.exitCode, instructionsRes.stderr).toBe(0);
     const instructionsHandle = JSON.parse(instructionsRes.stdout) as {
-      key: string;
-      description: string;
+      detail: { key: string; value: string };
     };
-    expect(instructionsHandle.key).toBe('proposal');
+    expect(instructionsHandle.detail.key).toBe('description');
+    expect(typeof instructionsHandle.detail.value).toBe('string');
 
     const referencesRes = await runCLI(
       [
-        'instructions',
-        'proposal',
-        '--change',
+        'change',
+        'show',
         'ref-check',
+        '--artifact',
+        'proposal',
         '--store',
         'org-planning',
         '--detail',

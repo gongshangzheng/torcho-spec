@@ -14,7 +14,7 @@ const SKILL_APPLY_HANDOFF =
   'The plan is ready for review. When you’re ready, ask me to apply it.';
 
 const COMMAND_APPLY_HANDOFF =
-  'Review the plan. To start implementation, run `tspec instructions apply --change "<name>" --json`.';
+  'Review the plan. To start implementation, run `tspec change show "<name>" --artifact apply --json`.';
 
 export function getFfChangeSkillTemplate(): SkillTemplate {
   return {
@@ -67,7 +67,7 @@ ${PROJECT_ROOT_GUARD}
    a. **For each artifact that is \`ready\` (dependencies satisfied)**:
       - Get instructions:
         \`\`\`bash
-        tspec instructions <artifact-id> --change "<name>" --detail instruction --json
+        tspec change show "<name>" --artifact <artifact-id> --detail instruction --json
         \`\`\`
       - The fields you read with separate \`--detail\` commands include:
         - \`context\`: Project background (constraints for you - do NOT include in output)
@@ -96,7 +96,7 @@ ${PROJECT_ROOT_GUARD}
       - \`status\` is file-existence only, so an \`applyRequires\` artifact reading \`done\` does NOT mean its dependencies exist - writing \`tasks.md\` early marks \`tasks\` done while \`specs\` was never written. Use each artifact's \`requires\` edges, not its \`status\`, to build the required set: a \`done\` artifact still lists what it depends on
       - An artifact already reading \`status: "skipped"\` is satisfied: the change declares \`skip_specs\` in \`.tspec.yaml\`, so its files must NOT exist. Never try to create one
       - Create every artifact in the required set that is missing, then re-check - creating one can unblock others
-      - Skip one only when \`status\` already reports it \`skipped\`, or when its instruction detail says it is conditional: run \`tspec instructions <artifact-id> --change "<name>" --detail instruction --json\` and skip only if its \`detail.value\` marks it optional (e.g. "create only if..."). Spec-driven's \`design.md\` qualifies; \`specs\` qualifies only via the \`skipped\` status above, never by your own judgment. Tell the user, and do not reconsider it
+      - Skip one only when \`status\` already reports it \`skipped\`, or when its instruction detail says it is conditional: run \`tspec change show "<name>" --artifact <artifact-id> --detail instruction --json\` and skip only if its \`detail.value\` marks it optional (e.g. "create only if..."). Spec-driven's \`design.md\` qualifies; \`specs\` qualifies only via the \`skipped\` status above, never by your own judgment. Tell the user, and do not reconsider it
       - Dependencies are enablers, not gates: if a required artifact is still \`blocked\` only because you skipped a conditional dependency, write it anyway
       - Stop when every artifact in the required set is \`done\`, \`skipped\`, or was deliberately skipped
 
@@ -119,7 +119,7 @@ After completing all artifacts, summarize:
 
 **Artifact Creation Guidelines**
 
-- Follow the \`--detail instruction\` value from \`tspec instructions\` for each artifact type - it is the authoritative guidance, even for familiar artifact names
+- Follow the \`--detail instruction\` value from \`tspec change show\` for each artifact type - it is the authoritative guidance, even for familiar artifact names
 - For \`.org\` artifacts, apply the Org syntax guidance above and the returned \`syntaxHint\`; write each file in Org syntax
 - If the \`instruction\` field directs you to use a specific skill or command to create the artifact, invoke it instead of writing the artifact directly - but only once you have chosen and checked the output path, and only if it can write there
 - The schema defines what each artifact should contain - follow it
@@ -195,7 +195,7 @@ ${PROJECT_ROOT_GUARD}
    a. **For each artifact that is \`ready\` (dependencies satisfied)**:
       - Get instructions:
         \`\`\`bash
-        tspec instructions <artifact-id> --change "<name>" --detail instruction --json
+        tspec change show "<name>" --artifact <artifact-id> --detail instruction --json
         \`\`\`
       - The fields you read with separate \`--detail\` commands include:
         - \`context\`: Project background (constraints for you - do NOT include in output)
@@ -224,7 +224,7 @@ ${PROJECT_ROOT_GUARD}
       - \`status\` is file-existence only, so an \`applyRequires\` artifact reading \`done\` does NOT mean its dependencies exist - writing \`tasks.md\` early marks \`tasks\` done while \`specs\` was never written. Use each artifact's \`requires\` edges, not its \`status\`, to build the required set: a \`done\` artifact still lists what it depends on
       - An artifact already reading \`status: "skipped"\` is satisfied: the change declares \`skip_specs\` in \`.tspec.yaml\`, so its files must NOT exist. Never try to create one
       - Create every artifact in the required set that is missing, then re-check - creating one can unblock others
-      - Skip one only when \`status\` already reports it \`skipped\`, or when its instruction detail says it is conditional: run \`tspec instructions <artifact-id> --change "<name>" --detail instruction --json\` and skip only if its \`detail.value\` marks it optional (e.g. "create only if..."). Spec-driven's \`design.md\` qualifies; \`specs\` qualifies only via the \`skipped\` status above, never by your own judgment. Tell the user, and do not reconsider it
+      - Skip one only when \`status\` already reports it \`skipped\`, or when its instruction detail says it is conditional: run \`tspec change show "<name>" --artifact <artifact-id> --detail instruction --json\` and skip only if its \`detail.value\` marks it optional (e.g. "create only if..."). Spec-driven's \`design.md\` qualifies; \`specs\` qualifies only via the \`skipped\` status above, never by your own judgment. Tell the user, and do not reconsider it
       - Dependencies are enablers, not gates: if a required artifact is still \`blocked\` only because you skipped a conditional dependency, write it anyway
       - Stop when every artifact in the required set is \`done\`, \`skipped\`, or was deliberately skipped
 
@@ -247,7 +247,7 @@ After completing all artifacts, summarize:
 
 **Artifact Creation Guidelines**
 
-- Follow the \`--detail instruction\` value from \`tspec instructions\` for each artifact type - it is the authoritative guidance, even for familiar artifact names
+- Follow the \`--detail instruction\` value from \`tspec change show\` for each artifact type - it is the authoritative guidance, even for familiar artifact names
 - For \`.org\` artifacts, apply the Org syntax guidance above and the returned \`syntaxHint\`; write each file in Org syntax
 - If the \`instruction\` field directs you to use a specific skill or command to create the artifact, invoke it instead of writing the artifact directly - but only once you have chosen and checked the output path, and only if it can write there
 - The schema defines what each artifact should contain - follow it

@@ -24,7 +24,7 @@ Exploring is a conversation, not a command. Read \`tspec change list --json\`, t
 
 1. Start the change: \`tspec change new "<name>"\`, using a short kebab-case name.
 2. Run \`tspec change show "<name>" --artifacts --json\` to see which artifacts are ready.
-3. For each artifact you write, run \`tspec instructions <artifact-id> --change "<name>" --detail instruction --json\` and \`tspec instructions <artifact-id> --change "<name>" --detail template --json\`; follow both returned \`detail.value\` fields. Write the file at its \`outputPath\`.
+3. For each artifact you write, run \`tspec change show "<name>" --artifact <artifact-id> --detail instruction --json\` and \`tspec change show "<name>" --artifact <artifact-id> --detail template --json\`; follow both returned \`detail.value\` fields. Write the file at its \`outputPath\`.
    For \`.org\` artifacts, follow the returned \`syntaxHint\` and write Org syntax only (never Markdown syntax).
 4. Repeat steps 2 and 3. Stop after one artifact for a step-by-step change; keep going until planning is complete when the user wants the whole plan.
 
@@ -36,7 +36,7 @@ Read the change's files, revise the ones the user asked about or that new facts 
 
 ## /opsx:apply
 
-Run \`tspec instructions apply --change "<name>" --json\`, read the files it lists under \`contextFiles\`, then do the pending tasks. Markdown changes tick each task in \`tasks.md\` (\`- [ ]\` to \`- [x]\`); Org changes use \`tspec task\` commands on \`tasks.org\` and never use Markdown checkboxes. For Org tasks, start or advance the current task with \`tspec task next --start --change "<name>" --json\`, which returns the role contract and start guidance. View runnable tasks and parallel waves with \`tspec task next --runnable --waves --change "<name>" --json\`, advance the non-conflicting leaves of a wave in parallel, and use \`tspec task tree --change "<name>"\` to view the task tree. Use \`tspec graph\` only to view or explain the overall dependency graph, show relationships to the user, or diagnose dependencies, cycles, or orphans; it is not a pre-start step. Manual \`tspec task start\` follows the same role contract and scope review.
+Run \`tspec change show "<name>" --artifact apply --json\`, read the files it lists under \`contextFiles\`, then do the pending tasks. Markdown changes tick each task in \`tasks.md\` (\`- [ ]\` to \`- [x]\`); Org changes use \`tspec task\` commands on \`tasks.org\` and never use Markdown checkboxes. For Org tasks, start or advance the current task with \`tspec task next --start --change "<name>" --json\`, which returns the role contract and start guidance. View runnable tasks and parallel waves with \`tspec task next --runnable --waves --change "<name>" --json\`, advance the non-conflicting leaves of a wave in parallel, and use \`tspec task tree --change "<name>"\` to view the task tree. Use \`tspec graph\` only to view or explain the overall dependency graph, show relationships to the user, or diagnose dependencies, cycles, or orphans; it is not a pre-start step. Manual \`tspec task start\` follows the same role contract and scope review.
 
 ## /opsx:verify
 

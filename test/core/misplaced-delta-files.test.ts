@@ -401,17 +401,18 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
     const c = await loginChange(['user-auth.md']);
 
     const applyHandle = JSON.parse(
-      (await c.cli(['instructions', 'apply', '--change', 'add-login', '--json'])).stdout
+      (await c.cli(['change', 'show', 'add-login', '--artifact', 'apply', '--json'])).stdout
     ) as { key: string; description: string };
     expect(applyHandle.key).toBe('apply');
 
     const warningsDetail = JSON.parse(
       (
         await c.cli([
-          'instructions',
-          'apply',
-          '--change',
+          'change',
+          'show',
           'add-login',
+          '--artifact',
+          'apply',
           '--detail',
           'warnings',
           '--json',
@@ -435,14 +436,15 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
     const c = await loginChange(['user-auth', 'spec.md']);
 
     const applyHandle = JSON.parse(
-      (await c.cli(['instructions', 'apply', '--change', 'add-login', '--json'])).stdout
+      (await c.cli(['change', 'show', 'add-login', '--artifact', 'apply', '--json'])).stdout
     ) as { key: string; description: string };
     expect(applyHandle.key).toBe('apply');
     const warningsRes = await c.cli([
-      'instructions',
-      'apply',
-      '--change',
+      'change',
+      'show',
       'add-login',
+      '--artifact',
+      'apply',
       '--detail',
       'warnings',
       '--json',

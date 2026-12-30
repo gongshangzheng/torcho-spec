@@ -47,7 +47,7 @@ describe('apply instructions defer to the CLI role contract (3.2)', () => {
   it('routes both role lookups through --role on the CLI', () => {
     for (const [label, content] of surfaces) {
       expect(content, label).toContain(
-        'tspec instructions apply --change "<name>" --json --role <role>'
+        'tspec change show "<name>" --artifact apply --json --role <role>'
       );
       expect(content, label).toContain(
         'tspec task next --start --change "<name>" --json --role <role>'

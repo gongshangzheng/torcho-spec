@@ -174,24 +174,25 @@ describe('FSM hints and instructions query separation', () => {
     ] as const;
 
     for (const key of pageKeys) {
-      const descResult = await runCLI(['instructions', key, '--json'], { cwd: root });
+      const descResult = await runCLI(['instruction', key, '--json'], { cwd: root });
       expect(descResult.exitCode, descResult.stdout + descResult.stderr).toBe(0);
       const descPayload = JSON.parse(descResult.stdout);
-      expect(Object.keys(descPayload).sort()).toEqual(['description', 'key']);
-      expect(descPayload.key).toBe(key);
+      expect(Object.keys(descPayload).sort()).toEqual(['description', 'id']);
+      expect(descPayload.id).toBe(key);
       expect(descPayload.description).not.toContain('\n');
 
-      const contentResult = await runCLI(['instructions', key, '--content', '--json'], {
+      const contentResult = await runCLI(['instruction', key, '--content', '--json'], {
         cwd: root,
       });
       expect(contentResult.exitCode, contentResult.stdout + contentResult.stderr).toBe(0);
-      const contentPayload = JSON.parse(contentResult.stdout) as { key: string; content: string };
-      expect(Object.keys(contentPayload).sort()).toEqual(['content', 'key']);
-      expect(contentPayload.content).not.toContain(INDEPENDENT_ACCEPTANCE_REMINDER);
-      expect(contentPayload.content).not.toContain(TASK_START_GUIDANCE.message);
-      expect(contentPayload.content).not.toContain('task next');
+      const contentPayload = JSON.parse(contentResult.stdout) as { id: string; body: string };
+      expect(Object.keys(contentPayload).sort()).toEqual(['body', 'description', 'file', 'id']);
+      expect(contentPayload.id).toBe(key);
+      expect(contentPayload.body).not.toContain(INDEPENDENT_ACCEPTANCE_REMINDER);
+      expect(contentPayload.body).not.toContain(TASK_START_GUIDANCE.message);
+      expect(contentPayload.body).not.toContain('task next');
       for (const role of ['solo', 'planner', 'executor', 'verifier'] as const) {
-        expect(contentPayload.content).not.toContain(getRoleContract(role));
+        expect(contentPayload.body).not.toContain(getRoleContract(role));
       }
     }
   }, 60_000);
@@ -200,13 +201,15 @@ describe('FSM hints and instructions query separation', () => {
     const { root } = await createOrgProject(doingTaskOrg());
 
     const artifactJson = await runCLI(
-      ['instructions', 'proposal', '--change', 'sep-demo', '--json'],
+      ['change', 'show', 'sep-demo', '--artifact', 'proposal', '--detail', 'description', '--json'],
       { cwd: root }
     );
     expect(artifactJson.exitCode, artifactJson.stdout + artifactJson.stderr).toBe(0);
     const artifactPayload = JSON.parse(artifactJson.stdout);
-    expect(Object.keys(artifactPayload).sort()).toEqual(['description', 'key']);
-    expect(artifactPayload.key).toBe('proposal');
+    expect(Object.keys(artifactPayload).sort()).toEqual(['artifactId', 'changeName', 'detail', 'root', 'schemaName']);
+    expect(artifactPayload.artifactId).toBe('proposal');
+    expect(artifactPayload.detail.key).toBe('description');
+    expect(typeof artifactPayload.detail.value).toBe('string');
     expect(artifactPayload).not.toHaveProperty('instruction');
     expect(artifactPayload).not.toHaveProperty('rules');
     expect(artifactPayload).not.toHaveProperty('template');
@@ -215,16 +218,17 @@ describe('FSM hints and instructions query separation', () => {
     expect(artifactJson.stdout).not.toContain('impl-sep');
     expect(artifactJson.stdout).not.toContain('22222222-2222-4222-8222-222222222222');
 
-    const artifactText = await runCLI(['instructions', 'proposal', '--change', 'sep-demo'], {
-      cwd: root,
-    });
+    const artifactText = await runCLI(
+      ['change', 'show', 'sep-demo', '--artifact', 'proposal', '--detail', 'description'],
+      { cwd: root }
+    );
     expect(artifactText.exitCode, artifactText.stdout + artifactText.stderr).toBe(0);
     expect(artifactText.stdout.trim().split('\n')).toHaveLength(1);
     expect(artifactText.stdout).not.toContain('--detail <key>');
     expect(artifactText.stdout).not.toContain('Next task:');
 
     const applyDoingJson = await runCLI(
-      ['instructions', 'apply', '--change', 'sep-demo', '--json'],
+      ['change', 'show', 'sep-demo', '--artifact', 'apply', '--json'],
       { cwd: root }
     );
     expect(applyDoingJson.exitCode, applyDoingJson.stdout + applyDoingJson.stderr).toBe(0);
@@ -235,7 +239,7 @@ describe('FSM hints and instructions query separation', () => {
     expect(applyDoingPayload).not.toHaveProperty('instruction');
     expect(applyDoingJson.stdout).not.toContain('22222222-2222-4222-8222-222222222222');
 
-    const applyDoingText = await runCLI(['instructions', 'apply', '--change', 'sep-demo'], {
+    const applyDoingText = await runCLI(['change', 'show', 'sep-demo', '--artifact', 'apply'], {
       cwd: root,
     });
     expect(applyDoingText.exitCode, applyDoingText.stdout + applyDoingText.stderr).toBe(0);
@@ -253,7 +257,7 @@ describe('FSM hints and instructions query separation', () => {
     expect(submitted.exitCode, submitted.stdout + submitted.stderr).toBe(0);
 
     const applyVerifyJson = await runCLI(
-      ['instructions', 'apply', '--change', 'sep-demo', '--json'],
+      ['change', 'show', 'sep-demo', '--artifact', 'apply', '--json'],
       { cwd: root }
     );
     expect(applyVerifyJson.exitCode, applyVerifyJson.stdout + applyVerifyJson.stderr).toBe(0);
@@ -261,7 +265,7 @@ describe('FSM hints and instructions query separation', () => {
     expect(applyVerifyJson.stdout).not.toContain('task is VERIFY; awaiting independent acceptance');
 
     const applyDetailNext = await runCLI(
-      ['instructions', 'apply', '--change', 'sep-demo', '--detail', 'next', '--json'],
+      ['change', 'show', 'sep-demo', '--artifact', 'apply', '--detail', 'next', '--json'],
       { cwd: root }
     );
     expect(applyDetailNext.exitCode, applyDetailNext.stdout + applyDetailNext.stderr).toBe(0);

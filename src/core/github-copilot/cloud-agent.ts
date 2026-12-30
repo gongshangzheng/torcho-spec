@@ -111,7 +111,8 @@ OpenSpec is a structured change management system for codebases. It organizes wo
 | \`tspec change show <name> [--json]\` | View a specific change or spec |
 | \`tspec change validate [--all] [--json]\` | Validate changes and specs for issues |
 | \`tspec change show <name> --artifacts [--json]\` | Show artifact progress for a change |
-| \`tspec instructions [artifact] [--change <name>] [--json]\` | Get next-step instructions for a change |
+| \`tspec instruction [id] [--list] [--content] [--json]\` | Read a semantic instruction page |
+| \`tspec change show <name> --artifact <artifact> --detail <key> [--json]\` | Get one artifact field for a change |
 | \`tspec templates [--json]\` | List available templates |
 | \`tspec schemas [--json]\` | List available workflow schemas |
 | \`tspec change archive <change> --json [--yes]\` | Archive a completed change; use \`--yes\` only after confirming all tasks are complete |
@@ -131,7 +132,7 @@ When asked to work with OpenSpec, follow this pattern:
 
 1. **Find the change**: Run \`tspec change list --json\` to see active changes.
 2. **Check progress**: Run \`tspec change show <name> --artifacts --json\` for the selected change.
-3. **Follow instructions**: Run \`tspec instructions [artifact] --change <name> --json\` for the next artifact.
+3. **Follow instructions**: Run \`tspec change show <name> --artifact <artifact> --detail instruction --json\` for the next artifact.
 4. **Validate before completing**: Run \`tspec change validate <name> --json\`.
 
 ## Creating New Changes
@@ -140,7 +141,7 @@ When the user wants to propose a new change:
 
 1. Run \`tspec change new <name>\`.
 2. Run \`tspec change show <name> --artifacts --json\` to see the artifact sequence.
-3. Use \`tspec instructions [artifact] --change <name> --json\` before creating each artifact.
+3. Use \`tspec change show <name> --artifact <artifact> --detail instruction --json\` before creating each artifact, and \`tspec change init <name> <artifact>\` to scaffold its official template.
 4. Run \`tspec change validate <name> --json\` when the artifacts are complete.
 
 ## Key Directories

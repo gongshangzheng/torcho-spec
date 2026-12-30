@@ -275,17 +275,16 @@ describe('read-only slim contract end-to-end regression (entry-17)', () => {
     expect(fsmPayload.transitionCount).toBe(3);
     expect(fsmPayload.transitions).toBeUndefined();
 
-    // 10. instructions default one-line description, {key, description} JSON, and on-demand --content.
-    const instrText = await cli(['instructions', 'proposal', '--change', 'audio-attention']);
+    // 10. artifact description on demand (one line in text, detail.value in JSON) and on-demand --content pages.
+    const instrText = await cli(['change', 'show', 'audio-attention', '--artifact', 'proposal', '--detail', 'description']);
     expect(instrText.exitCode, instrText.stdout + instrText.stderr).toBe(0);
     expect(instrText.stdout.trim().split('\n')).toHaveLength(1);
-    expect(instrText.stdout).not.toContain('--detail');
-    const instrJson = await cli(['instructions', 'proposal', '--change', 'audio-attention', '--json']);
+    const instrJson = await cli(['change', 'show', 'audio-attention', '--artifact', 'proposal', '--detail', 'description', '--json']);
     expect(instrJson.exitCode, instrJson.stdout + instrJson.stderr).toBe(0);
-    expect(Object.keys(JSON.parse(instrJson.stdout)).sort()).toEqual(['description', 'key']);
-    const pageContent = await cli(['instructions', 'clarify', '--content', '--json']);
+    expect(JSON.parse(instrJson.stdout).detail).toEqual({ key: 'description', value: instrText.stdout.trim() });
+    const pageContent = await cli(['instruction', 'clarify', '--content', '--json']);
     expect(pageContent.exitCode, pageContent.stdout + pageContent.stderr).toBe(0);
-    expect(typeof JSON.parse(pageContent.stdout).content).toBe('string');
+    expect(typeof JSON.parse(pageContent.stdout).body).toBe('string');
 
     // 11. Native path module resolution for spec show (JSON, --req, and missing diagnostic).
     expect(specDirPayload.root.path).toBe(canonicalRoot);

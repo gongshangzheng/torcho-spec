@@ -8,4 +8,4 @@ Use `specs/<capability-path>/spec.org` with Org syntax only:
 - Write `** Requirement: <name>` and `** Constraint: <name>` with normative `SHALL` or `MUST` prose and at least one `*** Scenario: <name>` child (`- *WHEN*` or `- *GIVEN*`, `- *THEN*`, and optional `- *AND*`).
 - Do not add standalone level-one `* Acceptance`, `* Guard`, `* Constraints`, `* Known Information`, or `* Authorization Needs` sections.
 
-For review-contract guidance, worked examples, and authorization drawers, run `tspec instructions specs.review --content`.
+For review-contract guidance, worked examples, and authorization drawers, run `tspec instruction specs.review --content`.
