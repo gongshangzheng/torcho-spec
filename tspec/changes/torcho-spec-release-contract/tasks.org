@@ -238,6 +238,20 @@ Accepted by preinstall-integrity-verifier after independent verification.
 :RECORDED_AT: 2026-12-30T07:13:09.152Z
 :END:
 Implemented and locally verified on d83bed12 (macOS arm64). The standalone binary now embeds built-in instruction pages, and scripts/binary/entry.mjs routes console output through stream writes after reproducing Bun 64 KiB pipe truncation on --help --json. scripts/binary/build.mjs, scripts/binary/entry.mjs, scripts/binary/verify-installed-module.mjs (--check-cli), scripts/binary/smoke.sh (--no-node-only), and .github/workflows/binaries.yml now verify --version, --help --json, and task tree --change release-sample --json with Node.js absent from PATH; install/extract under paths with spaces and non-ASCII characters (安装 目录 ü, 安装 bin ü, relative 安装 ü); and decoy graph/org-task-graph.mjs files in the working directory and install parent. Verification: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, bun scripts/binary/build.mjs darwin-arm64 exit 0, smoke.sh and smoke.sh --no-node-only pass (--version 0.1.0, two sample task handles, --help --json 138866 chars), verify-installed-module.mjs --check-cli passes on the extracted package with decoys (97 commands), standalone e2e 133/133 files and 1265/1265 tests pass, focused release/installer vitest 3 files 98/98 pass, instruction-page vitest 3 files 23/23 and binary instruction tests 52/52 pass, and ~tspec change validate torcho-spec-release-contract --strict --no-cache~ is valid. Remaining: actual GitHub Actions verification on Windows, macOS, and Linux and a formal gongshangzheng/torcho-spec release have not run for this commit; gh release list shows only prereleases v2.4.0-fork.1 and v2.4.0-fork.2, and recent main workflow runs did not complete successfully. The task stays TODO until that three-OS CI and release evidence exists.
+*** [PARTIAL] 2026-12-30T17:40:50.764Z macOS installed package passes; formal release and platform CI pending
+:PROPERTIES:
+:ID: 2bfdc73c-6a65-4050-a003-9f75df5b1172
+:SLUG: record-2
+:RESULT: partial
+:CRITERIA_SHA256: 91e7511e361d1df2b10863527a076b70946b8ce095af6c071d5ac20bd864b65c
+:RECORDED_AT: 2026-12-30T17:40:50.764Z
+:END:
+在 ~eb2890bf~ 上复测；远端 ~origin/main~ 为 ~f1833152~，两者文件树一致。macOS arm64 使用 Node.js 24.19.0 和 Bun 1.3.11 重新构建 ~0.1.0~。原版 ~smoke.sh~ 在调用已移除的 ~instructions~ 时失败；修正后 ~instruction proposal --content~、~change show demo --artifact proposal --detail template~ 和删除缓存后恢复模板的烟测通过。
+
+- ~entry-8~：从本地回环镜像将 ~tspec-darwin-arm64.tar.gz~ 安装到隔离目录。将 ~PATH~ 限制为不含 Node.js 的空目录后，安装版 ~tspec --version~ 退出 0 并输出 ~0.1.0~；~tspec task tree --change release-sample --json~ 退出 0，返回 ~sample-root-task~（~11111111~）和 ~sample-dependent-task~（~22222222~），均为 ~TODO~；~tspec --help --json~ 退出 0 并解析出 98 个命令。
+- ~entry-9~：安装目录含空格和中文（~安装 bin ü~）。平台清单与包校验通过，归档 SHA-256 为 ~8c2a1d56d8ce4d8765ca69835ac7835276899267fc030d55e934ec98967e6d07~。工作目录和安装父目录各放置一个同名干扰模块，校验器仍加载安装目录中的 ~graph/org-task-graph.mjs~；更改模块文件名大小写后按预期拒绝，恢复后再次通过。Node.js 逐字节比较确认安装版与构建产物相同。
+- 定向安装与发行测试 98/98 通过。此主机的系统 ~cmp~ 对相同的 66 MB 可执行文件也返回 137，导致 ~install-check.sh~ 中止；分别执行的标准安装和非法版本安装均以预期诊断退出 1，Node.js 确认拒绝前后的可执行文件字节未变。独立二进制全量 E2E 已观察到 Pi 生命周期超时和其他失败，停止该轮且未计入通过结果。
+- GitHub ~Binaries~ 工作流处于 active，但在 ~f1833152~ 未见执行记录；最近记录 ~47299534978~ 属于旧预发行，两个 musl 验证失败，上传跳过。Releases API 只列出 ~v2.4.0-fork.1~ 和 ~v2.4.0-fork.2~ 两个预发行。任务保持 ~TODO~，等待同一正式发行的 Windows、macOS 和 Linux 安装验证结果；本次未发布、触发远端工作流或更新本机全局安装。
 
 * TODO 验证 Core 通过发行模块只读加载指定任务图
 :PROPERTIES:
