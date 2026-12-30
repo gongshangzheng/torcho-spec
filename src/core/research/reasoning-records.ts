@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 import type { Heading } from '../parsers/org-structure.js';
 import { OrgDocument, readOrgPropertyDrawer } from '../parsers/org-structure.js';
 import { parseOrgHeadlineTags } from '../org-task-dependencies.js';
+import { EXP_STATES } from './experiment-fsm.js';
+import { HYP_STATES } from './hypothesis-fsm.js';
 import {
   parseResearchSource,
   RESEARCH_ENTITY_TYPE_SET,
@@ -84,6 +86,7 @@ export type ReasoningDiagnosticCode =
   | 'invalid_event_revision'
   | 'duplicate_event_revision'
   | 'event_entity_not_found'
+  | 'invalid_state'
   | 'state_mismatch'
   | 'immutable_record_mutation'
   | 'cycle_detected'
@@ -196,6 +199,8 @@ const JUDGE_KIND_SET: ReadonlySet<string> = new Set(REASONING_JUDGE_KINDS);
 const VERDICT_SET: ReadonlySet<string> = new Set(REASONING_VERDICTS);
 const REVIEW_VERDICT_SET: ReadonlySet<string> = new Set(['review_confirmed', 'review_rejected']);
 const ANSWER_KIND_SET: ReadonlySet<string> = new Set(REASONING_ANSWER_KINDS);
+const HYP_STATE_SET: ReadonlySet<string> = new Set(HYP_STATES);
+const EXP_STATE_SET: ReadonlySet<string> = new Set(EXP_STATES);
 const AUTHOR_REQUIRED_FOR_JUDGMENT_SET: ReadonlySet<ResearchEntityType> = new Set([
   'HYP',
   'EXP',
@@ -460,6 +465,32 @@ function validateRecordShape(
           entityId,
         });
       }
+    }
+  }
+
+  if (record.type === 'HYP') {
+    const state = record.properties.STATE;
+    if (state !== undefined && !HYP_STATE_SET.has(state)) {
+      diagnostics.push({
+        code: 'invalid_state',
+        message: `:STATE: '${state}' on HYP '${entityId ?? record.title}' must be one of ${HYP_STATES.join(', ')}`,
+        sourcePath,
+        line: record.line,
+        entityId,
+      });
+    }
+  }
+
+  if (record.type === 'EXP') {
+    const state = record.properties.STATE;
+    if (state !== undefined && !EXP_STATE_SET.has(state)) {
+      diagnostics.push({
+        code: 'invalid_state',
+        message: `:STATE: '${state}' on EXP '${entityId ?? record.title}' must be one of ${EXP_STATES.join(', ')}`,
+        sourcePath,
+        line: record.line,
+        entityId,
+      });
     }
   }
 

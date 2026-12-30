@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
+import {
+  computeCriterionSpecDigest,
+  parseCriterionVerdictRecords,
+} from './org-task-criterion-handoff.js';
 import { OrgDocument } from './parsers/org-structure.js';
 import type { OrgTask, OrgTasksDocument } from './parsers/org-tasks.js';
 import {
@@ -359,6 +363,78 @@ export function parseOrgTaskEvidenceRecords(
   return records;
 }
 
+export interface OrgTaskCriterionVerdictEvaluation {
+  enforced: boolean;
+  status: 'verified_pass' | 'missing_evidence' | 'stale_evidence' | 'latest_not_pass';
+  missingIds: string[];
+  staleIds: string[];
+  failedIds: string[];
+}
+
+export function evaluateOrgTaskCriterionVerdicts(
+  task: OrgTask,
+  baseLineOffset = 0
+): OrgTaskCriterionVerdictEvaluation {
+  const criteria = task.criteriaEntries;
+  if (criteria.length === 0) {
+    return {
+      enforced: false,
+      status: 'verified_pass',
+      missingIds: [],
+      staleIds: [],
+      failedIds: [],
+    };
+  }
+  const verdicts = parseCriterionVerdictRecords(task.evidence, baseLineOffset);
+  const hasScriptCriterion = criteria.some((entry) => entry.verifier.kind === 'script');
+  if (!hasScriptCriterion && verdicts.length === 0) {
+    return {
+      enforced: false,
+      status: 'verified_pass',
+      missingIds: [],
+      staleIds: [],
+      failedIds: [],
+    };
+  }
+  const latestByCriterionId = new Map<string, (typeof verdicts)[number]>();
+  for (const record of verdicts) {
+    latestByCriterionId.set(record.criterionId, record);
+  }
+  const missingIds: string[] = [];
+  const staleIds: string[] = [];
+  const failedIds: string[] = [];
+  for (const entry of criteria) {
+    const latest = latestByCriterionId.get(entry.id);
+    if (!latest) {
+      missingIds.push(entry.id);
+      continue;
+    }
+    const expectedDigest = computeCriterionSpecDigest(entry, latest.scriptVersion);
+    if (latest.criterionSha256 !== expectedDigest) {
+      staleIds.push(entry.id);
+      continue;
+    }
+    if (latest.result !== 'pass') {
+      failedIds.push(entry.id);
+    }
+  }
+  const status: OrgTaskCriterionVerdictEvaluation['status'] =
+    failedIds.length > 0
+      ? 'latest_not_pass'
+      : staleIds.length > 0
+        ? 'stale_evidence'
+        : missingIds.length > 0
+          ? 'missing_evidence'
+          : 'verified_pass';
+  return {
+    enforced: true,
+    status,
+    missingIds,
+    staleIds,
+    failedIds,
+  };
+}
+
 export function evaluateOrgTaskEvidence(
   task: OrgTask,
   baseLineOffset = 0
@@ -376,14 +452,19 @@ export function evaluateOrgTaskEvidence(
   let status: OrgTaskEvidenceStatus;
   if (criteriaSha256 === null) {
     status = 'missing_criteria';
-  } else if (latestMatchingRecord?.result === 'pass') {
-    status = 'verified_pass';
-  } else if (latestMatchingRecord !== undefined) {
-    status = 'latest_not_pass';
-  } else if (records.length > 0) {
-    status = 'stale_evidence';
   } else {
-    status = 'missing_evidence';
+    const criterionVerdicts = evaluateOrgTaskCriterionVerdicts(task, baseLineOffset);
+    if (criterionVerdicts.enforced) {
+      status = criterionVerdicts.status;
+    } else if (latestMatchingRecord?.result === 'pass') {
+      status = 'verified_pass';
+    } else if (latestMatchingRecord !== undefined) {
+      status = 'latest_not_pass';
+    } else if (records.length > 0) {
+      status = 'stale_evidence';
+    } else {
+      status = 'missing_evidence';
+    }
   }
 
   return {
@@ -518,6 +599,12 @@ export function assertOrgTaskWorkflowDone(task: OrgTask, guardedTasks: readonly 
     if (!gate.validPass) {
       throw new Error(`Gate evidence passed: ${gate.passed.join(', ') || 'none'}; missing or not passed: ${gate.missing.join(', ')}.`);
     }
+  }
+  const criterionVerdicts = evaluateOrgTaskCriterionVerdicts(task);
+  if (criterionVerdicts.enforced && criterionVerdicts.status !== 'verified_pass') {
+    throw new Error(
+      `Task has unsettled criterion verdicts (missing: ${criterionVerdicts.missingIds.join(', ') || 'none'}; stale: ${criterionVerdicts.staleIds.join(', ') || 'none'}; failed: ${criterionVerdicts.failedIds.join(', ') || 'none'}).`
+    );
   }
   const evidence = evaluateOrgTaskEvidence(task);
   if (task.revisits && evidence.records.at(-1)?.result === 'fail') {

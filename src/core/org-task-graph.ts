@@ -1063,7 +1063,7 @@ function buildPendingDecisionSummary(
   blockedTaskId: string | undefined,
   byId: ReadonlyMap<string, OrgTaskGraphNode>,
   decisions: ChangeDecisions | null
-): PendingDecisionSummary {
+): PendingDecisionSummary | null {
   const decisionNode = byId.get(decisionNodeId);
   if (!decisionNode) {
     throw new PendingDecisionProjectionError(
@@ -1100,19 +1100,11 @@ function buildPendingDecisionSummary(
 
   const pending = decisions?.pending;
   if (pending !== undefined) {
-    if (pending.node_id !== undefined && pending.node_id !== decisionNodeId) {
+    if (pending.node_id !== decisionNodeId) {
       throw new PendingDecisionProjectionError(
-        `Active decisions.yaml pending node '${pending.node_id}' does not match blocking decision node '${decisionNodeId}'.`,
-        'decision_record_mismatch',
-        decisionNodeId
-      );
-    }
-    const matchesPending =
-      pending.node_id === decisionNodeId ||
-      (pending.node_id === undefined && pending.question === question);
-    if (!matchesPending) {
-      throw new PendingDecisionProjectionError(
-        `Active decisions.yaml pending record does not match blocking decision node '${decisionNodeId}'.`,
+        pending.node_id !== undefined
+          ? `Active decisions.yaml pending node '${pending.node_id}' does not match blocking decision node '${decisionNodeId}'.`
+          : `Active decisions.yaml pending record is missing node_id for blocking decision node '${decisionNodeId}'.`,
         'decision_record_mismatch',
         decisionNodeId
       );
@@ -1136,6 +1128,15 @@ function buildPendingDecisionSummary(
     decider = pending.decider;
     deciderStatus = pending.decider_status;
     needsYouId = pending.needs_you_id;
+  } else if (decisions !== null) {
+    for (let i = decisions.history.length - 1; i >= 0; i--) {
+      const entry = decisions.history[i];
+      if (entry.node_id !== decisionNodeId) continue;
+      if (entry.outcome === 'decided') {
+        return null;
+      }
+      break;
+    }
   }
 
   const summary: PendingDecisionSummary = {
@@ -1183,9 +1184,11 @@ export function projectPendingDecisions(
         byId,
         decisions
       );
-      activeDecisionIds.add(candidate.orgId);
-      directByDecisionId.set(candidate.orgId, summary);
-      candidateSummaries.push(summary);
+      if (summary !== null) {
+        activeDecisionIds.add(candidate.orgId);
+        directByDecisionId.set(candidate.orgId, summary);
+        candidateSummaries.push(summary);
+      }
     }
     for (const decisionNodeId of upstreamDecisionIds) {
       const summary = buildPendingDecisionSummary(
@@ -1195,13 +1198,17 @@ export function projectPendingDecisions(
         byId,
         decisions
       );
-      activeDecisionIds.add(decisionNodeId);
-      if (!firstUpstreamByDecisionId.has(decisionNodeId)) {
-        firstUpstreamByDecisionId.set(decisionNodeId, summary);
+      if (summary !== null) {
+        activeDecisionIds.add(decisionNodeId);
+        if (!firstUpstreamByDecisionId.has(decisionNodeId)) {
+          firstUpstreamByDecisionId.set(decisionNodeId, summary);
+        }
+        candidateSummaries.push(summary);
       }
-      candidateSummaries.push(summary);
     }
-    byBlockedTaskId.set(candidate.orgId, validatePendingDecisionSummaries(candidateSummaries));
+    if (candidateSummaries.length > 0) {
+      byBlockedTaskId.set(candidate.orgId, validatePendingDecisionSummaries(candidateSummaries));
+    }
   }
 
   if (activeDecisionIds.size === 0) {

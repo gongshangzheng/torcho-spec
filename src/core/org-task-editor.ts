@@ -44,6 +44,7 @@ import {
 import { OrgDocument } from './parsers/org-structure.js';
 import {
   OrgTaskAcceptanceError,
+  evaluateOrgTaskCriterionVerdicts,
   isOrgTaskWritableEvidenceResult,
   validateOrgTaskAcceptanceDriver,
   validateOrgTaskAcceptanceRecorder,
@@ -2726,6 +2727,13 @@ function applyAccept(
       `Task '${target.task.id}' cannot be accepted without acceptance criteria.`,
       'missing_criteria',
       { fix: `Add acceptance criteria with 'tspec task edit id:${target.task.id} --criteria "..."'.` }
+    );
+  }
+  const criterionVerdicts = evaluateOrgTaskCriterionVerdicts(target.task);
+  if (criterionVerdicts.enforced && criterionVerdicts.status !== 'verified_pass') {
+    throw new OrgTaskEditError(
+      `Task '${target.task.id}' cannot be accepted without passing per-item criterion verdicts (missing: ${criterionVerdicts.missingIds.join(', ') || 'none'}; stale: ${criterionVerdicts.staleIds.join(', ') || 'none'}; failed: ${criterionVerdicts.failedIds.join(', ') || 'none'}).`,
+      'unsettled_criteria'
     );
   }
   throwIfEntryBlocked(execution, node);
