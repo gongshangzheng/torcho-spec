@@ -229,8 +229,9 @@ by hand. Do NOT add `## Purpose` to a delta for an existing capability -
 that spec already has one and the delta's is ignored. To change an
 existing capability's Purpose - including a leftover `TBD` placeholder -
 edit `<planningHome.root>/tspec/specs/<capability-path>/spec.md`
-directly. `planningHome.root` comes from the `tspec instructions ...
---json` response. Always use it rather than a repo-relative path: it
+directly. `planningHome.root` comes from the `tspec change show <name>
+--artifact specs --detail planningHome --json` response (the same value as
+`root.path` in `tspec change show <name> --artifacts --json`). Always use it rather than a repo-relative path: it
 resolves to the store whenever the change lives in one - whether that
 came from `--store`, a project `store:` pointer, or a global default
 store - and to the current repository otherwise. Do not try to work out

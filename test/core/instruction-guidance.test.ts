@@ -58,6 +58,7 @@ describe('Instruction guidance registry', () => {
     const keyed = new Map(summary.budgetEntries.map((entry) => [entry.key, entry]));
     expect([...keyed.keys()].sort()).toEqual([
       'clarify',
+      'design',
       'role-contract.executor',
       'role-contract.planner',
       'role-contract.solo',
@@ -89,6 +90,7 @@ describe('Instruction guidance registry', () => {
 
     expect(staticKeys).toEqual([
       'clarify',
+      'design',
       'specs',
       'specs.review',
       'task.criterion.script',
@@ -96,7 +98,7 @@ describe('Instruction guidance registry', () => {
       'task.dependency.example1',
     ]);
     const dependency = summary.budgetEntries.find((entry) => entry.key === 'task.dependency');
-    expect(dependency?.command).toBe('tspec instructions task.dependency');
+    expect(dependency?.command).toBe('tspec instruction task.dependency');
     expect(instructionBudgetText(dependency!)).toBe(
       'Define dependencies between existing tasks without editing the task body.'
     );

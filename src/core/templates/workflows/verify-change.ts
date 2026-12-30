@@ -49,7 +49,7 @@ ${inputLine}
 3. **Get planning context and load artifacts**
 
    \`\`\`bash
-   tspec instructions apply --change "<name>" --json
+   tspec change show "<name>" --artifact apply --json
    \`\`\`
 
    This returns the change directory, \`contextFiles\` (artifact ID -> array of concrete file paths), \`taskTrackingConfigured\`, and top-level \`tasks\` and \`progress\` aggregated from every concrete file matched by the schema's \`apply.tracks\` configuration that could be read. Read all available artifacts from \`contextFiles\`.

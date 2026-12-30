@@ -56,7 +56,7 @@ describe('generateApplyInstructions warnings', () => {
     expect(instructions.warnings?.[0]).toContain('skip_specs: true');
     expect(instructions.warnings?.[0]).toContain('tspec change validate my-change');
     expect(instructions.warnings?.[0]).toContain(
-      'tspec instructions specs --change my-change'
+      'tspec change show my-change --artifact specs --detail instruction'
     );
     // Not the absolute path: on Windows the CLI resolves `os.tmpdir()`'s short
     // form (C:\Users\RUNNER~1) to its long one, so only the tail is stable.
@@ -197,9 +197,9 @@ describe('generateApplyInstructions warnings', () => {
     // `specs` sent the agent to an artifact this schema does not declare, so
     // the warning dead-ended at the step meant to resolve it.
     expect(instructions.warnings?.[0]).toContain(
-      'tspec instructions contracts --change my-change'
+      'tspec change show my-change --artifact contracts --detail instruction'
     );
-    expect(instructions.warnings?.[0]).not.toContain('tspec instructions specs');
+    expect(instructions.warnings?.[0]).not.toContain('tspec change show my-change --artifact specs');
   });
 
   it('falls back to a placeholder when a schema declares two spec artifacts', async () => {
@@ -245,13 +245,13 @@ describe('generateApplyInstructions warnings', () => {
 
     expect(instructions.warnings).toHaveLength(1);
     expect(instructions.warnings?.[0]).toContain(
-      'tspec instructions <artifact-id> --change my-change'
+      'tspec change show my-change --artifact <artifact-id> --detail instruction'
     );
     // Presence of the placeholder is not enough: naming either artifact as
     // well would still be picking one, which is the thing there is no basis
     // for here.
-    expect(instructions.warnings?.[0]).not.toContain('tspec instructions contracts');
-    expect(instructions.warnings?.[0]).not.toContain('tspec instructions schemas');
+    expect(instructions.warnings?.[0]).not.toContain('tspec change show my-change --artifact contracts');
+    expect(instructions.warnings?.[0]).not.toContain('tspec change show my-change --artifact schemas');
   });
 
   // The warning tells the author `tspec validate` fails on this change. If

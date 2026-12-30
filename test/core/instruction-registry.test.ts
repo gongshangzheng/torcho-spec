@@ -23,7 +23,7 @@ async function createProject(): Promise<string> {
   });
   await fs.writeFile(
     path.join(instructionRoot, 'task', 'dependency.md'),
-    '---\ndescription: Parent page.\n---\nRead `tspec instructions task.dependency.example1 --content` separately.\n',
+    '---\ndescription: Parent page.\n---\nRead `tspec instruction task.dependency.example1 --content` separately.\n',
     'utf8'
   );
   await fs.writeFile(
@@ -93,7 +93,7 @@ describe('Instruction registry reader', () => {
     expect(page).toEqual({
       key: 'task.dependency',
       description: 'Parent page.',
-      content: 'Read `tspec instructions task.dependency.example1 --content` separately.\n',
+      content: 'Read `tspec instruction task.dependency.example1 --content` separately.\n',
     });
   });
 
@@ -138,7 +138,7 @@ describe('Instruction registry reader', () => {
       { key: 'mixed.page', description: undefined, hasChildren: true },
     ]);
     expect(() => listInstructionChildren(index, 'restricted')).toThrow(
-      /Unknown Instruction key 'restricted'\./
+      /unknown instruction id 'restricted'; run tspec instruction --list/
     );
     await expect(readInstructionPage(index, 'restricted.leaf')).rejects.toMatchObject({
       diagnostic: { code: 'unknown_instruction_key' },
@@ -170,7 +170,7 @@ describe('Instruction registry reader', () => {
     await writePage(
       root,
       ['reference.md'],
-      '---\ndescription: A page with a dangling pointer.\n---\nRead `tspec instructions missing.key --content`.\n'
+      '---\ndescription: A page with a dangling pointer.\n---\nRead `tspec instruction missing.key --content`.\n'
     );
     const registry = await collectInstructionRegistry(root);
 
@@ -198,7 +198,7 @@ describe('Instruction registry reader', () => {
     await writePage(
       root,
       ['root.md'],
-      '---\ndescription: Root page.\n---\nSee tspec instructions root. Also read `tspec instructions task.dependency,` and `tspec instructions missing.key.`.\n'
+      '---\ndescription: Root page.\n---\nSee tspec instruction root. Also read `tspec instruction task.dependency,` and `tspec instruction missing.key.`.\n'
     );
     const registry = await collectInstructionRegistry(root);
 

@@ -158,12 +158,12 @@ export function resolveNextStep(input: ChangeNextStepsInput): ChangeNextStep | u
   const readyArtifact = input.artifactStatuses.find((artifact) => artifact.status === 'ready');
 
   if (readyArtifact) {
-    const command = `tspec instructions ${readyArtifact.id} --change "${input.changeName}"${storeFlag} --json`;
+    const command = `tspec change show "${input.changeName}" --artifact ${readyArtifact.id} --detail instruction${storeFlag} --json`;
     return { command, sentence: `Run ${command} before writing that artifact.` };
   }
 
   if (input.allArtifactsComplete) {
-    const command = `tspec instructions apply --change "${input.changeName}"${storeFlag} --json`;
+    const command = `tspec change show "${input.changeName}" --artifacts${storeFlag} --json`;
     return {
       command,
       sentence: `All planning artifacts are complete. Run ${command} to inspect implementation progress.`,

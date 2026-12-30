@@ -182,13 +182,13 @@ describe('task list, targeted task show, script instruction, FSM, and validation
   });
 
   it('serves task.criterion.script instruction, validates criterion-settlement FSM, and validates the change strictly', async () => {
-    const instRes = await runCLI(['instructions', 'task.criterion.script', '--content', '--json'], { cwd: REPO_ROOT });
+    const instRes = await runCLI(['instruction', 'task.criterion.script', '--content', '--json'], { cwd: REPO_ROOT });
     expect(instRes.exitCode, instRes.stdout + instRes.stderr).toBe(0);
-    const instPayload = JSON.parse(instRes.stdout) as { key: string; content: string };
-    expect(instPayload.key).toBe('task.criterion.script');
-    expect(instPayload.content).toContain('<change>/Scripts/<path>');
-    expect(instPayload.content).toContain('execution_error');
-    expect(instPayload.content).toContain('verdict');
+    const instPayload = JSON.parse(instRes.stdout) as { id: string; body: string };
+    expect(instPayload.id).toBe('task.criterion.script');
+    expect(instPayload.body).toContain('<change>/Scripts/<path>');
+    expect(instPayload.body).toContain('execution_error');
+    expect(instPayload.body).toContain('verdict');
 
     const fsmRes = await runCLI(['fsm', 'show', 'criterion-settlement', '--json'], { cwd: REPO_ROOT });
     expect(fsmRes.exitCode, fsmRes.stdout + fsmRes.stderr).toBe(0);

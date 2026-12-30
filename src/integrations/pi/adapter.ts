@@ -829,7 +829,7 @@ async function buildHarnessSnapshot(
     if (outputPath.length === 0) {
       try {
         const outputDetail = await runTspecJson(
-          ['instructions', artifactId, '--change', change, '--detail', 'outputPath', '--json', ...storeArgs],
+          ['change', 'show', change, '--artifact', artifactId, '--detail', 'outputPath', '--json', ...storeArgs],
           { cwd, signal, timeoutMs: HARNESS_TIMEOUT_MS }
         );
         outputPath = asHarnessString(asHarnessRecord(outputDetail.detail)?.value) || '';
@@ -871,7 +871,7 @@ async function buildHarnessSnapshot(
     lines.push(
       'Run: ' +
         harnessCommand(
-          'tspec instructions ' + artifactId + ' --change ' + change + ' --json',
+          'tspec change show ' + change + ' --artifact ' + artifactId + ' --detail instruction --json',
           store
         )
     );
@@ -1109,7 +1109,10 @@ async function buildHarnessSnapshot(
         harnessCommand('tspec task next --start --change ' + change + ' --json', store) +
         ' to get the roleContract and start guidance.',
       'Instructions: ' +
-        harnessCommand('tspec instructions tasks --change ' + change + ' --json', store),
+        harnessCommand(
+          'tspec change show ' + change + ' --artifact tasks --detail instruction --json',
+          store
+        ),
     ];
     const fingerprint = ['empty-tasks', change, runnableState, String(ready), issueCodes.join(',')].join('|');
     return {

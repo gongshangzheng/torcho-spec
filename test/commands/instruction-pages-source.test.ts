@@ -1,7 +1,8 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { loadInstructionIndex, readInstructionEntry } from '../../src/core/instruction-registry.js';
 
 const temporaryDirectories: string[] = [];
 
@@ -15,7 +16,6 @@ afterEach(async () => {
 
 describe('built-in Instruction source override', () => {
   it('serves pages from the directory the standalone binary sets', async () => {
-    vi.resetModules();
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'instruction-source-'));
     temporaryDirectories.push(directory);
     await fs.writeFile(
@@ -35,6 +35,13 @@ describe('built-in Instruction source override', () => {
     expect(reads).toBe(0);
     expect(pages.getBuiltinInstructionSourceRoot()).toBe(directory);
     expect(reads).toBe(1);
-    expect(await pages.shouldRouteInstructionPages('custom', {})).toBe('pages');
+    const index = await loadInstructionIndex(pages.getBuiltinInstructionSourceRoot());
+    const page = await readInstructionEntry(index, 'custom');
+    expect(page).toEqual({
+      id: 'custom',
+      description: 'Custom standalone page.',
+      file: 'custom.md',
+      body: 'Use this page.\n',
+    });
   });
 });

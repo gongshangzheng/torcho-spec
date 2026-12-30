@@ -151,7 +151,7 @@ describe('capstone persona journeys (6.1)', () => {
     expect(JSON.parse(shown.stdout).changes[0].change).toBe('add-rate-limits');
 
     const instructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'add-rate-limits', '--json'],
+      ['change', 'show', 'add-rate-limits', '--artifact', 'proposal', '--json'],
       { cwd: codeRepo, env }
     );
     expect(instructions.exitCode).toBe(0);
@@ -162,7 +162,7 @@ describe('capstone persona journeys (6.1)', () => {
     const artifacts = JSON.parse(shown.stdout).changes[0].artifacts as Array<{ id: string }>;
     for (const artifact of artifacts) {
       const artifactStatus = await runCLI(
-        ['instructions', artifact.id, '--change', 'add-rate-limits', '--json'],
+        ['change', 'show', 'add-rate-limits', '--artifact', artifact.id, '--json'],
         { cwd: codeRepo, env }
       );
       expect(artifactStatus.exitCode).toBe(0);

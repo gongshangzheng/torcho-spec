@@ -54,7 +54,9 @@ describe('generateApplyInstructions blocked prerequisites', () => {
 
     expect(instructions.instruction).toContain('the schema says which are conditional');
     // Naming the first of several would point at design as often as at specs.
-    expect(instructions.instruction).toContain('tspec instructions <artifact>');
+    expect(instructions.instruction).toContain(
+      'tspec change show my-change --artifact <artifact> --detail instruction'
+    );
   });
 
   it('drops the chain line once only the required artifact is left', async () => {
@@ -66,7 +68,7 @@ describe('generateApplyInstructions blocked prerequisites', () => {
     expect(instructions.missingPrerequisites).toEqual(['tasks']);
     expect(instructions.instruction).not.toContain('Not created yet');
     expect(instructions.instruction).toContain(
-      'tspec instructions tasks --change my-change'
+      'tspec change show my-change --artifact tasks --detail instruction'
     );
   });
 

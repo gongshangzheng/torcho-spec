@@ -443,7 +443,9 @@ describe.skipIf(!HAS_PI)('Pi CLI runtime harness integration', () => {
     expect(injected[0].customType).toBe('tspec-harness');
     const injectedText = messageText(injected[0]);
     expect(injectedText).toContain('tspec harness - change add-runtime');
-    expect(injectedText).toContain('tspec instructions tasks --change add-runtime --json');
+    expect(injectedText).toContain(
+      'tspec change show add-runtime --artifact tasks --detail instruction --json'
+    );
     expect(injectedText).toContain('change documents are living');
     expect(injectedText).not.toContain('tspec task graph');
     expect(injectedText).toContain('Start or advance the current task with tspec task next --start --change add-runtime --json');

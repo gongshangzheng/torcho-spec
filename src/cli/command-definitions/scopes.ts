@@ -71,6 +71,6 @@ export const SCOPES: readonly ScopeSpec[] = [
   { name: 'task', scopeKind: 'entity', description: 'Read, start, structure, evidence, submit, and settle tasks', verbs: [{ name: 'next', description: 'Choose next' }, { name: 'show', description: 'Inspect' }, { name: 'create', description: 'Create' }, { name: 'submit', description: 'Submit' }] },
   { name: 'research', scopeKind: 'entity', description: 'Read merged Research records and diagnostics', verbs: [{ name: 'diagnostics', description: 'Query diagnostics' }, { name: 'query', description: 'Query entities' }] },
   { name: 'cross-entity', scopeKind: 'cross-entity', description: 'Apply cross-artifact transactions, resolve decisions, and diagnose the workspace', verbs: [{ name: 'sync', description: 'Sync artifacts' }, { name: 'decide', description: 'Resolve decisions' }, { name: 'doctor', description: 'Diagnose the workspace' }], crossEntityReason: 'cross-artifact-transaction' },
-  { name: 'guidance', scopeKind: 'guidance', description: 'Read semantic implementation instructions', verbs: [{ name: 'instructions', description: 'Read guidance' }] },
+  { name: 'guidance', scopeKind: 'guidance', description: 'Read semantic implementation instructions', verbs: [{ name: 'instruction', description: 'Read guidance' }] },
   { name: 'graph', scopeKind: 'page-host', description: 'Open the local read-only task graph host', verbs: [{ name: 'graph', description: 'Open the graph host' }] },
 ];

@@ -366,9 +366,9 @@ describe('openspec CLI e2e basics', () => {
     expectJsonOnlyOutput(result);
   });
 
-  it('keeps instructions --json free of spinner output', async () => {
+  it('keeps artifact detail --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['instructions', 'proposal', '--change', 'c1', '--json'], {
+    const result = await runCLI(['change', 'show', 'c1', '--artifact', 'proposal', '--detail', 'description', '--json'], {
       cwd: projectDir,
     });
     expectJsonOnlyOutput(result);
@@ -376,7 +376,7 @@ describe('openspec CLI e2e basics', () => {
 
   it('keeps instructions apply --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['instructions', 'apply', '--change', 'c1', '--json'], {
+    const result = await runCLI(['change', 'show', 'c1', '--artifact', 'apply', '--json'], {
       cwd: projectDir,
     });
     expectJsonOnlyOutput(result);
@@ -420,7 +420,7 @@ describe('openspec CLI e2e basics', () => {
       });
       expect(created.exitCode).toBe(0);
       const instructions = await runCLI(
-        ['instructions', 'proposal', '--change', 'language-check', '--detail', 'context', '--json'],
+        ['change', 'show', 'language-check', '--artifact', 'proposal', '--detail', 'context', '--json'],
         { cwd: emptyProjectDir },
       );
       expect(instructions.exitCode).toBe(0);

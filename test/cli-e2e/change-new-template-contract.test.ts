@@ -126,7 +126,7 @@ describe('tspec change new template contract e2e', () => {
     expect(clarify.exitCode, clarify.stdout + clarify.stderr).toBe(0);
     const clarifyPayload = parseSingleJson<ClarificationPayload>(clarify);
     expect(clarifyPayload.status).toBe('clarification_required');
-    expect(clarifyPayload.instructions).toBe('tspec instructions clarify');
+    expect(clarifyPayload.instructions).toBe('tspec instruction clarify');
     expect(clarifyPayload.shape).toEqual({
       schema: 'spec-driven-org',
       artifacts: ['proposal', 'specs', 'design', 'tasks'],

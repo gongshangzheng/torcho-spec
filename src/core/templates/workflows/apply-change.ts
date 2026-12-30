@@ -61,7 +61,7 @@ ${PROJECT_ROOT_GUARD}
 3. **Get apply instructions**
 
    \`\`\`bash
-   tspec instructions apply --change "<name>" --json --role <role>
+   tspec change show "<name>" --artifact apply --json --role <role>
    \`\`\`
 
    Pass the role this session actually runs as: \`solo\` (default), \`planner\`,

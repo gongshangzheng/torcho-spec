@@ -64,8 +64,8 @@ ${PROJECT_ROOT_GUARD}
    **Load current archive inputs once for the selected root before batch validation:**
 
    Choose one selected change from this root and run
-   \`tspec instructions archive --change "<selected-change>" --detail context --json\`
-   and \`tspec instructions archive --change "<selected-change>" --detail operationGuidance --json\`
+   \`tspec change show "<selected-change>" --artifact archive --detail context --json\`
+   and \`tspec change show "<selected-change>" --artifact archive --detail operationGuidance --json\`
    with the same selected-root flags. This lookup is advisory and optional: it only supplies
    extra prompt inputs, so it must never block the batch. If either lookup fails or returns
    invalid JSON, continue the batch with no context and no operation guidance. Do not
@@ -202,7 +202,7 @@ ${PROJECT_ROOT_GUARD}
    Before step 8 writes the first main spec or moves any change, fetch every
    required specs-rule snapshot for the confirmed batch. For each change that will
    sync concrete \`artifactPaths.specs.existingOutputPaths\`, run
-   \`tspec instructions specs --change "<name>" --detail rules --json\` exactly once with the
+   \`tspec change show "<name>" --artifact specs --detail rules --json\` exactly once with the
    same selected-root flags. Obtain all snapshots before the first write or move.
    If any lookup exits non-zero or returns invalid detail JSON,
    identify the affected change, report the error, and stop the whole batch before
@@ -438,8 +438,8 @@ ${PROJECT_ROOT_GUARD}
    **Load current archive inputs once for the selected root before batch validation:**
 
    Choose one selected change from this root and run
-   \`tspec instructions archive --change "<selected-change>" --detail context --json\`
-   and \`tspec instructions archive --change "<selected-change>" --detail operationGuidance --json\`
+   \`tspec change show "<selected-change>" --artifact archive --detail context --json\`
+   and \`tspec change show "<selected-change>" --artifact archive --detail operationGuidance --json\`
    with the same selected-root flags. This lookup is advisory and optional: it only supplies
    extra prompt inputs, so it must never block the batch. If either lookup fails or returns
    invalid JSON, continue the batch with no context and no operation guidance. Do not
@@ -576,7 +576,7 @@ ${PROJECT_ROOT_GUARD}
    Before step 8 writes the first main spec or moves any change, fetch every
    required specs-rule snapshot for the confirmed batch. For each change that will
    sync concrete \`artifactPaths.specs.existingOutputPaths\`, run
-   \`tspec instructions specs --change "<name>" --detail rules --json\` exactly once with the
+   \`tspec change show "<name>" --artifact specs --detail rules --json\` exactly once with the
    same selected-root flags. Obtain all snapshots before the first write or move.
    If any lookup exits non-zero or returns invalid detail JSON,
    identify the affected change, report the error, and stop the whole batch before

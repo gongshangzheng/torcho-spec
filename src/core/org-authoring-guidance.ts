@@ -12,7 +12,7 @@ export const FSM_CREATION_RULE =
 export const ORG_SKILL_GUIDANCE = [
   '**Org syntax for `.org` change documents (mandatory)**',
   '- All `.org` change documents (`proposal.org`, `design.org`, `tasks.org`, `specs/**/*.org`) MUST use Org syntax (Org headings, property drawers, lists, inline code, source blocks, tables); never use Markdown syntax.',
-  '- Honor the `syntaxHint` returned by `tspec instructions <artifact-id> --change "<name>" --json`, follow its `template`, and keep `tasks.org` in the `workflow-v1` Org model.',
+  '- Read `instruction` and `syntaxHint` with `tspec change show "<name>" --artifact <artifact-id> --detail instruction|syntaxHint --json`, scaffold the official template with `tspec change init "<name>" <artifact-id>`, and keep `tasks.org` in the `workflow-v1` Org model.',
   `- ${FSM_CREATION_RULE}`,
 ].join('\n');
 
@@ -23,7 +23,7 @@ export const LIVING_CHANGE_GUIDANCE = `**Living change:** ${LIVING_CHANGE_HINT}`
 
 export const HUMAN_REVIEW_GUIDANCE = [
   '**Human review (`spec-driven-org`)**',
-  '- Opt in with `review_contract: true` in `.tspec.yaml`; then Proposal fills `Intent`, `Scope`, `Permissions Requested`, `Acceptance`, and `requirement_refs` cites confirmed `tspec/requirements/requirements.org` IDs and versions. Design uses `Approach`; Spec uses `** Constraint:` plus review drawer properties. Ordinary Changes keep these optional. Read one rule, template, or context value with `tspec instructions <artifact-id> --change "<name>" --detail <key> --json`.',
+  '- Opt in with `review_contract: true` in `.tspec.yaml`; then Proposal fills `Intent`, `Scope`, `Permissions Requested`, `Acceptance`, and `requirement_refs` cites confirmed `tspec/requirements/requirements.org` IDs and versions. Design uses `Approach`; Spec uses `** Constraint:` plus review drawer properties. Ordinary Changes keep these optional. Read one rule, template, or context value with `tspec change show "<name>" --artifact <artifact-id> --detail <key> --json`.',
   '- Approved Spec scenarios and effective deltas govern execution; Proposal is background and confirmation is version-bound. Facts, checks, and `decisions.yaml` records never grant permission (`torcho-core` or a trusted channel checks it). Clarify before Change (dialogue is Agent guidance, not machine-enforced); one requirement may yield many Changes, without personal questionnaires (`MyConf` boundary).',
 ].join('\n');
 

@@ -29,11 +29,12 @@ describe('change status policy - next step', () => {
   });
 
   describe('an artifact is ready', () => {
-    it('names that artifact instructions command', () => {
+    it('names that artifact detail command', () => {
       expect(resolveNextStep(input())).toEqual({
-        command: 'tspec instructions specs --change "add-dark-mode" --json',
+        command:
+          'tspec change show "add-dark-mode" --artifact specs --detail instruction --json',
         sentence:
-          'Run tspec instructions specs --change "add-dark-mode" --json before writing that artifact.',
+          'Run tspec change show "add-dark-mode" --artifact specs --detail instruction --json before writing that artifact.',
       });
     });
 
@@ -50,7 +51,7 @@ describe('change status policy - next step', () => {
         })
       );
 
-      expect(step?.command).toContain('tspec instructions specs ');
+      expect(step?.command).toContain('tspec change show "add-dark-mode" --artifact specs ');
       expect(step?.command).not.toContain('design');
     });
 
@@ -67,19 +68,19 @@ describe('change status policy - next step', () => {
         })
       );
 
-      expect(step?.command).toContain('tspec instructions design ');
+      expect(step?.command).toContain('tspec change show "add-dark-mode" --artifact design ');
       expect(step?.command).not.toContain('specs');
     });
 
     it('wins over allArtifactsComplete when both could apply', () => {
       const step = resolveNextStep(input({ allArtifactsComplete: true }));
 
-      expect(step?.command).toContain('tspec instructions specs ');
+      expect(step?.command).toContain('tspec change show "add-dark-mode" --artifact specs ');
     });
   });
 
   describe('planning is complete', () => {
-    it('names the apply instructions command', () => {
+    it('names the artifact status command', () => {
       const step = resolveNextStep(
         input({
           artifactStatuses: artifacts(['proposal', 'done'], ['specs', 'done']),
@@ -88,9 +89,9 @@ describe('change status policy - next step', () => {
       );
 
       expect(step).toEqual({
-        command: 'tspec instructions apply --change "add-dark-mode" --json',
+        command: 'tspec change show "add-dark-mode" --artifacts --json',
         sentence:
-          'All planning artifacts are complete. Run tspec instructions apply --change "add-dark-mode" --json to inspect implementation progress.',
+          'All planning artifacts are complete. Run tspec change show "add-dark-mode" --artifacts --json to inspect implementation progress.',
       });
     });
   });
@@ -162,8 +163,8 @@ describe('change status policy - next step', () => {
         const step = resolveNextStep({ ...candidate, pendingDecision: pending });
 
         expect(step?.sentence).toContain('A decision is pending: Keep the dual-reader or break?');
-        expect(step?.sentence).not.toContain('instructions');
-        expect(step?.sentence).not.toContain('apply');
+        expect(step?.sentence).not.toContain('instruction');
+        expect(step?.sentence).not.toContain('--artifacts');
       }
     });
 
@@ -235,7 +236,7 @@ describe('change status policy - next step', () => {
         expect(step?.sentence).toContain('Research support chain requires reverification');
         expect(step?.sentence).toContain('derived_needs_reverification, refuted_dependency');
         expect(step?.sentence).toContain(step!.command);
-        expect(step?.sentence).not.toContain('instructions');
+        expect(step?.sentence).not.toContain('--artifact');
       }
     });
 
@@ -266,7 +267,7 @@ describe('change status policy - next step', () => {
 
       const cleared = resolveNextStep(input({ storeId: 'team-context' }));
       expect(cleared?.command).toBe(
-        'tspec instructions specs --change "add-dark-mode" --store team-context --json'
+        'tspec change show "add-dark-mode" --artifact specs --detail instruction --store team-context --json'
       );
       expect(cleared?.sentence).not.toContain('reverification');
     });

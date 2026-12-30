@@ -1,0 +1,38 @@
+import type { Command } from 'commander';
+
+import type { InstructionOptions } from '../../commands/instruction-pages.js';
+import { STORE_OPTION_DESCRIPTION } from './root-option.js';
+
+interface RegisterCommandsOptions {
+  failWithError: (
+    error: unknown,
+    json?: { enabled: boolean | undefined; payload?: Record<string, unknown>; fallbackCode?: string }
+  ) => Promise<void>;
+}
+
+export function registerInstructionCommand(
+  program: Command,
+  options: RegisterCommandsOptions
+): void {
+  program
+    .command('instruction [id]')
+    .description('Read a semantic instruction page or list registered instruction IDs')
+    .option('--list', 'List registered instructions')
+    .option('--prefix <prefix>', 'Filter instructions by dotted ID prefix')
+    .option('--files', 'List relative instruction file paths')
+    .option('--content', 'Print the full Markdown body instead of the summary')
+    .option('--json', 'Output as JSON')
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (id: string | undefined, commandOptions: InstructionOptions) => {
+      try {
+        const { instructionCommand } = await import('../../commands/instruction-pages.js');
+        await instructionCommand(id, commandOptions);
+      } catch (error) {
+        await options.failWithError(error, {
+          enabled: commandOptions.json,
+          fallbackCode: 'instruction_error',
+        });
+        process.exit(1);
+      }
+    });
+}

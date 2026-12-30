@@ -23,38 +23,27 @@ config.yaml holds instructions the agent receives when it creates artifacts or w
 Here's what happens on every run:
 
 1. You invoke the [`tspec`](../reference/skills.md#tspec) skill (e.g. `/tspec`).
-2. The agent calls the [`tspec instructions`](../reference/cli.md) command.
+2. The agent calls [`tspec change show`](../reference/cli.md) to read the artifact fields and [`tspec instruction`](../reference/cli.md) to read a semantic instruction page.
 3. The command reads your context and rules from config.yaml.
 4. `torcho-spec`'s built-in instructions and your customizations are combined into a single prompt for the agent.
 5. The agent follows that prompt to write the artifact.
 
-For example, with a `context` field and the rule from the top of this page, here's what [`tspec instructions`](../reference/cli.md) returns for tasks.md (trimmed and annotated):
+For example, with a `context` field and the rule from the top of this page, the agent reads each field for tasks.md with `tspec change show add-dark-mode --artifact tasks --detail <key> --json`:
 
-```xml
-<artifact id="tasks" change="add-dark-mode" schema="spec-driven">
-
-  <!-- From your config.yaml: context -->
-  <project_context>
-    Designs and tasks must cover Windows, macOS, and Linux
-    Write all artifacts in Spanish
-  </project_context>
-
-  <!-- From your config.yaml: rules for tasks -->
-  <rules>
-    - End every task with a commit
-  </rules>
-
-  <!-- From torcho-spec: the built-in guidance -->
-  <instruction>
-    ...how to write a good tasks.md...
-  </instruction>
-
-  <template>
-    ...the tasks.md structure to fill in...
-  </template>
-
-</artifact>
+```json
+{
+  "changeName": "add-dark-mode",
+  "artifactId": "tasks",
+  "schemaName": "spec-driven",
+  "detail": {
+    "key": "context",
+    "value": "Designs and tasks must cover Windows, macOS, and Linux\nWrite all artifacts in Spanish"
+  },
+  "root": { "path": "/Users/you/projects/my-app", "source": "nearest" }
+}
 ```
+
+The `rules` detail returns the artifact rules from `config.yaml`, `instruction` returns the built-in guidance, and `template` returns the structure to fill in. Read them with separate `--detail` commands.
 
 Your config arrives first, then `torcho-spec`'s built-in instruction and template. Rules add to the built-ins and never replace them. Edits to config.yaml reach the agent on the next run.
 

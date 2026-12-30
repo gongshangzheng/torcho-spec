@@ -286,8 +286,8 @@ Does this capture the intent? I can adjust before we save it.
 
 After approval, save the proposal. Fetch the template and output path as separate detail values:
 \`\`\`bash
-tspec instructions proposal --change "<name>" --detail template --json
-tspec instructions proposal --change "<name>" --detail resolvedOutputPath --json
+tspec change show "<name>" --artifact proposal --detail template --json
+tspec change show "<name>" --artifact proposal --detail resolvedOutputPath --json
 \`\`\`
 Then write the content to the \`detail.value\` of \`resolvedOutputPath\`.
 
@@ -312,8 +312,8 @@ For a small task like this, we might only need one spec file.
 
 **DO:** Resolve where the spec file should be created:
 \`\`\`bash
-tspec instructions specs --change "<name>" --detail instruction --json
-tspec instructions specs --change "<name>" --detail resolvedOutputPath --json
+tspec change show "<name>" --artifact specs --detail instruction --json
+tspec change show "<name>" --artifact specs --detail resolvedOutputPath --json
 # Use the resolvedOutputPath detail.value. If it is a glob, choose the concrete file path using the instruction detail.value and the change's context.
 \`\`\`
 
@@ -392,8 +392,8 @@ For a small task, this captures the key decisions without over-engineering.
 
 Before saving, fetch the design template and output path:
 \`\`\`bash
-tspec instructions design --change "<name>" --detail template --json
-tspec instructions design --change "<name>" --detail resolvedOutputPath --json
+tspec change show "<name>" --artifact design --detail template --json
+tspec change show "<name>" --artifact design --detail resolvedOutputPath --json
 \`\`\`
 Save to the \`detail.value\` of \`resolvedOutputPath\`.
 
@@ -437,7 +437,7 @@ Each checkbox becomes a unit of work in the apply phase. Does this task breakdow
 
 After approval, fetch the tasks output path:
 \`\`\`bash
-tspec instructions tasks --change "<name>" --detail resolvedOutputPath --json
+tspec change show "<name>" --artifact tasks --detail resolvedOutputPath --json
 \`\`\`
 Save to the \`detail.value\` of \`resolvedOutputPath\`.
 

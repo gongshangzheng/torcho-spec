@@ -124,14 +124,14 @@ describe('static versus dynamic authorization', () => {
     expect(help.stdout).toContain('Usage: tspec change new');
     expect(help.stdout).toContain('not an authorization bypass');
 
-    const retired = await runCLI(['instructions', 'clarify', '--full', '--json'], { cwd: root });
+    const retired = await runCLI(['instruction', 'clarify', '--full', '--json'], { cwd: root });
     expect(retired.exitCode, retired.stderr + retired.stdout).toBe(1);
     expect(JSON.parse(retired.stdout).status[0].code).toBe('unknown_option');
   });
 
   it('hides restricted instruction keys behind the same unknown-key shape', async () => {
     const root = await createProject();
-    const unknown = await runCLI(['instructions', 'missing.key', '--content', '--json'], { cwd: root });
+    const unknown = await runCLI(['instruction', 'missing.key', '--content', '--json'], { cwd: root });
     expect(unknown.exitCode, unknown.stderr + unknown.stdout).toBe(1);
     expect(JSON.parse(unknown.stdout).status[0].code).toBe('unknown_instruction_key');
 
@@ -144,7 +144,7 @@ describe('static versus dynamic authorization', () => {
     );
     const load = await loadInstructionIndex(hiddenRoot);
     expect(() => listInstructionChildren(load, 'restricted')).toThrow(
-      "Unknown Instruction key 'restricted'"
+      "unknown instruction id 'restricted'; run tspec instruction --list"
     );
     await expect(readInstructionPage(load, 'restricted.leaf')).rejects.toMatchObject({
       diagnostic: { code: 'unknown_instruction_key' },

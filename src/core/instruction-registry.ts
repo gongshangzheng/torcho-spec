@@ -9,7 +9,7 @@ const MARKDOWN_EXTENSION = '.md';
 const SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 const FRONT_MATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
 const INSTRUCTION_REFERENCE_PATTERN =
-  /tspec\s+instructions\s+([A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9][A-Za-z0-9_-]*)*)(?=\s|$|[`'"\],.;:)!?])/gu;
+  /tspec\s+instruction\s+([A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9][A-Za-z0-9_-]*)*)(?=\s|$|[`'"\],.;:)!?])/gu;
 
 export interface InstructionReference {
   key: string;
@@ -22,6 +22,8 @@ export interface InstructionIndexEntry {
   relativePath: string;
   line: number;
   description: string;
+  title?: string;
+  stage?: string;
   visibility: 'public' | 'restricted';
   dynamicInstruction?: string;
   references: InstructionReference[];
@@ -62,6 +64,22 @@ export interface InstructionChild {
   hasChildren: boolean;
 }
 
+export interface InstructionEntrySummary {
+  id: string;
+  description: string;
+  title?: string;
+  stage?: string;
+}
+
+export interface InstructionPage {
+  id: string;
+  description: string;
+  title?: string;
+  stage?: string;
+  file: string;
+  body: string;
+}
+
 function instructionError(
   code: InstructionDiagnostic['code'],
   message: string,
@@ -77,9 +95,8 @@ function instructionError(
 function unknownInstructionKeyError(key: string): StoreError {
   return instructionError(
     'unknown_instruction_key',
-    `Unknown Instruction key '${key}'.`,
-    key,
-    'Run `tspec instructions --list`.'
+    `unknown instruction id '${key}'; run tspec instruction --list`,
+    key
   );
 }
 
@@ -133,6 +150,8 @@ function validateFrontMatter(
   key: string
 ): {
   description: string;
+  title?: string;
+  stage?: string;
   visibility: 'public' | 'restricted';
   dynamicInstruction?: string;
 } | InstructionDiagnostic {
@@ -186,6 +205,50 @@ function validateFrontMatter(
     };
   }
 
+  const id = document.get('id');
+  if (id !== undefined) {
+    if (typeof id !== 'string' || id.trim().length === 0 || id.includes('\n')) {
+      return {
+        severity: 'error',
+        code: 'invalid_instruction_key',
+        path: relativePath,
+        line,
+        message: `Instruction source '${relativePath}' has invalid id '${String(id)}'.`,
+      };
+    }
+    if (id !== key) {
+      return {
+        severity: 'error',
+        code: 'invalid_instruction_key',
+        path: relativePath,
+        line,
+        message: `Instruction source '${relativePath}' declares id '${id}' instead of its path id '${key}'.`,
+      };
+    }
+  }
+
+  const optionalText = (
+    field: 'title' | 'stage'
+  ): string | InstructionDiagnostic | undefined => {
+    const value = document.get(field);
+    if (value === undefined) return undefined;
+    if (typeof value !== 'string' || value.trim().length === 0 || value.includes('\n')) {
+      return {
+        severity: 'error',
+        code: 'invalid_instruction_front_matter',
+        path: relativePath,
+        line,
+        message: `Instruction source '${relativePath}' has invalid ${field} '${String(value)}'.`,
+      };
+    }
+    return value.trim();
+  };
+
+  const title = optionalText('title');
+  if (title && typeof title !== 'string') return title;
+  const stage = optionalText('stage');
+  if (stage && typeof stage !== 'string') return stage;
+
   const visibilityItems = contents.items.filter((item) => keyName(item) === 'visibility');
   if (visibilityItems.length > 1) {
     return {
@@ -199,7 +262,7 @@ function validateFrontMatter(
 
   const visibility = document.get('visibility');
   if (visibility === undefined) {
-    return dynamicInstructionFromDocument(
+    const dynamicResult = dynamicInstructionFromDocument(
       document,
       contents.items,
       relativePath,
@@ -208,6 +271,12 @@ function validateFrontMatter(
       'public',
       key
     );
+    if ('severity' in dynamicResult) return dynamicResult;
+    return {
+      ...dynamicResult,
+      ...(title ? { title } : {}),
+      ...(stage ? { stage } : {}),
+    };
   }
   if (visibility !== 'public' && visibility !== 'restricted') {
     return {
@@ -219,7 +288,7 @@ function validateFrontMatter(
     };
   }
 
-  return dynamicInstructionFromDocument(
+  const dynamicResult = dynamicInstructionFromDocument(
     document,
     contents.items,
     relativePath,
@@ -228,6 +297,12 @@ function validateFrontMatter(
     visibility,
     key
   );
+  if ('severity' in dynamicResult) return dynamicResult;
+  return {
+    ...dynamicResult,
+    ...(title ? { title } : {}),
+    ...(stage ? { stage } : {}),
+  };
 }
 
 function dynamicInstructionFromDocument(
@@ -348,6 +423,8 @@ async function parseInstructionPage(
       relativePath,
       line: descriptionLine,
       description: parsedFrontMatter.description,
+      ...(parsedFrontMatter.title ? { title: parsedFrontMatter.title } : {}),
+      ...(parsedFrontMatter.stage ? { stage: parsedFrontMatter.stage } : {}),
       visibility: parsedFrontMatter.visibility,
       ...(parsedFrontMatter.dynamicInstruction
         ? { dynamicInstruction: parsedFrontMatter.dynamicInstruction }
@@ -619,6 +696,48 @@ export function hasVisibleInstructionChildren(index: InstructionIndex, key: stri
   return hasVisibleDescendant(index, key);
 }
 
+export function visibleInstructionEntries(index: InstructionIndex): InstructionIndexEntry[] {
+  return [...index.pages.values()]
+    .filter((page) => page.visibility === 'public')
+    .sort((left, right) => left.key.localeCompare(right.key));
+}
+
+export function filterInstructionEntriesByPrefix(
+  entries: readonly InstructionIndexEntry[],
+  prefix: string | undefined
+): InstructionIndexEntry[] {
+  const normalized = prefix?.trim().replace(/\.+$/u, '');
+  if (!normalized) {
+    return [...entries];
+  }
+  return entries.filter(
+    (entry) => entry.key === normalized || entry.key.startsWith(`${normalized}.`)
+  );
+}
+
+export function toInstructionEntrySummary(
+  entry: InstructionIndexEntry
+): InstructionEntrySummary {
+  return {
+    id: entry.key,
+    description: entry.description,
+    ...(entry.title ? { title: entry.title } : {}),
+    ...(entry.stage ? { stage: entry.stage } : {}),
+  };
+}
+
+export function formatInstructionSummary(entry: InstructionEntrySummary): string {
+  const lines = [`id: ${entry.id}`];
+  if (entry.title) lines.push(`title: ${entry.title}`);
+  if (entry.stage) lines.push(`stage: ${entry.stage}`);
+  lines.push(`description: ${entry.description}`, '', 'use --content for full text');
+  return lines.join('\n');
+}
+
+export function formatInstructionListLine(entry: InstructionEntrySummary): string {
+  return entry.description ? `${entry.id} — ${entry.description}` : entry.id;
+}
+
 export async function readInstructionPage(
   index: InstructionIndex,
   key: string
@@ -628,6 +747,28 @@ export async function readInstructionPage(
     throw unknownInstructionKeyError(key);
   }
 
+  return { key, description: page.description, content: await readPageBody(page) };
+}
+
+export async function readInstructionEntry(
+  index: InstructionIndex,
+  id: string
+): Promise<InstructionPage> {
+  const page = index.pages.get(id);
+  if (!page || page.visibility !== 'public') {
+    throw unknownInstructionKeyError(id);
+  }
+  return {
+    id: page.key,
+    description: page.description,
+    ...(page.title ? { title: page.title } : {}),
+    ...(page.stage ? { stage: page.stage } : {}),
+    file: page.relativePath,
+    body: await readPageBody(page),
+  };
+}
+
+async function readPageBody(page: InstructionIndexEntry): Promise<string> {
   const raw = await fs.readFile(page.path, 'utf8');
   const frontMatter = FRONT_MATTER_PATTERN.exec(raw);
   if (!frontMatter) {
@@ -646,5 +787,5 @@ export async function readInstructionPage(
       page.relativePath
     );
   }
-  return { key, description: page.description, content };
+  return content;
 }

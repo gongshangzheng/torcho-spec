@@ -52,7 +52,7 @@ function renderRootHelp(): string {
     `  tool         ${tools.verbs.map((verb) => verb.name).join(', ')}`,
     ...domains,
     '',
-    'Run "tspec <scope> --help" for that scope, or "tspec instructions --list" for guidance.',
+    'Run "tspec <scope> --help" for that scope, or "tspec instruction --list" for guidance.',
     '',
   ].join('\n');
 }

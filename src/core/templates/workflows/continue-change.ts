@@ -20,7 +20,7 @@ const PLANNING_COMPLETE_HANDOFF =
  */
 const PARTIAL_ARTIFACT_CHECK = `**Before anything else, finish a partly written artifact**:
    - An artifact whose output is a glob pattern (e.g. \`specs/**/*.md\`) reads \`done\` as soon as one matching file exists, so a run interrupted while writing its files leaves it \`done\` with some still missing
-   - For each such \`done\` artifact, first run \`tspec instructions <artifact-id> --change "<name>" --detail instruction --json\` and \`--detail dependencies --json\`, and read any completed dependencies needed to determine the expected files. Then compare those files with \`artifactPaths.<id>.existingOutputPaths\`. For spec-driven's \`specs\`, read the proposal and check for one \`specs/<capability-path>/spec.md\` per capability it lists; resolve each expected path against \`changeRoot\` before comparing path identity, and verify each one remains inside \`changeRoot\` after resolving symlinks, both in its parent directories and in the file itself if it already exists
+   - For each such \`done\` artifact, first run \`tspec change show "<name>" --artifact <artifact-id> --detail instruction --json\` and \`--detail dependencies --json\`, and read any completed dependencies needed to determine the expected files. Then compare those files with \`artifactPaths.<id>.existingOutputPaths\`. For spec-driven's \`specs\`, read the proposal and check for one \`specs/<capability-path>/spec.md\` per capability it lists; resolve each expected path against \`changeRoot\` before comparing path identity, and verify each one remains inside \`changeRoot\` after resolving symlinks, both in its parent directories and in the file itself if it already exists
    - Never write an expected path that fails that check; stop and tell the user. If any are missing, write only the missing files, each at its checked path - when the \`instruction\` field delegates creation to a skill or command, invoke it only if it can write each file to its checked path; otherwise stop and tell the user - and STOP - that counts as this invocation's ONE artifact. If you cannot tell whether a file was left out on purpose, ask the user`;
 
 export function getContinueChangeSkillTemplate(): SkillTemplate {
@@ -87,9 +87,10 @@ ${PROJECT_ROOT_GUARD}
    - Pick the FIRST artifact with \`status: "ready"\` from the status output
    - Get its instruction detail:
      \`\`\`bash
-     tspec instructions <artifact-id> --change "<name>" --detail instruction --json
+     tspec change show "<name>" --artifact <artifact-id> --detail instruction --json
      \`\`\`
    - Read each remaining field with its own command: \`--detail template\`, \`--detail syntaxHint\`, \`--detail context\`, \`--detail rules\`, \`--detail resolvedOutputPath\`, and \`--detail dependencies\`.
+     - Scaffold the official template with \`tspec change init "<name>" <artifact-id>\` before filling it in; it refuses to overwrite an existing file.
      - The instruction detail is the schema-specific guidance. Follow it even when the artifact has a familiar name.
      - Read skipped and warning state from \`tspec change show "<name>" --artifacts --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - pick another artifact.
    - **Create the artifact file**:
@@ -214,9 +215,10 @@ ${PROJECT_ROOT_GUARD}
    - Pick the FIRST artifact with \`status: "ready"\` from the status output
    - Get its instruction detail:
      \`\`\`bash
-     tspec instructions <artifact-id> --change "<name>" --detail instruction --json
+     tspec change show "<name>" --artifact <artifact-id> --detail instruction --json
      \`\`\`
    - Read each remaining field with its own command: \`--detail template\`, \`--detail syntaxHint\`, \`--detail context\`, \`--detail rules\`, \`--detail resolvedOutputPath\`, and \`--detail dependencies\`.
+     - Scaffold the official template with \`tspec change init "<name>" <artifact-id>\` before filling it in; it refuses to overwrite an existing file.
      - The instruction detail is the schema-specific guidance. Follow it even when the artifact has a familiar name.
      - Read skipped and warning state from \`tspec change show "<name>" --artifacts --json\`; \`status: "skipped"\` means the change declares skip_specs and this artifact must NOT be created - pick another artifact.
    - **Create the artifact file**:

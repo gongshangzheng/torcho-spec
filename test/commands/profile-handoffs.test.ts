@@ -102,18 +102,18 @@ apply:
     await cli(['change', 'new', 'original', '--clarified', ...flags]);
     const changeRoot = path.join(root, 'tspec', 'changes', 'original');
     const before = await fs.readdir(changeRoot);
-    const blockedState = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--detail', 'state', '--json', ...flags]));
+    const blockedState = JSON.parse(await cli(['change', 'show', 'original', '--artifact', 'apply', '--detail', 'state', '--json', ...flags]));
     expect(blockedState.detail.value).toBe('blocked');
-    const blockedInstruction = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--detail', 'instruction', '--json', ...flags]));
+    const blockedInstruction = JSON.parse(await cli(['change', 'show', 'original', '--artifact', 'apply', '--detail', 'instruction', '--json', ...flags]));
     expect(blockedInstruction.detail.value).not.toContain('openspec-continue-change');
     expect(blockedInstruction.detail.value).toContain(`tspec change show original --artifacts`);
-    const blockedText = await cli(['instructions', 'apply', '--change', 'original', '--detail', 'instruction', ...flags]);
+    const blockedText = await cli(['change', 'show', 'original', '--artifact', 'apply', '--detail', 'instruction', ...flags]);
     expect(blockedText).not.toContain('openspec-continue-change');
     const shown = JSON.parse(await cli(['change', 'show', 'original', '--artifacts', '--json', ...flags]));
     const next = shown.changes[0].artifacts.find((artifact: { status: string }) => artifact.status === 'ready');
     expect(next.id).toBe('brief');
     const detail = async (key: string) =>
-      JSON.parse(await cli(['instructions', next.id, '--change', 'original', '--detail', key, '--json', ...flags])).detail.value;
+      JSON.parse(await cli(['change', 'show', 'original', '--artifact', next.id, '--detail', key, '--json', ...flags])).detail.value;
     expect(await detail('template')).toBe('# Brief\n');
     expect(await detail('instruction')).toBe('Explain the intended behavior.');
     expect(await detail('context')).toBe('Preserve existing behavior.');
@@ -124,7 +124,7 @@ apply:
 
     // A fixture write models the separate creation step, not an agent execution.
     await fs.writeFile(resolvedOutputPath, '# Brief\n\nConfirmed planning artifact.\n');
-    const ready = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--detail', 'state', '--json', ...flags]));
+    const ready = JSON.parse(await cli(['change', 'show', 'original', '--artifact', 'apply', '--detail', 'state', '--json', ...flags]));
     expect(ready.detail.value).toBe('ready');
     await cli(['change', 'new', 'different-intent', '--clarified', ...flags]);
     expect(await fs.readFile(resolvedOutputPath, 'utf-8')).toBe('# Brief\n\nConfirmed planning artifact.\n');
@@ -166,16 +166,16 @@ apply:
     const shown = JSON.parse(await cli(['change', 'show', 'tracking', '--artifacts', '--json']));
     expect(shown.changes[0].artifacts.map((artifact: { status: string }) => artifact.status)).toEqual(['created']);
     const applyDetail = async (key: string) =>
-      JSON.parse(await cli(['instructions', 'apply', '--change', 'tracking', '--detail', key, '--json'])).detail.value;
+      JSON.parse(await cli(['change', 'show', 'tracking', '--artifact', 'apply', '--detail', key, '--json'])).detail.value;
     expect(await applyDetail('state')).toBe('blocked');
-    await expect(cli(['instructions', 'apply', '--change', 'tracking', '--detail', 'missingArtifacts', '--json'])).rejects.toThrow();
+    await expect(cli(['change', 'show', 'tracking', '--artifact', 'apply', '--detail', 'missingArtifacts', '--json'])).rejects.toThrow();
     expect(await applyDetail('progress')).toEqual({ total, complete: 0, remaining: total });
     expect(await applyDetail('tasks')).toEqual([]);
     const blockedInstruction = await applyDetail('instruction');
     expect(blockedInstruction).not.toContain('openspec-continue-change');
     expect(blockedInstruction).toContain('checklist.md');
     expect(blockedInstruction).toContain('tspec change show tracking --artifacts');
-    expect(await cli(['instructions', 'apply', '--change', 'tracking', '--detail', 'instruction'])).not.toContain('openspec-continue-change');
+    expect(await cli(['change', 'show', 'tracking', '--artifact', 'apply', '--detail', 'instruction'])).not.toContain('openspec-continue-change');
     if (content === undefined) {
       await expect(fs.stat(trackingPath)).rejects.toMatchObject({ code: 'ENOENT' });
     } else {

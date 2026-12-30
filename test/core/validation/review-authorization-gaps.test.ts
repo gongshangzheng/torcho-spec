@@ -281,6 +281,6 @@ describe('undefined policy, authorization gaps, and decision recovery', () => {
     expect(status.exitCode).toBe(0);
     const json = JSON.parse(status.stdout);
     expect(json.reviewBlocker).toBeUndefined();
-    expect(json.next).toContain('tspec instructions');
+    expect(json.next).toContain('tspec change show "auth-gap-check" --artifact tasks --detail instruction');
   });
 });

@@ -130,14 +130,14 @@ describe('ordinary project Research isolation', () => {
     expectNoResearchTerms(status.stdout);
 
     const instructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--json'],
       { cwd: fixture.root, env }
     );
     expect(instructions.exitCode, instructions.stderr).toBe(0);
     expectNoResearchTerms(instructions.stdout);
     expect(instructions.stdout).not.toContain('research');
 
-    const apply = await runCLI(['instructions', 'apply', '--change', 'audio-project', '--json'], {
+    const apply = await runCLI(['change', 'show', 'audio-project', '--artifact', 'apply', '--json'], {
       cwd: fixture.root,
       env,
     });
@@ -168,13 +168,13 @@ describe('ordinary project Research isolation', () => {
     const env = isolatedEnv(fixture.root);
 
     const instructions = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--json'],
       { cwd: fixture.root, env }
     );
     expect(instructions.exitCode, instructions.stderr).toBe(0);
 
     const detail = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--detail', 'research', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--detail', 'research', '--json'],
       { cwd: fixture.root, env }
     );
     expect(detail.exitCode, detail.stderr).toBe(0);
@@ -182,7 +182,7 @@ describe('ordinary project Research isolation', () => {
     expect(detail.stdout).toContain('QUESTION');
 
     const apply = await runCLI(
-      ['instructions', 'apply', '--change', 'audio-project', '--detail', 'research', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'apply', '--detail', 'research', '--json'],
       { cwd: fixture.root, env }
     );
     expect(apply.exitCode, apply.stderr).toBe(0);
@@ -195,7 +195,7 @@ describe('ordinary project Research isolation', () => {
     const env = isolatedEnv(fixture.root);
 
     const detail = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--detail', 'research', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--detail', 'research', '--json'],
       { cwd: fixture.root, env }
     );
     expect(detail.exitCode, detail.stderr).toBe(0);
@@ -214,7 +214,7 @@ describe('ordinary project Research isolation', () => {
     );
 
     const text = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--detail', 'research'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--detail', 'research'],
       { cwd: fixture.root, env }
     );
     expect(text.exitCode, text.stderr).toBe(0);
@@ -232,7 +232,7 @@ describe('ordinary project Research isolation', () => {
     fs.writeFileSync(path.join(fixture.root, 'tspec', 'research', 'broken.org'), '** HYP missing declaration\n', 'utf-8');
 
     const detail = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--detail', 'research', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--detail', 'research', '--json'],
       { cwd: fixture.root, env }
     );
     expect(detail.exitCode, `${detail.stdout}\n${detail.stderr}`).not.toBe(0);
@@ -245,7 +245,7 @@ describe('ordinary project Research isolation', () => {
     const env = isolatedEnv(fixture.root);
 
     const detail = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--detail', 'research', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--detail', 'research', '--json'],
       { cwd: fixture.root, env }
     );
     expect(detail.exitCode, detail.stderr).toBe(0);
@@ -280,7 +280,7 @@ describe('ordinary project Research isolation', () => {
       'utf-8'
     );
     const planningDetail = await runCLI(
-      ['instructions', 'proposal', '--change', 'audio-project', '--detail', 'research', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'proposal', '--detail', 'research', '--json'],
       { cwd: fixture.root, env }
     );
     expect(planningDetail.exitCode, planningDetail.stderr).toBe(0);
@@ -365,8 +365,8 @@ describe('ordinary project Research isolation', () => {
     let emittedNext = '';
     for (const args of [
       ['change', 'list', '--json'],
-      ['instructions', 'apply', '--change', 'audio-project', '--json'],
-      ['instructions', 'specs', '--change', 'audio-project', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'apply', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'specs', '--detail', 'instruction', '--json'],
     ]) {
       const res = await runCLI(args, { cwd: fixture.root, env });
       expect(res.exitCode, `${args.join(' ')}: ${res.stderr}`).toBe(0);
@@ -378,7 +378,8 @@ describe('ordinary project Research isolation', () => {
         detailPath?: string;
       };
       expect(parsed.next, args.join(' ')).toContain(expectedHint);
-      if (args[0] === 'instructions' && args[1] === 'specs') {
+      const artifactFlag = args.indexOf('--artifact');
+      if (artifactFlag !== -1 && args[artifactFlag + 1] === 'specs') {
         expect(parsed.blocked).toBe(true);
         expect(parsed.researchBlocker?.roots).toEqual([concId]);
         expect(parsed.nextSteps).toEqual([parsed.next]);
@@ -387,17 +388,17 @@ describe('ordinary project Research isolation', () => {
       }
     }
 
-    const specsText = await runCLI(['instructions', 'specs', '--change', 'audio-project'], {
-      cwd: fixture.root,
-      env,
-    });
+    const specsText = await runCLI(
+      ['change', 'show', 'audio-project', '--artifact', 'specs', '--detail', 'instruction'],
+      { cwd: fixture.root, env }
+    );
     expect(specsText.exitCode, specsText.stderr).toBe(0);
     expect(specsText.stdout).toContain('<warning>');
     expect(specsText.stdout).toContain(`Next: Research support chain requires reverification for ${concId}`);
 
     for (const detailArgs of [
-      ['instructions', 'specs', '--change', 'audio-project', '--detail', 'instruction', '--json'],
-      ['instructions', 'specs', '--change', 'audio-project', '--detail', 'instruction'],
+      ['change', 'show', 'audio-project', '--artifact', 'specs', '--detail', 'instruction', '--json'],
+      ['change', 'show', 'audio-project', '--artifact', 'specs', '--detail', 'instruction'],
     ]) {
       const blockedDetail = await runCLI(detailArgs, { cwd: fixture.root, env });
       expect(blockedDetail.exitCode, `${detailArgs.join(' ')}: ${blockedDetail.stderr}`).toBe(0);
@@ -473,7 +474,9 @@ describe('ordinary project Research isolation', () => {
     const clearedStatus = await runCLI(['decide', '--change', 'audio-project', '--json'], { cwd: fixture.root, env });
     expect(clearedStatus.exitCode, clearedStatus.stderr).toBe(0);
     const clearedParsed = JSON.parse(clearedStatus.stdout) as { next?: string };
-    expect(clearedParsed.next).toContain('tspec instructions specs --change "audio-project" --json');
+    expect(clearedParsed.next).toContain(
+      'tspec change show "audio-project" --artifact specs --detail instruction --json'
+    );
     expect(clearedParsed.next).not.toContain('reverification');
   });
 
@@ -509,7 +512,7 @@ describe('ordinary project Research isolation', () => {
     const beforeDomain = fs.readFileSync(domainPath, 'utf-8');
     const beforeTasks = fs.readFileSync(tasksPath, 'utf-8');
 
-    const nextDetail = await runCLI(['instructions', 'apply', '--change', 'audio-project', '--detail', 'next', '--json'], { cwd: fixture.root, env });
+    const nextDetail = await runCLI(['change', 'show', 'audio-project', '--artifact', 'apply', '--detail', 'next', '--json'], { cwd: fixture.root, env });
     expect(nextDetail.exitCode, nextDetail.stderr).toBe(0);
     expect(JSON.parse(nextDetail.stdout).detail.value).toBeDefined();
 

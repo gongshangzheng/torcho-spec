@@ -69,9 +69,11 @@ ${PROJECT_ROOT_GUARD}
    The first artifact depends on the schema (e.g., \`proposal\` for spec-driven-org or spec-driven).
    Check the status output to find the first artifact with status "ready".
    \`\`\`bash
-   tspec instructions <first-artifact-id> --change "<name>"
+   tspec change show "<name>" --artifact <first-artifact-id> --detail instruction --json
+   tspec change show "<name>" --artifact <first-artifact-id> --detail syntaxHint --json
+   tspec change show "<name>" --artifact <first-artifact-id> --detail template --json
    \`\`\`
-   This outputs the template and context for creating the first artifact.
+   This outputs the instruction, syntax hint, and template for creating the first artifact.
    For \`.org\` artifacts, treat the returned \`syntaxHint\` and Org syntax rules as mandatory.
 
 6. **STOP and wait for user direction**
@@ -152,9 +154,11 @@ ${PROJECT_ROOT_GUARD}
 5. **Get instructions for the first artifact**
    The first artifact depends on the schema. Check the status output to find the first artifact with status "ready".
    \`\`\`bash
-   tspec instructions <first-artifact-id> --change "<name>"
+   tspec change show "<name>" --artifact <first-artifact-id> --detail instruction --json
+   tspec change show "<name>" --artifact <first-artifact-id> --detail syntaxHint --json
+   tspec change show "<name>" --artifact <first-artifact-id> --detail template --json
    \`\`\`
-   This outputs the template and context for creating the first artifact.
+   This outputs the instruction, syntax hint, and template for creating the first artifact.
    For \`.org\` artifacts, treat the returned \`syntaxHint\` and Org syntax rules as mandatory.
 
 6. **STOP and wait for user direction**

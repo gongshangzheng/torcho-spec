@@ -57,8 +57,13 @@ describe('generateApplyInstructions task list', () => {
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       return JSON.parse(result.stdout);
     };
-    const detail = async (key: string) =>
-      (await read(['instructions', 'apply', '--detail', key])).detail.value;
+    const detail = async (key: string) => {
+      const result = await cli([
+        'change', 'show', 'my-change', '--artifact', 'apply', '--detail', key, '--json',
+      ]);
+      expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+      return JSON.parse(result.stdout).detail.value;
+    };
     expect(await detail('state')).toBe('blocked');
     expect(await detail('missingArtifacts')).toEqual(['tasks']);
     const passSha = computeCriteriaSha256('Done');
@@ -127,7 +132,7 @@ describe('generateApplyInstructions task list', () => {
       { id: 'candidate', done: false },
       { id: 'dep', done: false },
     ]);
-    const text = await cli(['instructions', 'apply', '--change', 'my-change', '--detail', 'instruction']);
+    const text = await cli(['change', 'show', 'my-change', '--artifact', 'apply', '--detail', 'instruction']);
     expect(text.stdout).toContain('Task id:candidate is blocked (incomplete dependencies: 3 (id:dep)).');
     expect(fs.readFileSync(sourcePath, 'utf8')).toBe(source);
     expect(fs.existsSync(path.join(changeDir, 'tasks.md'))).toBe(false);

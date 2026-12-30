@@ -104,13 +104,15 @@ it('reads Org tasks from a nested working directory without changing the Markdow
     expect(groups).toEqual([
       { change: 'org-change', tasks: [{ task: 'validate', title: 'Validate' }] },
     ]);
-    expect((await run(['instructions', 'apply', ...target, '--detail', 'state'])).detail.value).toBe('ready');
-    expect((await run(['instructions', 'apply', ...target, '--detail', 'next'])).detail.value).toMatchObject({
+    const applyDetail = async (key: string) =>
+      (await run(['change', 'show', 'org-change', '--artifact', 'apply', '--detail', key])).detail.value;
+    expect(await applyDetail('state')).toBe('ready');
+    expect(await applyDetail('next')).toMatchObject({
       state: 'ready',
       id: 'validate',
       taskState: 'TODO',
     });
-    expect((await run(['instructions', 'apply', ...target, '--detail', 'progress'])).detail.value).toEqual({
+    expect(await applyDetail('progress')).toEqual({
       total: 2,
       complete: 1,
       remaining: 1,
@@ -122,10 +124,11 @@ it('reads Org tasks from a nested working directory without changing the Markdow
       { name: 'org-change', completedTasks: 1, totalTasks: 2 },
     ]);
     const apply = await run([
-      'instructions',
-      'apply',
-      '--change',
+      'change',
+      'show',
       'markdown-change',
+      '--artifact',
+      'apply',
       '--detail',
       'tasks',
     ]);

@@ -265,7 +265,9 @@ describe('propose project context', () => {
 describe('planning code inspection (#339)', () => {
   it('inspects the project after loading instructions and dependencies, before creating or delegating artifacts', () => {
     for (const [label, body] of loopBodies) {
-      const instructions = body.indexOf('tspec instructions <artifact-id>');
+      const instructions = body.indexOf(
+        'tspec change show "<name>" --artifact <artifact-id>'
+      );
       const dependencies = body.indexOf('Read any completed dependency files');
       const inspection = body.indexOf('**Inspect the relevant project before drafting**');
       const delegation = body.indexOf('If the `instruction` field delegates creation');
@@ -364,7 +366,7 @@ describe('propose implementation boundary', () => {
 
   it('stops for review and gives a next step that works without optional skills', () => {
     for (const command of [proposeCommandBody, getOpsxFfCommandTemplate().content]) {
-      expect(command).toContain('tspec instructions apply --change "<name>" --json');
+      expect(command).toContain('tspec change show "<name>" --artifact apply --json');
     }
   });
 
@@ -389,7 +391,7 @@ describe('propose implementation boundary', () => {
       expect(generated, adapter.toolId).toContain(
         'wait for a new user request to start the apply workflow'
       );
-      expect(generated, adapter.toolId).toContain('tspec instructions apply');
+      expect(generated, adapter.toolId).toContain('--artifact apply');
       expect(generated, adapter.toolId).not.toContain('ask me to implement');
       expect(generated, adapter.toolId).toContain('stop without creating or changing any files');
       expect(generated, adapter.toolId).toContain('Offer `tspec init`');
@@ -552,7 +554,7 @@ describe('artifact loop guards (propose and ff)', () => {
   it('makes the agent fetch and read the instruction field before skipping', () => {
     for (const [label, body] of loopBodies) {
       expect(body, label).toMatch(
-        /run `tspec instructions <artifact-id> --change "<name>"(?: --detail instruction)? --json` and skip only if its (?:`instruction` field|`detail\.value`) marks it optional/
+        /run `tspec change show "<name>" --artifact <artifact-id> --detail instruction --json` and skip only if its `detail\.value` marks it optional/
       );
       expect(body, label).toContain('never by your own judgment');
     }

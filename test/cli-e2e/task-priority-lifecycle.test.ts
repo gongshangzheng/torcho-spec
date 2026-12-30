@@ -587,9 +587,10 @@ describe('tspec task-priority full lifecycle e2e', () => {
     const shown = await runCLI(['change', 'show', 'bad-meta', '--artifacts', '--json'], { cwd: rootDir });
     expect(shown.exitCode).toBe(1);
     expect(shown.stdout).toContain('mystery_key');
-    const instructions = await runCLI(['instructions', 'tasks', '--change', 'bad-meta', '--json'], {
-      cwd: rootDir,
-    });
+    const instructions = await runCLI(
+      ['change', 'show', 'bad-meta', '--artifact', 'tasks', '--detail', 'description', '--json'],
+      { cwd: rootDir }
+    );
     expect(instructions.exitCode, instructions.stdout + instructions.stderr).toBe(0);
 
     for (const args of [

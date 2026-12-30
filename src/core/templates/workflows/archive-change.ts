@@ -66,7 +66,7 @@ ${PROJECT_ROOT_GUARD}
 
    After resolving the selected change and planning root, run:
    \`\`\`bash
-   tspec instructions archive --change "<name>" --json
+   tspec change show "<name>" --artifact archive --json
    \`\`\`
    Keep the same selected-root flags on this command. This lookup is advisory and
    optional: it only supplies extra prompt inputs, so it must never block archiving.
@@ -166,15 +166,16 @@ ${PROJECT_ROOT_GUARD}
    Check the archive target again now. If \`<planningHome.changesDir>/archive/<target-name>\` exists, stop before writing any main spec, leave \`changeRoot\` where it is, and suggest renaming the existing archive or this change.
 
    Before a selected sync writes any main spec, run
-   \`tspec instructions specs --change "<name>" --json\` once with the same
-   selected-root flags. Require a zero exit status and valid artifact-instruction
-   JSON. If the lookup fails or returns invalid JSON, report the error and stop
-   before writing any main spec or moving the change. A valid response with omitted
-   \`rules\` is the no-rules case. Apply returned \`rules\` only to the content and
-   form of main specs produced by this merge; do not use them as archive guidance,
-   change CLI behavior, or copy the rule text into any output file.
+   \`tspec change show "<name>" --artifact specs --detail rules --json\` once with the
+   same selected-root flags. Require a zero exit status and valid detail JSON. If
+   the lookup fails or returns invalid JSON, report the error and stop before
+   writing any main spec or moving the change. A valid detail response with an
+   omitted or undefined \`detail.value\` means no artifact rules are configured.
+   Apply the returned \`detail.value\` only to the content and form of main specs
+   produced by this merge; do not use it as archive guidance, change CLI behavior,
+   or copy the rule text into any output file.
 
-   Then run the \`openspec-sync-specs\` workflow inline if that skill is installed, or otherwise perform the delta-to-main-spec merge inline yourself (an agent-driven intelligent merge either way) for change '<name>', passing the delta spec analysis and the fetched specs-rule snapshot from above, and wait for it to finish. The inline sync must reuse that snapshot without fetching \`specs\` instructions again. Do not delegate it to a background task — step 5 would move \`changeRoot\` out from under a sync that is still reading it, leaving the change archived and the main specs never updated. If your agent can only run it by delegation, delegate synchronously and wait for the result.
+   Then run the \`openspec-sync-specs\` workflow inline if that skill is installed, or otherwise perform the delta-to-main-spec merge inline yourself (an agent-driven intelligent merge either way) for change '<name>', passing the delta spec analysis and the fetched specs-rule snapshot from above, and wait for it to finish. The inline sync must reuse that snapshot without re-running the specs detail lookup. Do not delegate it to a background task — step 5 would move \`changeRoot\` out from under a sync that is still reading it, leaving the change archived and the main specs never updated. If your agent can only run it by delegation, delegate synchronously and wait for the result.
 
    If the sync reports any stop or blocking condition, treat the sync as failed.
    Stop the archive immediately. Do not perform the post-sync content comparison and do not move its \`changeRoot\`.
@@ -296,7 +297,7 @@ ${PROJECT_ROOT_GUARD}
 
    After resolving the selected change and planning root, run:
    \`\`\`bash
-   tspec instructions archive --change "<name>" --json
+   tspec change show "<name>" --artifact archive --json
    \`\`\`
    Keep the same selected-root flags on this command. This lookup is advisory and
    optional: it only supplies extra prompt inputs, so it must never block archiving.
@@ -396,15 +397,16 @@ ${PROJECT_ROOT_GUARD}
    Check the archive target again now. If \`<planningHome.changesDir>/archive/<target-name>\` exists, stop before writing any main spec, leave \`changeRoot\` where it is, and suggest renaming the existing archive or this change.
 
    Before a selected sync writes any main spec, run
-   \`tspec instructions specs --change "<name>" --json\` once with the same
-   selected-root flags. Require a zero exit status and valid artifact-instruction
-   JSON. If the lookup fails or returns invalid JSON, report the error and stop
-   before writing any main spec or moving the change. A valid response with omitted
-   \`rules\` is the no-rules case. Apply returned \`rules\` only to the content and
-   form of main specs produced by this merge; do not use them as archive guidance,
-   change CLI behavior, or copy the rule text into any output file.
+   \`tspec change show "<name>" --artifact specs --detail rules --json\` once with the
+   same selected-root flags. Require a zero exit status and valid detail JSON. If
+   the lookup fails or returns invalid JSON, report the error and stop before
+   writing any main spec or moving the change. A valid detail response with an
+   omitted or undefined \`detail.value\` means no artifact rules are configured.
+   Apply the returned \`detail.value\` only to the content and form of main specs
+   produced by this merge; do not use it as archive guidance, change CLI behavior,
+   or copy the rule text into any output file.
 
-   Then ${SYNC_INLINE_HANDOFF} for change '<name>', passing the delta spec analysis and the fetched specs-rule snapshot from above, and wait for it to finish. The inline sync must reuse that snapshot without fetching \`specs\` instructions again. Do not delegate it to a background task — step 5 would move \`changeRoot\` out from under a sync that is still reading it, leaving the change archived and the main specs never updated. If your agent can only run it by delegation, delegate synchronously and wait for the result.
+   Then ${SYNC_INLINE_HANDOFF} for change '<name>', passing the delta spec analysis and the fetched specs-rule snapshot from above, and wait for it to finish. The inline sync must reuse that snapshot without re-running the specs detail lookup. Do not delegate it to a background task — step 5 would move \`changeRoot\` out from under a sync that is still reading it, leaving the change archived and the main specs never updated. If your agent can only run it by delegation, delegate synchronously and wait for the result.
 
    If the sync reports any stop or blocking condition, treat the sync as failed.
    Stop the archive immediately. Do not perform the post-sync content comparison and do not move its \`changeRoot\`.

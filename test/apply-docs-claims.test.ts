@@ -16,7 +16,7 @@ const APPLY_SKILL_SOURCE = fs.readFileSync(
   path.join(REPO_ROOT, 'src', 'core', 'templates', 'workflows', 'apply-change.ts'),
   'utf-8'
 );
-const APPLY_INSTRUCTIONS = CLI.split('## tspec instructions')[1].split(
+const APPLY_INSTRUCTIONS = CLI.split('## tspec instruction')[1].split(
   '## tspec templates'
 )[0];
 

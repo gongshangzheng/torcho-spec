@@ -182,7 +182,7 @@ describe('GitHub Copilot Cloud Agent', () => {
       expect(content).toContain('tspec change list');
       expect(content).toContain('tspec change new <name>');
       expect(content).toContain('tspec change show <name> --artifacts --json');
-      expect(content).toContain('tspec instructions [artifact] --change <name> --json');
+      expect(content).toContain('tspec change show <name> --artifact <artifact> --detail <key> [--json]');
       expect(content).toContain('tspec change archive <change> --json [--yes]');
       expect(content).toContain('use `--yes` only after confirming all tasks are complete');
       expect(content).toContain('run `tspec --version`');
