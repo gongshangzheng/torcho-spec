@@ -4,5 +4,3 @@ slug: research-hypothesis-experiment-fsm
 state: completed
 created: 2026-12-23
 goal: Design the Research planning contract for cross-package review.
-depends_on:
-  - 6b04c200-f240-4e24-961d-94f7ce096e54 # research-org-entity-model

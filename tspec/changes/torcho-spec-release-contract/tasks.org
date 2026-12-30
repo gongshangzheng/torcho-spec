@@ -243,7 +243,7 @@ Implemented and locally verified on d83bed12 (macOS arm64). The standalone binar
 :PROPERTIES:
 :ID: 5dbfb655-9625-4c88-8f00-69f50fb700b3
 :HANDLE: core-release-task-graph-load
-:DEPENDS_ON: 153015d8-e32e-4cb7-b6b9-8c65a3675f6e
+:DEPENDS_ON: 153015d8-e32e-4cb7-b6b9-8c65a3675f6e, tspec-cli-entity-discovery/migrate-callers-machine-graph-hc
 :END:
 对照 ~src/core/org-task-graph.ts~ 的只读契约，在三平台使用真实 Core 和正式安装包检验隔离样例。依赖 Core 桥接器接入稳定入口及已核实的兼容版本。
 ** Criteria

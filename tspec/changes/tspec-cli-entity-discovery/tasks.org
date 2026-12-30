@@ -7,6 +7,7 @@
 :PROPERTIES:
 :ID: 9009ff4a-bf68-46ba-8b71-d1581ec0c678
 :HANDLE: command-definition-help-domain
+:DEPENDS_ON: task-split-and-dynamic-dependencies/in-place-subtree-split-acceptance, tspec-baseline-specs-and-fsm/global-fsm-viewer-reads
 :DRIVER: orca
 :END:
 在 ~src/cli/command-definitions/~ 新建类型化命令定义与注册表（声明路径、参数、选项、实体 scope、跨实体理由 ~crossEntityReason~、可见性条件与稳定错误码 ~code~），改造 ~src/cli/index.ts~ 与 ~src/cli/commands/~ 从该源挂载 Commander 并由同一源渲染帮助。根帮助按 scope 一行一域含关键动词，域帮助只列子命令与一条叶子提示，叶子帮助给必要参数、显式 ~--change~ 与稳定句柄示例（含 ~change new~ 默认三行内提示和 ~--clarified~ 短例子、~task create~ 的 Org ~literal~ 一行规则）；顶层 ~sync~、~decide~ 写明跨实体白名单理由；未知顶层 token（含带 ~--help~ 的拼错路径）立即报 ~unknown_command~ 而不回落根帮助。
@@ -211,7 +212,7 @@ Audit update on main 68fa3bee (following record-9). GitHub Actions run 524967249
 :PROPERTIES:
 :ID: af515798-dbbf-4dd5-a9d2-8d3342e73e29
 :HANDLE: full-retired-schema-templates
-:DEPENDS_ON: 9009ff4a-bf68-46ba-8b71-d1581ec0c678
+:DEPENDS_ON: 9009ff4a-bf68-46ba-8b71-d1581ec0c678, tspec-baseline-specs-and-fsm/six-core-baseline-specs
 :END:
 不重复实现已由未合候选承担的 ~--full~ 与退役命令功能（衔接 ~remove-full-flags~ 与 ~change-new-command~，见 design.org 修订清单）；本任务负责把候选合并后的命令面收口到命令定义源：在 ~schema~ 域新增 ~templates~ 子命令承接顶层 ~templates~，把顶层 ~schemas~ 的 description 与 artifacts 字段并入 ~schema which --all~（或按 Open Questions 1 另立 ~schema list~，二选一），删除顶层 ~schemas~ 与 ~templates~，确认 ~task done~、~new~、~task list~、~task current~、~task graph~ 均无注册，核对 ~change validate --no-cache~ 真实重算全部增量域并写完整快照而 ~spec validate~ 不带任何假缓存开关，保留 ~--report full~ 枚举值。与 233 确认后把 ~--actions~ 加入 ~task show~ 选项定义（功能发现契约见任务 5）。
 ** Criteria

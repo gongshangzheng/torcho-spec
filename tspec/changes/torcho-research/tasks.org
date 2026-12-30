@@ -35,7 +35,7 @@ Re-audited torcho-research/research-root-nine-packages on a1248456 against all 9
 :PROPERTIES:
 :ID: 5edf0dc0-b858-4b6d-bfa4-dd50d4a806ef
 :HANDLE: cross-package-archive-review
-:DEPENDS_ON: b7996d17-3fc7-49a7-a06d-be83fbb6fea3
+:DEPENDS_ON: b7996d17-3fc7-49a7-a06d-be83fbb6fea3, lean-inference-kernel/candidate-selection-evaluation, specviz-research-graphs/core-projection-audio-acceptance
 :END:
 核对十个 Change 的能力名、状态所有权、证据链、授权边界、失效传播和负面研究归档规则，形成可一起复核的一致清单。
 ** Criteria
