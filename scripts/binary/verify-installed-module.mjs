@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -15,6 +17,128 @@ const REQUIRED_LAYOUT = Object.freeze([
   [INSTALLED_SCHEMAS_DIR, 'directory'],
   [INSTALLED_LICENSE, 'file'],
 ]);
+
+const SAMPLE_TASKS = [
+  '#+TITLE: Release Sample Tasks',
+  '#+STARTUP: num',
+  '#+TSPEC_TASK_MODEL: workflow-v1',
+  '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
+  '',
+  '* TODO Sample root task',
+  ':PROPERTIES:',
+  ':ID: 11111111-1111-4111-8111-111111111111',
+  ':HANDLE: sample-root-task',
+  ':END:',
+  '',
+  '* TODO Sample dependent task',
+  ':PROPERTIES:',
+  ':ID: 22222222-2222-4222-8222-222222222222',
+  ':HANDLE: sample-dependent-task',
+  ':DEPENDS_ON: 11111111-1111-4111-8111-111111111111',
+  ':END:',
+  '',
+].join('\n');
+
+function checkInstalledCliWithoutNode(cliPath, version) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tspec-installed-cli-'));
+  try {
+    const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === 'path') ?? 'PATH';
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) {
+      if (key.toLowerCase() === 'path') delete env[key];
+    }
+    const emptyPath = path.join(tempRoot, 'empty-path');
+    const home = path.join(tempRoot, 'home');
+    const projectDir = path.join(tempRoot, 'project 项目');
+    fs.mkdirSync(emptyPath, { recursive: true });
+    fs.mkdirSync(home, { recursive: true });
+    fs.mkdirSync(path.join(projectDir, 'tspec', 'changes', 'release-sample'), { recursive: true });
+    fs.writeFileSync(
+      path.join(projectDir, 'tspec', 'changes', 'release-sample', 'tasks.org'),
+      SAMPLE_TASKS,
+      'utf8'
+    );
+    env[pathKey] = emptyPath;
+    env.HOME = home;
+    env.USERPROFILE = home;
+    env.XDG_CONFIG_HOME = path.join(tempRoot, 'config');
+    env.XDG_DATA_HOME = path.join(tempRoot, 'data');
+    env.TSPEC_TELEMETRY = '0';
+    env.TSPEC_NO_UPDATE_CHECK = '1';
+    env.NO_COLOR = '1';
+    delete env.NODE_PATH;
+    delete env.TSPEC_DIR;
+
+    const nodeProbe = spawnSync('node', ['--version'], { env, encoding: 'utf8' });
+    if (!nodeProbe.error) {
+      throw new Error(
+        `installed CLI check requires no Node.js on PATH, but node resolved to: ${nodeProbe.stdout.trim()}`
+      );
+    }
+    if (nodeProbe.error.code !== 'ENOENT') {
+      throw new Error(`could not confirm Node.js is absent from PATH: ${nodeProbe.error.message}`);
+    }
+
+    const run = (args) => {
+      const result = spawnSync(cliPath, args, { cwd: projectDir, env, encoding: 'utf8' });
+      if (result.error) {
+        throw new Error(`installed CLI ${args.join(' ')} failed to start: ${result.error.message}`);
+      }
+      if (result.status !== 0) {
+        throw new Error(
+          `installed CLI ${args.join(' ')} exited ${result.status}: ${(result.stderr || result.stdout).trim()}`
+        );
+      }
+      return result.stdout;
+    };
+
+    const reportedVersion = run(['--version']).trim();
+    if (reportedVersion !== version) {
+      throw new Error(`installed CLI reports version ${reportedVersion}, expected ${version}`);
+    }
+
+    const helpOutput = run(['--help', '--json']);
+    let help;
+    try {
+      help = JSON.parse(helpOutput);
+    } catch (error) {
+      throw new Error(`installed CLI --help --json is not valid JSON: ${error.message}`);
+    }
+    if (!Array.isArray(help.commands) || help.commands.at(-1)?.code !== 'schemas_command') {
+      throw new Error('installed CLI --help --json is incomplete');
+    }
+
+    const treeOutput = run(['task', 'tree', '--change', 'release-sample', '--json']);
+    let tree;
+    try {
+      tree = JSON.parse(treeOutput);
+    } catch (error) {
+      throw new Error(`installed CLI task tree is not valid JSON: ${error.message}`);
+    }
+    const nodes = Array.isArray(tree.nodes)
+      ? tree.nodes.map((node) => ({ handle: node.handle, state: node.state }))
+      : [];
+    const expectedNodes = [
+      { handle: 'sample-root-task', state: 'TODO' },
+      { handle: 'sample-dependent-task', state: 'TODO' },
+    ];
+    if (JSON.stringify(nodes) !== JSON.stringify(expectedNodes)) {
+      throw new Error(
+        `installed CLI task tree returned ${JSON.stringify(nodes)}, expected ${JSON.stringify(expectedNodes)}`
+      );
+    }
+    return {
+      versionExit: 0,
+      version: reportedVersion,
+      helpJsonExit: 0,
+      helpCommands: help.commands.length,
+      taskTreeExit: 0,
+      taskTree: tree,
+    };
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
 
 function assertString(value, label) {
   if (typeof value !== 'string' || value.length === 0) throw new Error(`${label} is missing`);
@@ -133,6 +257,7 @@ export async function verifyInstalledModule({
   manifestPath,
   asset,
   importModule = true,
+  checkCli = false,
 }) {
   assertString(installDir, 'install directory');
   assertString(cliEntry, 'CLI entry');
@@ -201,6 +326,7 @@ export async function verifyInstalledModule({
       throw new Error('installed graph module does not export loadProjectedOrgTaskGraph');
     }
   }
+  const cli = checkCli ? checkInstalledCliWithoutNode(cliPath, version) : undefined;
   return {
     installDir: root,
     cliPath,
@@ -208,6 +334,7 @@ export async function verifyInstalledModule({
     graphInterfacePath,
     schemasPath,
     graphInterface,
+    ...(cli ? { cli } : {}),
   };
 }
 
@@ -221,7 +348,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cliEntry = argument('--cli');
   const version = argument('--version');
   if (!installDir || !cliEntry || !version) {
-    console.error('Usage: verify-installed-module.mjs --install-dir <dir> --cli <name> --version <version> [--manifest <path> --asset <asset>]');
+    console.error('Usage: verify-installed-module.mjs --install-dir <dir> --cli <name> --version <version> [--manifest <path> --asset <asset>] [--check-cli]');
     process.exit(2);
   }
   const manifestPath = argument('--manifest');
@@ -230,8 +357,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error('--manifest and --asset must be supplied together');
     process.exit(2);
   }
-  verifyInstalledModule({ installDir, cliEntry, version, manifestPath, asset }).then((result) => {
+  verifyInstalledModule({
+    installDir,
+    cliEntry,
+    version,
+    manifestPath,
+    asset,
+    checkCli: process.argv.includes('--check-cli'),
+  }).then((result) => {
     console.log(`Verified installed module at ${result.graphModulePath}`);
+    if (result.cli) {
+      console.log(`Verified installed CLI without Node.js: --version exit ${result.cli.versionExit} (${result.cli.version})`);
+      console.log(`Verified installed CLI without Node.js: --help --json exit ${result.cli.helpJsonExit} (${result.cli.helpCommands} commands)`);
+      console.log(`Verified installed CLI without Node.js: task tree exit ${result.cli.taskTreeExit}`);
+      console.log(`Installed task tree: ${JSON.stringify(result.cli.taskTree)}`);
+    }
   }).catch((error) => {
     console.error(error.message);
     process.exit(1);

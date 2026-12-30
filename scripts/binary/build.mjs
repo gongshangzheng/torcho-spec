@@ -92,25 +92,33 @@ const staticRequire = {
   },
 };
 
-// Sorted, so the same schemas give the same hash on every filesystem.
-const files = {};
-const schemasDir = path.join(root, 'schemas');
-const schemaFiles = fs
-  .readdirSync(schemasDir, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile())
-  .map((entry) => path.relative(schemasDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
-  .sort();
-for (const relativePath of schemaFiles) {
-  const bytes = fs.readFileSync(path.join(schemasDir, relativePath));
-  const content = bytes.toString('utf8');
-  // Embedded as text; anything else would be silently corrupted.
-  if (!Buffer.from(content, 'utf8').equals(bytes)) {
-    console.error(`schemas/${relativePath} is not UTF-8 text and cannot be embedded`);
-    process.exit(1);
+function readEmbeddedTextFiles(directory, label) {
+  const source = path.join(root, directory);
+  const files = {};
+  const relativePaths = fs
+    .readdirSync(source, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(source, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .sort();
+  for (const relativePath of relativePaths) {
+    const bytes = fs.readFileSync(path.join(source, relativePath));
+    const content = bytes.toString('utf8');
+    // Embedded as text; anything else would be silently corrupted.
+    if (!Buffer.from(content, 'utf8').equals(bytes)) {
+      console.error(`${label}/${relativePath} is not UTF-8 text and cannot be embedded`);
+      process.exit(1);
+    }
+    files[relativePath] = content;
   }
-  files[relativePath] = content;
+  return {
+    hash: createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16),
+    files
+  };
 }
-const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16);
+
+// Sorted, so the same inputs give the same hash on every filesystem.
+const embeddedSchemas = readEmbeddedTextFiles('schemas', 'schemas');
+const embeddedInstructions = readEmbeddedTextFiles('instructions', 'instructions');
 
 // What Windows shows in a file's properties, and what antivirus tools read to
 // tell whose program it is. Left alone they say "Bun" by "Oven", which makes
@@ -136,7 +144,10 @@ for (const asset of assets) {
     // Unminified, a crash names the real function and shows readable code
     // (about 1 MB more), so bug reports from binary users are actionable.
     minify: false,
-    define: { TSPEC_EMBEDDED_SCHEMAS: JSON.stringify({ hash, files }) },
+    define: {
+      TSPEC_EMBEDDED_SCHEMAS: JSON.stringify(embeddedSchemas),
+      TSPEC_EMBEDDED_INSTRUCTIONS: JSON.stringify(embeddedInstructions)
+    },
     plugins: [staticRequire],
   });
   if (!result.success) {
