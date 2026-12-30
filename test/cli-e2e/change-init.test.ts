@@ -84,7 +84,7 @@ describe('tspec change init', () => {
     expect(payload.root.path).toBe(await fs.realpath(projectDir));
 
     const design = await fs.readFile(path.join(changeDir, 'design.org'), 'utf-8');
-    const headings = design.split('\n').filter((line) => line.startsWith('* '));
+    const headings = design.split(/\r?\n/).filter((line) => line.startsWith('* '));
     expect(headings).toEqual(DESIGN_HEADINGS);
     const tasks = await fs.readFile(path.join(changeDir, 'tasks.org'), 'utf-8');
     expect(tasks).toContain('#+TSPEC_TASK_MODEL: workflow-v1');

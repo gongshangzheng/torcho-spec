@@ -279,6 +279,10 @@ describe('validate and archive verdicts (e2e)', () => {
     );
     await fs.writeFile(path.join(dir, 'tasks.md'), '## 1. Work\n- [x] 1.1 Done\n');
     await fs.writeFile(path.join(dir, 'specs', 'billing', 'spec.md'), deltaSpec('ADDED', ...scenarios));
+    const metaPath = path.join(dir, '.tspec.yaml');
+    const meta = await fs.readFile(metaPath, 'utf-8');
+    expect(meta).toContain('state: planning');
+    await fs.writeFile(metaPath, meta.replace(/^state: planning$/m, 'state: active'), 'utf-8');
 
     return {
       verdicts: async () => {

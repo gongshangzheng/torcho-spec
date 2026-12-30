@@ -196,7 +196,20 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
     if (opts?.includeDesign ?? true) {
       await fs.writeFile(
         path.join(changeDir, 'design.org'),
-        '* Architecture\nKeep derived caches outside the repository.\n',
+        [
+          '* Context',
+          'Five-file Org workflow with derived caches.',
+          '',
+          '* Architecture & Module Breakdown',
+          'Keep derived caches outside the repository.',
+          '',
+          '* Approach',
+          'Compute task and model views on demand.',
+          '',
+          '* Risks & Boundaries',
+          'Reject legacy sidecar files in strict validation.',
+          '',
+        ].join('\n'),
         'utf-8'
       );
     }
@@ -380,6 +393,11 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
       env: cliEnv(),
     });
     expect(passBeforeCorrupt.exitCode, passBeforeCorrupt.stdout + passBeforeCorrupt.stderr).toBe(0);
+    const activateV1 = await runCLI(['change', 'activate', changeId, '--json'], {
+      cwd: workspaceDir,
+      env: cliEnv(),
+    });
+    expect(activateV1.exitCode, activateV1.stdout + activateV1.stderr).toBe(0);
 
     const changeFsmPath = path.join(changeDir, 'fsms', 'order-flow.mmd');
     const savedValidModel = await fs.readFile(changeFsmPath, 'utf-8');
@@ -429,6 +447,11 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
     // 8. Second full change updates the promoted FSM (updated: true); delta change merges and strips delta headers.
     const changeV2 = 'order-flow-v2';
     await createFiveFileChange(changeV2, { model: MODEL_PERSISTENT_V2, verified: true });
+    const activateV2 = await runCLI(['change', 'activate', changeV2, '--json'], {
+      cwd: workspaceDir,
+      env: cliEnv(),
+    });
+    expect(activateV2.exitCode, activateV2.stdout + activateV2.stderr).toBe(0);
     const archiveV2 = await runCLI(['change', 'archive', changeV2, '-y', '--skip-specs', '--json'], {
       cwd: workspaceDir,
       env: cliEnv(),
@@ -445,6 +468,11 @@ describe('E2E: five-file Org model workflow, OS cache, incremental validate, arc
 
     const changeDelta = 'order-flow-delta-v3';
     await createFiveFileChange(changeDelta, { model: MODEL_DELTA_V3, verified: true, includeDesign: false });
+    const activateDelta = await runCLI(['change', 'activate', changeDelta, '--json'], {
+      cwd: workspaceDir,
+      env: cliEnv(),
+    });
+    expect(activateDelta.exitCode, activateDelta.stdout + activateDelta.stderr).toBe(0);
     const archiveDelta = await runCLI(['change', 'archive', changeDelta, '-y', '--skip-specs', '--json'], {
       cwd: workspaceDir,
       env: cliEnv(),

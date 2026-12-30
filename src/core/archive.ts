@@ -1965,7 +1965,9 @@ export class ArchiveCommand {
     }
     const quickMetadata = internal?.transitionToCompleted
       ? await prepareQuickCompletedMetadata(changeDir, changeName)
-      : await prepareActiveCompletedMetadata(changeDir);
+      : changeMetadata
+        ? await prepareActiveCompletedMetadata(changeDir)
+        : undefined;
 
     const pendingDecision = readPendingDecision(changeDir);
     if (pendingDecision) {
