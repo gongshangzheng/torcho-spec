@@ -9,7 +9,9 @@ Domain 是研究能力的分组单位，类似 Capability：有稳定身份、�
 
 * Architecture & Module Breakdown
 
-** Approach
+Domain 由文件级元数据与 QUESTION/CONC/JUDGMENT 节点组成；QUESTION 属性表达 DAG，Answer 是 CONC 投影，HYP/EXP 状态留给权威 FSM。
+
+* Approach
 
 ~domain.org~ 用文件级 ~#+DOMAIN_ID:~、~#+DOMAIN_VERSION:~、~#+DOMAIN_SCOPE:~ 与 ~#+DOMAIN_READERS:~ 声明 Domain 本体；主题 Org 放置 QUESTION、CONC Answer 与 JUDGMENT 记录；Change 内增量引用全局实体 UUID 并新增局部记录。QUESTION 的 DAG 用逗号分隔的 ~:PARENTS:~ 与 ~:CHILDREN:~ UUID 属性表达，允许一个节点被多个父问题引用，但不允许覆盖内容。CONC Answer 声明 ~:ANSWER_FOR:~、~:ANSWER_KIND:~、适用范围、版本、支持 JUDGMENT 和验收依赖；当前适用视图按范围、版本、JUDGMENT 有效性、~:SUPERSEDES:~ 与反证依赖派生。
 

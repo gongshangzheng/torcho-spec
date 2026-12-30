@@ -25,7 +25,7 @@
 - 校验顺序：边界守卫（只读）→ ~tspec change validate <name> --strict~ 等价的 ~Validator(true)~ 提案/增量规格/Org model/任务图严格校验（full，避免缓存掩盖）→ 对 change 携带的每个 FSM 使用与 ~tspec fsm show~ 相同的内建 parser/checker 做严格校验；任一失败都直接报错，不执行 sync 或 archive。
 - 应用序列：校验通过后识别实际 delta。将适用的规格同步、FSM 提升、~planning~ 转为 ~completed~ 和目录移动纳入同一次可恢复的非交互归档提交。~skip_specs: true~ 且无 delta 时跳过规格同步，其余步骤不变。命令只输出一个汇总 JSON 文档。
 
-* Technical Trade-offs
+* Approach
 
 - 复用现有 ~createChange~、~Validator~、~sync~ 与 ~archive~ 核心，而不是另写简化版的规格合并或归档事务，保证 quick 与标准流程共用冲突检查、降级证据与并发安全语义。
 - ~quick~ 标记放在 ~.tspec.yaml~ 而不是从目录形状猜测，避免标准 change 仅因尚未写完 design/tasks 被误判为 quick；轻量变更仍使用统一身份和终态，归档提交失败时不得留下已发布的部分结果。
@@ -37,6 +37,6 @@
 - 归档仍执行自身完整校验与事务性移动；若归档失败不静默成功，按命令契约以非零状态返回诊断，quick JSON 中带 ~status~ 数组。
 - 所有路径通过 ~path.join~、~path.resolve~ 与包含检查构造，Windows 路径分隔符与大小写不影响定位；git diff 与未跟踪路径按项目相对路径归一化后再匹配。
 
-* Open Questions
+** Open Questions
 
 - 无。

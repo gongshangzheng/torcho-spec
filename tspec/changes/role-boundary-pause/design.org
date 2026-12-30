@@ -11,6 +11,10 @@
 - ~executor~：只实现与 ~task submit~，不得验收或改任务图。
 - ~verifier~：只读复核后在独立 recorder 允许时执行 ~task accept~ 或 ~task reject~。
 
+* Approach
+
+本变更只固定四个角色的读写边界并保持暂停，不实施角色删除；后续同步方案须另立变更覆盖 CLI、Pi、模板与 torcho-core 消费方。
+
 * Risks & Boundaries
 
 - 本设计不实现权限；真实主体、租约与工作项隔离由 torcho-core 维护。

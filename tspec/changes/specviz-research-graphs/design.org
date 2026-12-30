@@ -9,7 +9,9 @@
 
 * Architecture & Module Breakdown
 
-** Approach
+Specviz 由四类授权投影、三图视图状态、共享实体选择和跨图链接解析组成；图只读投影，权限与 Research 状态仍由各自所有者检查。
+
+* Approach
 
 Specviz 读取四个授权投影：Domain/QUESTION、推理记录、Criterion/Evidence 正文链接投影和 Core orchestration/runtime-node-graph。三图各自保留视图状态；共享选中实体 UUID 用于授权跳转。点击音频 QUESTION 的 HYP-A/HYP-B 显示竞争解释；点击 CONC 的 Criterion link 调用授权 linked 投影并显示任务与 Evidence 摘要；点击 EXP runtime link 调用授权的 node.graph 投影。Core 当前没有每 worktree Research Session 根和 Research 版本过滤契约；Core 补齐前，Specviz 请求必须携带本地 worktree 根、选中的 Research 基线版本和授权引用，缺失或不可验证时失败关闭。
 

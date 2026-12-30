@@ -40,7 +40,7 @@
 - 调度过滤：只派发 ~TODO~，~DOING~ 视为运行中，~VERIFY~ 不进派发候选；打回后的 ~DOING~ 不自动重派，等待显式认领或重派。
 - 状态白名单与旧版行为：消费侧解析任务状态的位置必须把 ~VERIFY~ 纳入关闭集合；旧版本遇到 ~VERIFY~ 必须显式失败，不静默跳过。
 
-* Implementation Waves & Exclusive File Ownership
+* Approach
 
 波次由 ~tasks.org~ 的依赖边派生；同一波内的叶任务修改互不相交的文件集合，可并行执行。
 
@@ -64,7 +64,7 @@
 
 独立验收证据要求：tspec 侧的每条叶任务以自己的 Criterion 为准，由 Core 认证的独立记录者收口；torcho-core 侧的验收证据来自其仓库中的契约测试输出与拒绝原因码核对结果。
 
-* Technical Trade-offs
+** Technical Trade-offs
 
 - 删除 ~task done~ 而不是保留别名。保留别名会让同一个 ~VERIFY→DONE~ 转移有两个动词，状态机出现第二条入口，也削弱“完成即独立验收”的语义。删除的代价是补全、文档、skill 与既有测试需要同步更新，这些影响作为本次变更的显式任务列出。
 - ~tspec~ 不认证记录者，真实主体授权归 ~torcho-core~。在 ~tspec~ 内猜调用者身份需要读取租约、进程表或外部认证，超出仓库边界，也会把离线校验绑到运行时。结构校验保证任何落在磁盘上的 ~DONE~ 都有可核对的认证裁决；运行期主体隔离和独立性由 ~torcho-core~ 在调用 ~tspec~ 之前完成。

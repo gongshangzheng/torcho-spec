@@ -9,7 +9,9 @@ Research 是 tspec 的可选领域层。它使用现有 Org 解析、UUID 身份
 
 * Architecture & Module Breakdown
 
-** Approach
+Research 根包由领域包引用表、实体与 FSM 边界、Change 工作流、验收集成、CLI 和 Specviz 组成；子包只引用根术语与跨仓能力。
+
+* Approach
 
 | 边界 | 拥有 | 引用 |
 |---|---|---|

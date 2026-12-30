@@ -801,6 +801,44 @@ export class Validator {
     const issues: ValidationIssue[] = [];
     const noCache = options.noCache === true;
 
+    if (resolveSchemaForChange(changeDir, undefined, options.projectRoot) === 'spec-driven-org') {
+      const designPath = path.join(changeDir, 'design.org');
+      try {
+        const design = new OrgDocument(readFileSync(designPath, 'utf-8'));
+        const expected = [
+          'Context',
+          'Architecture & Module Breakdown',
+          'Approach',
+          'Risks & Boundaries',
+        ];
+        const levelOne = design.roots.filter((heading) => heading.level === 1);
+        const titles = levelOne.map((heading) => heading.title);
+        const missing = expected.filter((title) => !titles.includes(title));
+        const duplicates = expected.filter(
+          (title) => titles.filter((candidate) => candidate === title).length > 1
+        );
+        const positions = expected.map((title) => titles.indexOf(title));
+        const outOfOrder = positions.some(
+          (position, index) => position >= 0 && index > 0 && position < positions[index - 1]
+        );
+        if (missing.length > 0 || duplicates.length > 0 || outOfOrder) {
+          const problems = [
+            missing.length > 0 ? `missing ${this.formatSectionList(missing)}` : '',
+            duplicates.length > 0 ? `duplicated ${this.formatSectionList(duplicates)}` : '',
+            outOfOrder ? 'headings are out of canonical order' : '',
+          ].filter(Boolean).join('; ');
+          issues.push({
+            level: 'WARNING',
+            path: 'design.org',
+            message:
+              `design.org level-one headings must be ${this.formatSectionList(expected)} in that order (${problems}).`,
+          });
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error;
+      }
+    }
+
     const sidecarIssue = checkForbiddenModelViewSidecar(changeDir);
     if (sidecarIssue) {
       issues.push({
