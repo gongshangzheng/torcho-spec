@@ -1,5 +1,7 @@
 ---
-description: Start a task after confirming its leaf scope and criteria.
+description: Start guidance emitted by tspec task start and tspec task next --start.
 dynamicInstruction: task.start
 ---
-Confirm the leaf scope and acceptance criteria before starting. Split or insert tasks when the current scope is too large, and use Org syntax for tracked artifacts.
+Emit the live start guidance with `tspec task start <id> --change <name> --json`, or select and start the next eligible leaf atomically with `tspec task next --start --change <name> --json`. Follow the returned role contract and scope review.
+
+Next: tspec task next --start --change <name> --json

@@ -190,7 +190,7 @@ describe('FSM hints and instructions query separation', () => {
       expect(contentPayload.id).toBe(key);
       expect(contentPayload.body).not.toContain(INDEPENDENT_ACCEPTANCE_REMINDER);
       expect(contentPayload.body).not.toContain(TASK_START_GUIDANCE.message);
-      expect(contentPayload.body).not.toContain('task next');
+      expect(contentPayload.body).toContain('Next:');
       for (const role of ['solo', 'planner', 'executor', 'verifier'] as const) {
         expect(contentPayload.body).not.toContain(getRoleContract(role));
       }

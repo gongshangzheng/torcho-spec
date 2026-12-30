@@ -63,6 +63,10 @@ Specs state the behavioral contract (What). Criteria entries state only how to p
 
 \`:FILES:\` on leaf tasks is optional. Serial single-worker tasks need no \`:FILES:\`; when parallel worktrees in one repository may collide, declare at most one coarse directory- or module-level range instead of enumerating individual files.
 
+## Task Dependencies
+
+Express cross-Change dependencies at the task level: put the other Change's ID or a specific Task UUID in \`:DEPENDS_ON:\` on the dependent task. This gates that task while independent sibling tasks remain startable.
+
 ## Optional FSM
 
 ${FSM_CREATION_RULE}

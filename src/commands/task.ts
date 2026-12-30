@@ -857,6 +857,18 @@ export async function taskMutateCommand(
     mutation.type === 'submit' && result.applied
       ? INDEPENDENT_ACCEPTANCE_REMINDER
       : undefined;
+  let archiveNext: string | undefined;
+  if (mutation.type === 'accept' && result.applied) {
+    const readiness = await readOrgTasksReadiness(
+      changeDir,
+      root.path,
+      context.schemaName,
+      { graphMode: 'readonly' }
+    );
+    if (!readiness.missing && readiness.readiness.ready) {
+      archiveNext = withStoreFlag(root, `tspec change archive ${change}`);
+    }
+  }
   if (options.json) {
     console.log(
       JSON.stringify(
@@ -880,6 +892,7 @@ export async function taskMutateCommand(
           ...rolePayload,
           ...(manualStartHint !== undefined ? { hint: manualStartHint } : {}),
           ...(acceptanceReminder !== undefined ? { reminder: acceptanceReminder } : {}),
+          ...(archiveNext !== undefined ? { next: archiveNext } : {}),
           sourcePath,
           ...rootOutput,
         },
@@ -910,6 +923,9 @@ export async function taskMutateCommand(
   printNewlyReadyTasks(result.newlyReady);
   printBlockedDownstreamTasks(result.blockedDownstream);
   printWriteCountDeltas(result.changes);
+  if (archiveNext !== undefined) {
+    console.log(`Next: ${archiveNext}`);
+  }
   if (roleScoped) {
     console.log();
     console.log(renderRoleContractText(role));

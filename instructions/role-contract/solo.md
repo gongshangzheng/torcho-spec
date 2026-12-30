@@ -1,5 +1,7 @@
 ---
-description: Default single-agent execution contract for a started task.
+description: Live solo role contract emitted by tspec task next --start.
 dynamicInstruction: role-contract.solo
 ---
-Follow the task scope, acceptance criteria, and role contract for the started task.
+This page describes the solo role binding. Emit the live contract with `tspec task next --start --change <name> --json --role solo` and follow the returned instructions before acting.
+
+Next: tspec task next --start --change <name> --json --role solo

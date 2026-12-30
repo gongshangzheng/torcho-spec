@@ -58,6 +58,12 @@ describe('artifact-workflow CLI commands', () => {
     return values;
   }
 
+  async function instructionPage(id: string): Promise<string> {
+    const result = await runCLI(['instruction', id, '--content', '--json'], { cwd: tempDir });
+    expect(result.exitCode, getOutput(result)).toBe(0);
+    return (JSON.parse(result.stdout) as { body: string }).body;
+  }
+
   /**
    * Creates a test change with the specified artifacts completed.
    * Note: An "active" change requires at least a proposal.md file to be detected.
@@ -500,23 +506,39 @@ rules:
     const designInstructions = await detail('design', ['instruction'], 'org-change');
     expect(designInstructions.instruction).toContain('Document task dependencies and independent verification evidence');
     const tasksInstructions = await detail('tasks', ['instruction'], 'org-change');
-    expect(tasksInstructions.instruction).toContain('smallest coherent behavior');
-    expect(tasksInstructions.instruction).toContain('--preview');
     expect(tasksInstructions.instruction).toContain('workflow-v1');
+    expect(tasksInstructions.instruction).toContain('tspec instruction tasks --content');
+    expect(tasksInstructions.instruction).toContain('tspec instruction tasks.properties --content');
+    expect(tasksInstructions.instruction).toContain('tspec instruction tasks.workflow-v1 --content');
+    expect(tasksInstructions.instruction).toContain('tspec instruction tasks.authoring --content');
+    expect(tasksInstructions.instruction).toContain('tspec instruction tasks.acceptance --content');
+    expect(tasksInstructions.instruction).toContain(':ACCEPTANCE_FOR:');
     expect(tasksInstructions.instruction).not.toContain('plain group');
     expect(tasksInstructions.instruction).not.toContain('TASK_ID');
+    const tasksPage = await instructionPage('tasks');
+    expect(tasksPage).toContain('smallest coherent behavior');
+    const authoringPage = await instructionPage('tasks.authoring');
+    expect(authoringPage).toContain('--preview');
+    expect(authoringPage).toContain('--preview-hash');
     await fs.writeFile(path.join(changeDir, 'design.org'), '* Context\nOrg design.\n');
     await fs.writeFile(
       path.join(changeDir, 'tasks.org'),
       '#+TSPEC_TASK_MODEL: workflow-v1\n#+TODO: TODO DOING | DONE CANCELLED\n* TODO Item\n:PROPERTIES:\n:ID: item-1\n:END:\nDo\n** Criteria\nPass\n'
     );
     const applyInstructions = await detail('apply', ['instruction'], 'org-change');
-    expect(applyInstructions.instruction).toContain('tspec task evidence');
-    expect(applyInstructions.instruction).toContain('tspec task submit');
-    expect(applyInstructions.instruction).toContain('tspec task accept');
-    expect(applyInstructions.instruction).toContain('tspec task reopen');
-    expect(applyInstructions.instruction).toContain('tspec task cancel');
     expect(applyInstructions.instruction).toContain('tspec task ready');
+    expect(applyInstructions.instruction).toContain('tspec instruction apply --content');
+    expect(applyInstructions.instruction).toContain('tspec instruction tasks.acceptance --content');
+    const applyPage = await instructionPage('apply');
+    expect(applyPage).toContain('tspec task submit');
+    expect(applyPage).toContain('tspec task ready');
+    const acceptancePage = await instructionPage('tasks.acceptance');
+    expect(acceptancePage).toContain('tspec task evidence');
+    expect(acceptancePage).toContain('tspec task submit');
+    expect(acceptancePage).toContain('tspec task accept');
+    expect(acceptancePage).toContain('tspec task reopen');
+    expect(acceptancePage).toContain('tspec task cancel');
+    expect(acceptancePage).toContain('tspec task ready');
     const existing = await showArtifacts('markdown-change');
     expect(existing.artifacts).toEqual(before.artifacts);
   }, 60_000);
@@ -974,7 +996,7 @@ artifacts:
       expect(await fs.readdir(changesDir)).toEqual(before);
     });
 
-    it('writes lifecycle metadata, prints validate --strict next hint, and fails validation with path and line', async () => {
+  it('writes lifecycle metadata, prints an authoring next hint, and fails validation with path and line', async () => {
       const before = await fs.readdir(changesDir);
       const clarify = await runCLI(['change', 'new', 'lifecycle-demo'], { cwd: tempDir });
       expect(clarify.exitCode, getOutput(clarify)).toBe(0);
@@ -989,7 +1011,7 @@ artifacts:
       );
       expect(created.exitCode, getOutput(created)).toBe(0);
       const output = getOutput(created);
-      expect(output).toContain('Next: tspec change validate lifecycle-demo --strict');
+      expect(output).toContain('Next: tspec instruction proposal --content');
       expect(output).not.toContain('tspec status --change');
 
       const changeDir = path.join(changesDir, 'lifecycle-demo');
@@ -1019,7 +1041,7 @@ artifacts:
         change: { id: string; schema: string; metadataPath: string };
         next: string;
       };
-      expect(jsonPayload.next).toBe('tspec change validate lifecycle-json-demo --strict');
+      expect(jsonPayload.next).toBe('tspec instruction proposal --content');
       const jsonStatus = readChangeLifecycleMetadata(path.join(changesDir, 'lifecycle-json-demo'));
       expect(jsonStatus.kind).toBe('valid');
       if (jsonStatus.kind !== 'valid') throw new Error('expected valid lifecycle metadata');
@@ -1824,8 +1846,12 @@ artifacts:
       expect(roleContract).toContain('Read supporting code as context and write only the implementation inside the task scope.');
       expect(roleContract).toContain('Never accept or reject your own implementation.');
     const instruction = (await detail('apply', ['instruction'], 'role-apply-change')).instruction;
-    expect(instruction).toContain('tspec task submit');
-    expect(instruction).toContain('tspec task accept');
+    expect(instruction).toContain('tspec instruction apply --content');
+    expect(instruction).toContain('tspec instruction tasks.acceptance --content');
+    const applyPage = await instructionPage('apply');
+    expect(applyPage).toContain('tspec task submit');
+    const acceptancePage = await instructionPage('tasks.acceptance');
+    expect(acceptancePage).toContain('tspec task accept');
       expect(text.stdout).not.toContain('<syntax_hint>');
       expect(String(roleContract)).toContain('Never accept or reject your own implementation.');
     });

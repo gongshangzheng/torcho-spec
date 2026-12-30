@@ -17,11 +17,17 @@ Use this skill whenever the user asks to start, inspect, revise, execute, valida
 
 ## CLI Entry Points
 
-- `tspec change list --json` — list active changes
+- `tspec change list [--state <planning|active|aborted|completed|cancelled>] --json` — list changes (filter by exact lifecycle state; counts stay invariant)
 - `tspec change new "<name>"` — print clarification prompt; add `--clarified` to create (and `--artifacts proposal,specs,design,tasks` to generate schema templates)
-- `tspec status --change "<name>" --json` — inspect artifact status and next step
-- `tspec instructions <artifact-id|apply|archive> --change "<name>" --json` — one-line description (`{ key, description }` in JSON); read semantic instruction pages with `tspec instructions <key> --content`, or one workflow field with `--detail <key>`
+- `tspec change init "<name>" <artifact...>` — scaffold official artifact templates into an existing change; refuses to overwrite existing files
+- `tspec change show "<name>" --artifacts --json` — inspect artifact status and next step
+- `tspec instruction [id] [--list] [--prefix <p>] [--files] [--content] --json` — pure semantic lookup over `instructions/*.md`; read a page body with `--content`
+- `tspec change show "<name>" --artifact <artifact-id> --detail <key> --json` — read one artifact field; valid keys include `instruction`, `syntaxHint`, `template`, `context`, `rules`, and `resolvedOutputPath`
+- Before creating a missing artifact, read its `instruction` and `template` details and scaffold the official template with `tspec change init`; for `design.org`, keep `* Context`, `* Architecture & Module Breakdown`, `* Approach`, and `* Risks & Boundaries`.
 - `tspec change show "<slug...>" [--actions] [--artifacts|--artifact <id,...>] --json` — state, leaf progress, startable count, visible upstream dependencies, and task issues; read proposal or artifact source text with READ
+- `tspec change activate|abort|reopen <slug> --json` — transition change lifecycle (`planning -> active`, `active -> aborted`, `aborted -> active`)
+- `tspec change cancel <slug...> --json` — cancel `planning` or `aborted` changes and archive them without publishing specs or FSMs
+- `tspec change dependency list|add|remove|set <slug> [dep...] [--clear] --json` — inspect or atomically update change-level `depends_on` links
 - `tspec spec show "<spec-id>" --json` — requirement catalog; add `--req <name>` for one requirement and its scenarios
 - `tspec spec diff <capability> --change "<slug>" --json` — diff one capability between a change delta spec and the main spec without modifying files
 - `tspec fsm list --json` / `tspec fsm show <slug> [--state <id>] [--event <name>] --json` — slug, lifecycle, states and counts; expand matching transitions with `--state` or `--event`, and add `--change <id>` to either command to read only that change
@@ -29,7 +35,8 @@ Use this skill whenever the user asks to start, inspect, revise, execute, valida
 - `tspec task list <handle|short-id> --change "<name>" --sections criteria,evidences --json` — list direct Criteria or Evidences entry titles and short slugs (selector-less global `task list` is rejected)
 - `tspec task next --change "<name>" --json` — next leaf task using short handles and short IDs
 - `tspec task show <handle|short-id> --change "<name>" --json` — one task by handle, short ID, or `id:<uuid>`; `--sections` selects body parts, or `--criterion <slug,...>` / `--evidence <slug,...>` expands selected entry bodies (mutually exclusive with `--sections`)
-- `tspec task criterion add|edit <handle|short-id> --change "<name>" ...` — manage stable Criterion entries (`--verifier script:<path>|intelligence`, optional single-line JSON `--input` for `script:`); see `tspec instructions task.criterion.script --content` for the script protocol
+- `tspec task create --change "<name>" --input <json>|--input-file <path> --json` — atomically create one or more Org tasks from JSON (mutually exclusive with single-item flags)
+- `tspec task criterion add|edit <handle|short-id> --change "<name>" ...` — manage stable Criterion entries (`--verifier script:<path>|intelligence`, optional single-line JSON `--input` for `script:`); see `tspec instruction task.criterion.script --content` for the script protocol
 - `tspec spec list --json` / `tspec spec search <query> --json` — list specs or search symbols and error codes
 - `tspec decide <slug> --change "<name>" --reason "<why>"` — resolve a pending decision node
 - `tspec change validate "<name>" --strict` — validate a change
@@ -40,7 +47,7 @@ Use this skill whenever the user asks to start, inspect, revise, execute, valida
 All changes to global `tspec/specs/` and `tspec/fsms/*.mmd` go through a Change; never edit baseline specs or baseline FSMs directly. For lightweight spec or FSM-transition changes use `tspec change quick <name> [--summary <org>] [--spec <cap>] [--fsm <slug>[=<terminating|persistent>]]` to scaffold a minimal `proposal.org` plus optional delta/FSM skeletons and `quick: true` metadata (`skip_specs: true` when `--spec` is omitted); a baseline FSM uses `<slug>` and preserves its lifecycle, while a new FSM requires `=<terminating|persistent>`. `tspec change quick <name> --apply` works only on an existing quick change: it compares current uncommitted workspace changes (staged, unstaged, and untracked non-ignored files), rejects edits under `src/`, `schemas/`, `skills/`, `bin/`, `packages/`, `package.json`, or `pnpm-lock.yaml` and any FSM state-node addition or removal, validates strictly, then runs non-interactive sync/archive (skipping sync when there are no delta specs). Committed-only changes are ignored by the boundary guard; move protected edits or FSM state-node changes to a standard Change with independent verifier acceptance.
 
 **Human review (`spec-driven-org`)**
-- Opt in with `review_contract: true` in `.tspec.yaml`; then Proposal fills `Intent`, `Scope`, `Permissions Requested`, `Acceptance`, and `requirement_refs` cites confirmed `tspec/requirements/requirements.org` IDs and versions. Design uses `Approach`; Spec uses `** Constraint:` plus review drawer properties. Ordinary Changes keep these optional. Read one rule, template, or context value with `tspec instructions <artifact-id> --change "<name>" --detail <key> --json`.
+- Opt in with `review_contract: true` in `.tspec.yaml`; then Proposal fills `Intent`, `Scope`, `Permissions Requested`, `Acceptance`, and `requirement_refs` cites confirmed `tspec/requirements/requirements.org` IDs and versions. Design uses `Approach`; Spec uses `** Constraint:` plus review drawer properties. Ordinary Changes keep these optional. Read one rule, template, or context value with `tspec change show "<name>" --artifact <artifact-id> --detail <key> --json`.
 - Approved Spec scenarios and effective deltas govern execution; Proposal is background and confirmation is version-bound. Facts, checks, and `decisions.yaml` records never grant permission (`torcho-core` or a trusted channel checks it). Clarify before Change (dialogue is Agent guidance, not machine-enforced); one requirement may yield many Changes, without personal questionnaires (`MyConf` boundary).
 
 ## Spec and Acceptance Evidence
@@ -50,6 +57,10 @@ Specs state the behavioral contract (What). Criteria entries state only how to p
 ## Optional Task Scope
 
 `:FILES:` on leaf tasks is optional. Serial single-worker tasks need no `:FILES:`; when parallel worktrees in one repository may collide, declare at most one coarse directory- or module-level range instead of enumerating individual files.
+
+## Task Dependencies
+
+Express cross-Change dependencies at the task level: put the other Change's ID or a specific Task UUID in `:DEPENDS_ON:` on the dependent task. This gates that task while independent sibling tasks remain startable.
 
 ## Optional FSM
 

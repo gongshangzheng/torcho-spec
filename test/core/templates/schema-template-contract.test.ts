@@ -147,11 +147,17 @@ describe('built-in schema and template contract', () => {
     expect(parsedTasks.tasks.some(entry => entry.task.state === 'TODO')).toBe(true);
   });
 
-  it('spec-driven-org: schema instructions and tasks template document submit/accept/reject and Core-bound recorders without task done', () => {
+  it('spec-driven-org: schema routers and task pages document submit/accept/reject and Core-bound recorders without task done', () => {
     const schema = loadSchema(path.join(REPO_ROOT, 'schemas', 'spec-driven-org', 'schema.yaml'));
     const tasksInstruction = schema.artifacts.find(artifact => artifact.id === 'tasks')?.instruction ?? '';
     const applyInstruction = schema.apply?.instruction ?? '';
     const tasksTemplate = readSchemaFile('spec-driven-org', path.join('templates', 'tasks.org'));
+    const tasksPage = fs.readFileSync(path.join(REPO_ROOT, 'instructions', 'tasks.md'), 'utf-8');
+    const acceptancePage = fs.readFileSync(
+      path.join(REPO_ROOT, 'instructions', 'tasks', 'acceptance.md'),
+      'utf-8'
+    );
+    const applyPage = fs.readFileSync(path.join(REPO_ROOT, 'instructions', 'apply.md'), 'utf-8');
     const canonicalDirective = '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED';
 
     expect(tasksInstruction).toContain(canonicalDirective);
@@ -160,21 +166,30 @@ describe('built-in schema and template contract', () => {
     for (const [label, text] of [
       ['tasks.instruction', tasksInstruction],
       ['apply.instruction', applyInstruction],
+      ['tasks.md', tasksPage],
+      ['tasks/acceptance.md', acceptancePage],
+      ['apply.md', applyPage],
       ['templates/tasks.org', tasksTemplate],
     ] as const) {
       expect(text, `${label} must not reference the old directive`).not.toContain('#+TODO: TODO DOING | DONE CANCELLED');
       expect(text, `${label} must not reference task done`).not.toMatch(/\btask done\b/i);
       expect(text, `${label} must not instruct --recorder on task accept`).not.toMatch(/task accept[^\n]*--recorder/);
       expect(text, `${label} must not instruct --recorder on task reject`).not.toMatch(/task reject[^\n]*--recorder/);
-      expect(text, `${label} must document task submit`).toContain('task submit');
-      expect(text, `${label} must document task accept`).toContain('task accept');
-      expect(text, `${label} must document task reject`).toContain('task reject');
-      expect(text, `${label} must document :DRIVER:`).toContain(':DRIVER:');
-      expect(text, `${label} must document Core-bound independent recorder`).toContain('Core-bound independent recorder');
     }
 
-    expect(applyInstruction).toContain('torcho-core');
-    expect(applyInstruction).toContain('task reject <id> --change <name> --reason');
+    expect(tasksInstruction).toContain('tspec instruction tasks.acceptance --content');
+    expect(applyInstruction).toContain('tspec instruction tasks.acceptance --content');
+    expect(acceptancePage).toContain('task submit');
+    expect(acceptancePage).toContain('task accept');
+    expect(acceptancePage).toContain('task reject');
+    expect(acceptancePage).toContain(':DRIVER:');
+    expect(acceptancePage).toContain('Core-bound independent recorder');
+    expect(acceptancePage).toContain('torcho-core');
+    expect(applyPage).toContain('task submit');
+    expect(applyPage).toContain('Core-bound independent recorder');
+    expect(applyPage).toContain('torcho-core');
+
+    expect(acceptancePage).toContain('task reject <id> --change <name> --reason');
     expect(tasksTemplate).toContain('task reject <id> --reason');
   });
 

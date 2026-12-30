@@ -310,6 +310,9 @@ describe('tspec change show contracts', () => {
     expect(allText.stdout).toContain('tasks     created');
     expect(allText.stdout.match(/\? optional/g)).toHaveLength(1);
     expect(allText.stdout).not.toContain('PROPOSAL_SUMMARY_SENTINEL');
+    expect(allText.stdout).toContain(
+      'Next: tspec task next --start --change audio-attention --json'
+    );
 
     const allJson = await cli(['change', 'show', 'audio-attention', '--artifacts', '--json']);
     expect(allJson.exitCode, allJson.stdout + allJson.stderr).toBe(0);
@@ -321,6 +324,9 @@ describe('tspec change show contracts', () => {
       { id: 'fsm', status: 'ready', optional: true, items: [] },
       { id: 'tasks', status: 'created', optional: false, items: [] },
     ]);
+    expect(allPayload.changes[0].next).toBe(
+      'tspec task next --start --change audio-attention --json'
+    );
     expect(allJson.stdout).not.toContain('spec.org');
     expect(allJson.stdout).not.toContain('.hidden-cap');
 

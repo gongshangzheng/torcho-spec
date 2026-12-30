@@ -1121,7 +1121,9 @@ rules:
         expect(fsmInstructions.template).toContain('end note');
 
         const tasksInstructions = generateInstructions(context, 'tasks', tempDir);
-        expect(tasksInstructions.instruction).toContain('tspec task create');
+        expect(tasksInstructions.instruction).toContain(
+          'tspec instruction tasks.authoring --content'
+        );
         expect(tasksInstructions.instruction).toMatch(/UUID/i);
       });
 

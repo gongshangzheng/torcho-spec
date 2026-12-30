@@ -130,6 +130,16 @@ export async function taskNextGroupsCommand(
       ...(pendingDecisions.length > 0 ? { pendingDecisions } : {}),
     };
   }, requestedChanges);
+  const planningChanges = (requestedChanges ?? [])
+    .filter((slug, index, all) => all.indexOf(slug) === index)
+    .filter((slug) => {
+      const entry = snapshot.bySlug.get(slug);
+      return entry?.state === 'planning' && liveDirs.has(entry.changeDir);
+    });
+  const planningNext =
+    planningChanges.length === 1
+      ? `Change '${planningChanges[0]}' is in planning; run 'tspec change activate ${planningChanges[0]}'.`
+      : undefined;
   if (options.json) {
     const singlePending =
       requestedChanges?.length === 1 && groups[0]?.pendingDecisions?.length
@@ -145,6 +155,7 @@ export async function taskNextGroupsCommand(
                 pendingDecisions: singlePending,
               }
             : {}),
+          ...(planningNext ? { next: planningNext } : {}),
           groups,
           root: toRootOutput(root),
         },
@@ -168,9 +179,10 @@ export async function taskNextGroupsCommand(
     ].join('\n');
   });
   console.log(blocks.length ? blocks.join('\n\n') : 'No startable tasks');
+  for (const slug of planningChanges) {
+    console.log(`Next: Change '${slug}' is in planning; run 'tspec change activate ${slug}'.`);
+  }
   if (groups.some(({ tasks }) => tasks.length > 0)) {
-    console.log(
-      'Next: If a listed task cannot actually start yet, add a dependency (DEPENDS_ON) on it with tspec task dependency add <task> <blocker> --change <name>.'
-    );
+    console.log('Next: tspec task next --start --change <name> --role <role>');
   }
 }

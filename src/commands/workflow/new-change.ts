@@ -26,7 +26,11 @@ import { resolveSchema } from '../../core/artifact-graph/index.js';
 import { getSchemaDir } from '../../core/artifact-graph/resolver.js';
 import { buildCommand } from '../../cli/command-definitions/derive.js';
 import { printJson, statusFromError, validateSchemaExists } from './shared.js';
-import { parseRequestedArtifacts, planCreationTemplates } from './change-templates.js';
+import {
+  artifactAuthoringNext,
+  parseRequestedArtifacts,
+  planCreationTemplates,
+} from './change-templates.js';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -233,7 +237,7 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
         metadataPath: path.join(result.changeDir, '.tspec.yaml'),
         schema: result.schema,
       },
-      next: withStoreFlag(root, `tspec change validate ${name} --strict`),
+      next: await artifactAuthoringNext(root, name, plannedTemplates[0]?.artifactId),
       ...(context ? { context } : {}),
       root: toRootOutput(root),
     };
