@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke-tests a standalone binary from build.mjs: version, built-in schemas,
-# and a real init → change → change show --artifacts → instructions run in a scratch project.
+# and a real init → change → change show → instruction run in a scratch project.
 #
 #   bash scripts/binary/smoke.sh dist-bin/tspec-<os>-<arch>
 #   bash scripts/binary/smoke.sh --no-node-only dist-bin/tspec-<os>-<arch>
@@ -120,11 +120,12 @@ version=$("$run_bin" --version)
 grep -q 'schema: spec-driven-org' tspec/config.yaml || fail "init did not configure spec-driven-org"
 "$run_bin" change new demo --clarified --artifacts proposal,specs,design,tasks > /dev/null
 "$run_bin" change show demo --artifacts --json | grep -q '"id": "proposal"' || fail "change show --artifacts did not report proposal"
-"$run_bin" instructions proposal --change demo --detail template | grep -q '#+TITLE: Proposal' || fail "instructions missing the proposal template"
+"$run_bin" instruction proposal --content | grep -q 'Author `proposal.org`' || fail "built-in proposal instruction not found"
+"$run_bin" change show demo --artifact proposal --detail template | grep -q '#+TITLE: Proposal' || fail "proposal template not found"
 
 # A damaged copy of the extracted schemas is repaired, not trusted.
 find "$XDG_DATA_HOME" -path '*binary-schemas*' -name proposal.org -delete
-"$run_bin" instructions proposal --change demo --detail template | grep -q '#+TITLE: Proposal' || fail "damaged schema copy was not repaired"
+"$run_bin" change show demo --artifact proposal --detail template | grep -q '#+TITLE: Proposal' || fail "damaged schema copy was not repaired"
 
 # Standalone task tree read on a fixed release-sample fixture.
 "$run_bin" change new release-sample --clarified --artifacts tasks > /dev/null

@@ -805,7 +805,9 @@ describe('installer sources', () => {
     expect(smoke).not.toContain('openspec-propose');
     expect(smoke).toContain('.claude/skills/tspec/SKILL.md');
     expect(smoke).toContain('spec-driven-org');
-    expect(smoke).toContain('--detail template');
+    expect(smoke).toContain('instruction proposal --content');
+    expect(smoke).toContain('change show demo --artifact proposal --detail template');
+    expect(smoke).not.toContain('instructions proposal');
     expect(smoke).toContain('proposal.org');
     expect(smoke).toContain('task tree --change release-sample --json');
     expect(smoke).toContain('--no-node-only');
