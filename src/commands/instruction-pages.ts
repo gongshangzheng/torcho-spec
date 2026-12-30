@@ -7,9 +7,16 @@ import {
 import { StoreError } from '../core/store/errors.js';
 import { fileURLToPath } from 'node:url';
 
-export const BUILTIN_INSTRUCTION_SOURCE_ROOT = fileURLToPath(
-  new URL('../../instructions/', import.meta.url)
-);
+let builtinInstructionSourceRootOverride: (() => string) | undefined;
+
+export function setBuiltinInstructionSourceRoot(resolveRoot: () => string): void {
+  builtinInstructionSourceRootOverride = resolveRoot;
+}
+
+export function getBuiltinInstructionSourceRoot(): string {
+  if (builtinInstructionSourceRootOverride) return builtinInstructionSourceRootOverride();
+  return fileURLToPath(new URL('../../instructions/', import.meta.url));
+}
 
 export interface InstructionPageOptions {
   change?: string;
@@ -71,7 +78,7 @@ export async function shouldRouteInstructionPages(
     return hasWorkflowContext(options) ? 'workflow' : 'pages';
   }
 
-  const index = await loadInstructionIndex(BUILTIN_INSTRUCTION_SOURCE_ROOT);
+  const index = await loadInstructionIndex(getBuiltinInstructionSourceRoot());
   if (hasArtifactContext(options)) {
     return 'workflow';
   }
@@ -94,7 +101,7 @@ export async function instructionPagesCommand(
   key: string | undefined,
   options: InstructionPageOptions
 ): Promise<void> {
-  const index = await loadInstructionIndex(BUILTIN_INSTRUCTION_SOURCE_ROOT);
+  const index = await loadInstructionIndex(getBuiltinInstructionSourceRoot());
   const page = key === undefined ? undefined : index.pages.get(key);
 
   if (

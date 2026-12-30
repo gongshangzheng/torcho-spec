@@ -193,9 +193,15 @@ jobs:
       - name: Verify installed module layout
         shell: bash
         run: |
-          layout="dist-bin/layout-$ASSET"
-          rm -rf "$layout"
-          mkdir -p "$layout"
+          verify="dist-bin/verify-$ASSET"
+          if [ "$RUNNER_OS" = Windows ]; then
+            layout="$verify/layout"
+          else
+            layout="$verify/安装 目录 ü"
+          fi
+          decoy="$verify/decoy 干扰"
+          rm -rf "$verify"
+          mkdir -p "$layout" "$decoy/graph" "$verify/graph"
           version=$(node -p "require('./package.json').version")
           if [ "$RUNNER_OS" = Windows ]; then
             archive="dist-bin/release/tspec-$ASSET.zip"
@@ -207,12 +213,26 @@ jobs:
             tar -xzf "$archive" -C "$layout"
           fi
           cp dist-bin/release/release-manifest.json "$layout/RELEASE-MANIFEST.json"
-          node scripts/binary/verify-installed-module.mjs \
-            --install-dir "$layout" \
-            --cli "$cli" \
-            --version "$version" \
-            --manifest dist-bin/release/release-manifest.json \
-            --asset "$ASSET"
+          # Same-named modules in the working directory and install parent must not be loaded.
+          printf 'throw new Error("decoy module loaded");\n' > "$decoy/graph/org-task-graph.mjs"
+          printf 'throw new Error("parent decoy module loaded");\n' > "$verify/graph/org-task-graph.mjs"
+          extra=()
+          # The musl executable only runs inside the Alpine container below.
+          if [ -z "$ALPINE" ]; then
+            extra+=(--check-cli)
+          fi
+          repo="$(pwd)"
+          (
+            cd "$decoy"
+            NODE_PATH="$PWD" node "$repo/scripts/binary/verify-installed-module.mjs" \
+              --install-dir "$repo/$layout" \
+              --cli "$cli" \
+              --version "$version" \
+              --manifest "$repo/dist-bin/release/release-manifest.json" \
+              --asset "$ASSET" \
+              "${extra[@]}"
+          )
+          rm -rf "$verify"
 
       - name: Smoke test
         run: |
@@ -261,19 +281,38 @@ jobs:
           for _ in $(seq 20); do curl -sf -o /dev/null http://127.0.0.1:8765/SHA256SUMS && break; sleep 0.5; done
           expected="$(node -p "require('./package.json').version")"
           if [ -n "$ALPINE" ]; then
-            docker run --rm --network host -v "$PWD/dist-bin:/dist:ro" "alpine:$ALPINE" sh -c \
-              "apk add --no-cache libstdc++ libgcc >/dev/null &&
-               TSPEC_VERSION=v$expected TSPEC_DOWNLOAD_URL=http://127.0.0.1:8765 TSPEC_INSTALL_DIR=/opt/bin sh /dist/release/install.sh &&
-               cmp /opt/bin/tspec /dist/tspec-$ASSET"
+            docker run --rm --network host -v "$PWD:/src:ro" -v "$PWD/dist-bin:/dist:ro" "alpine:$ALPINE" sh -c \
+              "apk add --no-cache bash libstdc++ libgcc >/dev/null &&
+               TSPEC_VERSION=v$expected TSPEC_DOWNLOAD_URL=http://127.0.0.1:8765 TSPEC_INSTALL_DIR='/opt/安装 bin ü' sh /dist/release/install.sh &&
+               cmp '/opt/安装 bin ü/tspec' /dist/tspec-$ASSET &&
+               test -f '/opt/安装 bin ü/graph/org-task-graph.mjs' &&
+               test -f '/opt/安装 bin ü/graph/interface.json' &&
+               test -f '/opt/安装 bin ü/schemas/spec-driven/schema.yaml' &&
+               test -f '/opt/安装 bin ü/LICENSE' &&
+               test -f '/opt/安装 bin ü/RELEASE-MANIFEST.json' &&
+               bash /src/scripts/binary/smoke.sh --no-node-only '/opt/安装 bin ü/tspec'"
           else
-            TSPEC_VERSION=v$expected TSPEC_DOWNLOAD_URL=http://127.0.0.1:8765 TSPEC_INSTALL_DIR="$RUNNER_TEMP/bin" sh dist-bin/release/install.sh
-            cmp "$RUNNER_TEMP/bin/tspec" "dist-bin/tspec-$ASSET"
-            node scripts/binary/verify-installed-module.mjs \
-              --install-dir "$RUNNER_TEMP/bin" \
-              --cli tspec \
-              --version "$expected" \
-              --manifest dist-bin/release/release-manifest.json \
-              --asset "$ASSET"
+            verify="$RUNNER_TEMP/verify 安装 $ASSET"
+            install_dir="$verify/安装 bin ü"
+            decoy="$verify/decoy 干扰"
+            rm -rf "$verify"
+            mkdir -p "$decoy/graph" "$verify/graph"
+            printf 'throw new Error("decoy module loaded");\n' > "$decoy/graph/org-task-graph.mjs"
+            printf 'throw new Error("parent decoy module loaded");\n' > "$verify/graph/org-task-graph.mjs"
+            TSPEC_VERSION=v$expected TSPEC_DOWNLOAD_URL=http://127.0.0.1:8765 TSPEC_INSTALL_DIR="$install_dir" sh dist-bin/release/install.sh
+            cmp "$install_dir/tspec" "dist-bin/tspec-$ASSET"
+            repo="$(pwd)"
+            (
+              cd "$decoy"
+              NODE_PATH="$PWD" node "$repo/scripts/binary/verify-installed-module.mjs" \
+                --install-dir "$install_dir" \
+                --cli tspec \
+                --version "$expected" \
+                --manifest "$repo/dist-bin/release/release-manifest.json" \
+                --asset "$ASSET" \
+                --check-cli
+            )
+            rm -rf "$verify"
           fi
 
       # Same as above for Windows, in both PowerShell 7 and the Windows
@@ -301,9 +340,17 @@ jobs:
           $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
           $before = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
           $key.SetValue('Path', "$before;%USERPROFILE%\tspec-path-probe", 'ExpandString')
+          $verifier = (Resolve-Path 'scripts/binary/verify-installed-module.mjs').Path
+          $manifest = (Resolve-Path 'dist-bin/release/release-manifest.json').Path
           try {
             foreach ($shell in 'pwsh', 'powershell') {
-              $dir = Join-Path $env:RUNNER_TEMP "install $shell"
+              $verifyRoot = Join-Path $env:RUNNER_TEMP "verify 安装 $shell"
+              $dir = Join-Path $verifyRoot '安装 bin ü'
+              $decoy = Join-Path $verifyRoot 'decoy 干扰'
+              Remove-Item -Recurse -Force $verifyRoot -ErrorAction SilentlyContinue
+              New-Item -ItemType Directory -Force -Path (Join-Path $verifyRoot 'graph'), (Join-Path $decoy 'graph') | Out-Null
+              Set-Content -Path (Join-Path $verifyRoot 'graph/org-task-graph.mjs') -Value 'throw new Error("parent decoy module loaded");'
+              Set-Content -Path (Join-Path $decoy 'graph/org-task-graph.mjs') -Value 'throw new Error("decoy module loaded");'
               foreach ($run in 1, 2) {
                 & $shell -NoProfile -Command "`$env:TSPEC_VERSION='v$expectedVersion'; `$env:TSPEC_DOWNLOAD_URL='http://127.0.0.1:8765'; `$env:TSPEC_INSTALL_DIR='$dir'; irm http://127.0.0.1:8765/install.ps1 | iex"
                 if ($LASTEXITCODE -ne 0) { throw "$shell install run $run failed" }
@@ -312,8 +359,15 @@ jobs:
               if ((Get-FileHash $exe).Hash -ne (Get-FileHash "dist-bin/tspec-$env:ASSET.exe").Hash) { throw "$shell installed the wrong file" }
               & $exe --version
               if ($LASTEXITCODE -ne 0) { throw "$shell's installed copy does not run" }
-              node scripts/binary/verify-installed-module.mjs --install-dir $dir --cli tspec.exe --version $expectedVersion --manifest dist-bin/release/release-manifest.json --asset $env:ASSET
-              if ($LASTEXITCODE -ne 0) { throw "$shell did not install the graph module layout" }
+              Push-Location $decoy
+              try {
+                $env:NODE_PATH = $decoy
+                node $verifier --install-dir $dir --cli tspec.exe --version $expectedVersion --manifest $manifest --asset $env:ASSET --check-cli
+                if ($LASTEXITCODE -ne 0) { throw "$shell did not install the graph module layout" }
+              } finally {
+                Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
+                Pop-Location
+              }
               $raw = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
               if (@($raw -split ';' | Where-Object { $_ -eq $dir }).Count -ne 1) { throw "$shell did not add $dir to the user PATH exactly once: $raw" }
           if ($raw -notlike '*%USERPROFILE%\tspec-path-probe*') { throw "$shell expanded the user PATH: $raw" }
@@ -321,10 +375,11 @@ jobs:
             }
             # A relative folder is saved to PATH as an absolute one; a custom name is kept.
             Push-Location $env:RUNNER_TEMP
-            pwsh -NoProfile -Command "`$env:TSPEC_VERSION='v$expectedVersion'; `$env:TSPEC_DOWNLOAD_URL='http://127.0.0.1:8765'; `$env:TSPEC_INSTALL_DIR='relative install'; `$env:TSPEC_INSTALL_NAME='tspec-renamed.exe'; irm http://127.0.0.1:8765/install.ps1 | iex"
+            $relative = 'relative 安装 ü'
+            pwsh -NoProfile -Command "`$env:TSPEC_VERSION='v$expectedVersion'; `$env:TSPEC_DOWNLOAD_URL='http://127.0.0.1:8765'; `$env:TSPEC_INSTALL_DIR='$relative'; `$env:TSPEC_INSTALL_NAME='tspec-renamed.exe'; irm http://127.0.0.1:8765/install.ps1 | iex"
             Pop-Location
             if ($LASTEXITCODE -ne 0) { throw 'relative install failed' }
-            $abs = Join-Path $env:RUNNER_TEMP 'relative install'
+            $abs = Join-Path $env:RUNNER_TEMP $relative
             if (-not (Test-Path (Join-Path $abs 'tspec-renamed.exe'))) { throw 'custom name not used' }
             $raw = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
             if (($raw -split ';') -notcontains $abs) { throw "relative folder not saved as $abs : $raw" }

@@ -808,6 +808,11 @@ describe('release packaging', () => {
       ':END:',
       '',
     ].join('\n'));
+    const decoyModule = 'throw new Error("decoy module loaded");\n';
+    fs.mkdirSync(path.join(sampleProject, 'graph'), { recursive: true });
+    fs.writeFileSync(path.join(sampleProject, 'graph', 'org-task-graph.mjs'), decoyModule);
+    fs.mkdirSync(path.join(root, 'graph'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'graph', 'org-task-graph.mjs'), decoyModule);
     const { stdout: loadOut } = await execFileAsync(process.execPath, [
       '-e',
       [
@@ -819,7 +824,7 @@ describe('release packaging', () => {
       pathToFileURL(verified.graphModulePath).href,
       sampleChangeDir,
       sampleTasksPath,
-    ], { cwd: sampleProject });
+    ], { cwd: sampleProject, env: { ...process.env, NODE_PATH: sampleProject } });
     expect(JSON.parse(loadOut.trim())).toEqual({ formatVersion: 3, missing: false, nodes: 2, edges: 1 });
     expect(fs.readdirSync(sampleChangeDir)).toEqual(['tasks.org']);
 

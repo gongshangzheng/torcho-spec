@@ -796,6 +796,10 @@ describe('installer sources', () => {
     expect(binaries).toContain("release 1\\.2\\.0 is missing from .* or has no standalone files");
     expect(binaries).toContain("installed a fallback binary for incomplete latest release v1.2.0");
     expect(binaries).not.toContain('TSPEC_DOWNLOAD_URL=http://127.0.0.1:8766');
+    expect(binaries).toContain('--check-cli');
+    expect(binaries).toContain('smoke.sh --no-node-only');
+    expect(binaries).toContain('安装 bin ü');
+    expect(binaries).toContain('decoy module loaded');
 
     const smoke = fs.readFileSync(path.resolve('scripts/binary/smoke.sh'), 'utf8');
     expect(smoke).not.toContain('openspec-propose');
@@ -804,6 +808,9 @@ describe('installer sources', () => {
     expect(smoke).toContain('--detail template');
     expect(smoke).toContain('proposal.org');
     expect(smoke).toContain('task tree --change release-sample --json');
+    expect(smoke).toContain('--no-node-only');
+    expect(smoke).toContain('node-free task tree');
+    expect(smoke).toContain('node-free --help --json');
 
     const installCheck = fs.readFileSync(path.resolve('scripts/binary/install-check.sh'), 'utf8');
     expect(installCheck).toContain('No trusted installer is published with the release assets yet');

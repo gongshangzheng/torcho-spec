@@ -82,9 +82,9 @@ each published release as `.tar.gz` archives (`.zip` on Windows) with
 | File | What it is |
 |---|---|
 | `build.mjs` | Builds assets into `dist-bin/` (run `pnpm build` first) |
-| `entry.mjs` | The binary's entry point: embedded schemas, upgrade advice |
+| `entry.mjs` | The binary's entry point: embedded schemas and instructions, upgrade advice |
 | `install.sh` / `install.ps1` | The installers users run (macOS/Linux, Windows) |
-| `smoke.sh` | Quick check of one binary |
+| `smoke.sh` | Quick check of one binary, including a Node-free PATH mode |
 | `e2e.sh` | Runs every CLI test against one binary instead of Node |
 
 ```bash
@@ -92,5 +92,6 @@ pnpm build
 bun scripts/binary/build.mjs                    # this machine
 bun scripts/binary/build.mjs --all              # every release asset
 bash scripts/binary/smoke.sh dist-bin/tspec-<asset>
+bash scripts/binary/smoke.sh --no-node-only dist-bin/tspec-<asset>
 bash scripts/binary/e2e.sh dist-bin/tspec-<asset>
 ```
