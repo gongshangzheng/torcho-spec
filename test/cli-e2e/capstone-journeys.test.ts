@@ -183,6 +183,12 @@ describe('capstone persona journeys (6.1)', () => {
     const writtenArtifacts = fs.readdirSync(changeDir).sort();
     expect(writtenArtifacts).toEqual(['.tspec.yaml', 'design.md', 'proposal.md', 'specs', 'tasks.md']);
 
+    const activated = await runCLI(
+      ['change', 'activate', 'add-rate-limits', '--json'],
+      { cwd: codeRepo, env }
+    );
+    expect(activated.exitCode, activated.stdout + activated.stderr).toBe(0);
+
     // Archive completes the lifecycle, still without --store.
     const archived = await runCLI(
       ['change', 'archive', 'add-rate-limits', '--yes', '--skip-specs', '--json'],

@@ -422,6 +422,12 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
       expect(viewFromA.stdout).toContain('platform-auth: Platform Auth');
       expect(viewFromA.stdout).toContain('spec.org');
 
+      const activateFromA = await runCLI(['change', 'activate', 'cross-repo-auth', '--json'], {
+        cwd: serviceA,
+        env,
+      });
+      expect(activateFromA.exitCode, activateFromA.stderr + activateFromA.stdout).toBe(0);
+
       const showFromA = await runCLI(['spec', 'show', 'platform-auth', '--json'], {
         cwd: serviceA,
         env,
@@ -467,6 +473,9 @@ describe('Phase 5: Shared Org Store & Cross-Project Acceptance', () => {
       fs.writeFileSync(path.join(mdChangeDir, 'tasks.md'), '- [x] 1.1 Implement filter\n');
       expect(
         (await runCLI(['change', 'validate', 'md-regression', '--strict'], { cwd: legacyWeb, env })).exitCode
+      ).toBe(0);
+      expect(
+        (await runCLI(['change', 'activate', 'md-regression', '--json'], { cwd: legacyWeb, env })).exitCode
       ).toBe(0);
       expect(
         (await runCLI(['change', 'archive', 'md-regression', '--yes'], { cwd: legacyWeb, env })).exitCode

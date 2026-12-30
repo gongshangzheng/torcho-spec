@@ -452,6 +452,7 @@ describe('end to end: a delta written as specs/<capability>.md', () => {
     expect(warningsRes.exitCode).toBe(1);
     expect(JSON.parse(warningsRes.stdout).status[0].message).toContain('Unknown apply detail key');
     expect((await c.cli(['change', 'validate', 'add-login'])).exitCode).toBe(0);
+    expect((await c.cli(['change', 'activate', 'add-login', '--json'])).exitCode).toBe(0);
     expect((await c.cli(['change', 'archive', 'add-login', '--yes'])).exitCode).toBe(0);
     expect(await fs.readFile(c.mainSpec, 'utf-8')).toContain('Password Login');
   }, T);
