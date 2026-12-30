@@ -512,6 +512,12 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const bypassDir = JSON.parse(
       (await runCLI(['change', 'new', 'bypass-gate', '--clarified', '--json'], { cwd: projectDir, env })).stdout
     ).change.path as string;
+    const bypassMetaPath = path.join(bypassDir, '.tspec.yaml');
+    await fs.writeFile(
+      bypassMetaPath,
+      (await fs.readFile(bypassMetaPath, 'utf-8')).replace(/^state:\s*planning$/m, 'state: active'),
+      'utf-8'
+    );
     await fs.writeFile(
       path.join(bypassDir, 'proposal.org'),
       '* Why\nBypass test.\n\n* What Changes\n- Docs only.\n',
@@ -661,6 +667,12 @@ describe('CLI E2E: archive-native-org-workflow lifecycle', () => {
     const changeDir = JSON.parse(
       (await runCLI(['change', 'new', 'md-regression', '--clarified', '--json'], { cwd: mdDir, env })).stdout
     ).change.path as string;
+    const mdMetaPath = path.join(changeDir, '.tspec.yaml');
+    await fs.writeFile(
+      mdMetaPath,
+      (await fs.readFile(mdMetaPath, 'utf-8')).replace(/^state:\s*planning$/m, 'state: active'),
+      'utf-8'
+    );
     await fs.writeFile(
       path.join(changeDir, 'proposal.md'),
       '# Why\n\nAdd billing.\n\n# What Changes\n\n- Add billing spec.\n',

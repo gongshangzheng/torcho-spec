@@ -1252,32 +1252,20 @@ export function resumeOrgDecisionTask(
     );
   }
 
-  const question = task.description.trim();
-  const reason = task.reason?.trim() || task.title;
   const decisions = readChangeDecisions(changeDir);
   if (!decisions) {
     return { status: 'missing', taskId, state: 'WAITING' };
   }
 
-  if (decisions.pending !== undefined) {
-    const pendingMatches =
-      decisions.pending.node_id !== undefined
-        ? decisions.pending.node_id === taskId
-        : decisions.pending.question === question && decisions.pending.reason === reason;
-    if (pendingMatches) {
-      return { status: 'pending', taskId, state: 'WAITING', pending: decisions.pending };
-    }
+  if (decisions.pending !== undefined && decisions.pending.node_id === taskId) {
+    return { status: 'pending', taskId, state: 'WAITING', pending: decisions.pending };
   }
 
   let matchedEntry: DecidedDecisionHistoryEntry | undefined;
   let matchedIndex = -1;
   for (let i = decisions.history.length - 1; i >= 0; i--) {
     const candidate = decisions.history[i];
-    const entryMatches =
-      candidate.node_id !== undefined
-        ? candidate.node_id === taskId
-        : candidate.question === question && candidate.reason === reason;
-    if (!entryMatches) continue;
+    if (candidate.node_id !== taskId) continue;
     if (candidate.outcome === 'escalated_to_human') {
       return { status: 'missing', taskId, state: 'WAITING' };
     }
@@ -1291,11 +1279,7 @@ export function resumeOrgDecisionTask(
 
   for (let i = matchedIndex - 1; i >= 0; i--) {
     const prev = decisions.history[i];
-    const prevMatches =
-      prev.node_id !== undefined
-        ? prev.node_id === taskId
-        : prev.question === question && prev.reason === reason;
-    if (!prevMatches) continue;
+    if (prev.node_id !== taskId) continue;
     if (prev.outcome === 'escalated_to_human') {
       if (matchedEntry.needs_you_id !== prev.needs_you_id) {
         throw new OrgTaskWorkflowExecutionError(

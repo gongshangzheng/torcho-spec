@@ -326,14 +326,29 @@ async function prepareActiveCompletedMetadata(
     throw error;
   }
   const doc = yaml.parseDocument(originalMetadata);
-  if (doc.errors.length > 0 || !yaml.isMap(doc.contents) || doc.get('state') !== 'active') {
-    return undefined;
+  if (doc.errors.length > 0 || !yaml.isMap(doc.contents)) {
+    throw new ArchiveBlockedError(
+      'archive_change_state_invalid',
+      `Invalid ${METADATA_FILENAME} for change at '${changeDir}'.`,
+      'Fix the change metadata before archiving.'
+    );
   }
-  doc.set('state', 'completed');
-  return {
-    originalMetadata,
-    completedMetadata: doc.toString(),
-  };
+  if (doc.has('state')) {
+    const currentState = doc.get('state');
+    if (currentState !== 'active') {
+      throw new ArchiveBlockedError(
+        'archive_change_state_invalid',
+        `Change at '${changeDir}' is in state '${String(currentState ?? '')}'; ordinary archive only accepts 'active'.`,
+        'Activate the change before archiving, use change cancel for planning/aborted changes, or use change quick --apply for quick changes.'
+      );
+    }
+    doc.set('state', 'completed');
+    return {
+      originalMetadata,
+      completedMetadata: doc.toString(),
+    };
+  }
+  return undefined;
 }
 
 interface ArchiveLifecycleSnapshot {
@@ -1933,6 +1948,59 @@ export class ArchiveCommand {
         ? /^\*[ \t]+(ADDED|MODIFIED|REMOVED|RENAMED)[ \t]+Requirements/im
         : /^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements/im;
 
+    let changeMetadata: ReturnType<typeof readChangeMetadata> | undefined;
+    try {
+      changeMetadata = readChangeMetadata(changeDir, projectRoot);
+    } catch (err) {
+      if (!(err instanceof ChangeMetadataError)) throw err;
+      // Let archive's downstream metadata marker checks report malformed .tspec.yaml.
+      changeMetadata = null;
+    }
+    if (!internal?.transitionToCompleted && changeMetadata?.quick === true) {
+      throw new ArchiveBlockedError(
+        'archive_quick_requires_apply',
+        `Quick change '${changeName}' must be archived through 'tspec change quick ${changeName} --apply'.`,
+        withStoreFlag(root, `tspec change quick ${changeName} --apply`)
+      );
+    }
+    const quickMetadata = internal?.transitionToCompleted
+      ? await prepareQuickCompletedMetadata(changeDir, changeName)
+      : await prepareActiveCompletedMetadata(changeDir);
+
+    const pendingDecision = readPendingDecision(changeDir);
+    if (pendingDecision) {
+      const message = `Pending decision blocks archive: "${pendingDecision.question}". Run ${withStoreFlag(root, `tspec decide --change ${changeName} --pending`)} to inspect options and resolve it.`;
+      if (json) {
+        throw new ArchiveBlockedError(
+          'archive_pending_decision',
+          message,
+          `Resolve the pending decision before archiving '${changeName}'.`
+        );
+      }
+      console.log(chalk.red(`\n${message}`));
+      process.exitCode = 1;
+      return null;
+    }
+
+    const reviewBlocker = readReviewBlocker(changeDir, changeMetadata);
+    if (reviewBlocker) {
+      const detail =
+        reviewBlocker.status === 'expired'
+          ? `Review confirmation for ${reviewBlocker.subject} is expired (${reviewBlocker.previousHash ?? 'previous'} -> ${reviewBlocker.currentHash})`
+          : `Review confirmation is required for ${reviewBlocker.subject} (${reviewBlocker.currentHash})`;
+      const message = `${detail}; process records do not grant execution authorization (torcho-core or a trusted channel checks runtime permission). Run ${withStoreFlag(root, `tspec decide --change ${changeName} --pending`)} to record a confirmation before archiving.`;
+      if (json) {
+        throw new ArchiveBlockedError(
+          'archive_review_confirmation_required',
+          message,
+          `Record a valid review confirmation for '${reviewBlocker.subject}' before archiving '${changeName}'.`
+        );
+      }
+      console.log(chalk.red(`\n${message}`));
+      process.exitCode = 1;
+      return null;
+    }
+
     const skipValidation = options.validate === false || options.noValidate === true;
     let researchArchiveSnapshot: { mode: ChangePlanMode; result: ChangeResearchArchiveResult } | undefined;
 
@@ -2184,38 +2252,6 @@ export class ArchiveCommand {
         }
       }
 
-      const pendingDecision = readPendingDecision(changeDir);
-      if (pendingDecision) {
-        hasValidationErrors = true;
-        const message = `Pending decision blocks archive: "${pendingDecision.question}". Run ${withStoreFlag(root, `tspec decide --change ${changeName} --pending`)} to inspect options and resolve it.`;
-        validationErrorSummaries.push(message);
-        if (!json) {
-          console.log(chalk.red(`\n${message}`));
-        }
-      }
-
-      let changeMetadata: ReturnType<typeof readChangeMetadata> | undefined;
-      try {
-        changeMetadata = readChangeMetadata(changeDir, projectRoot);
-      } catch (err) {
-        if (!(err instanceof ChangeMetadataError)) throw err;
-        // Let archive's downstream metadata marker checks report malformed .tspec.yaml.
-        changeMetadata = null;
-      }
-      const reviewBlocker = readReviewBlocker(changeDir, changeMetadata);
-      if (reviewBlocker) {
-        hasValidationErrors = true;
-        const detail =
-          reviewBlocker.status === 'expired'
-            ? `Review confirmation for ${reviewBlocker.subject} is expired (${reviewBlocker.previousHash ?? 'previous'} -> ${reviewBlocker.currentHash})`
-            : `Review confirmation is required for ${reviewBlocker.subject} (${reviewBlocker.currentHash})`;
-        const message = `${detail}; process records do not grant execution authorization (torcho-core or a trusted channel checks runtime permission). Run ${withStoreFlag(root, `tspec decide --change ${changeName} --pending`)} to record a confirmation before archiving.`;
-        validationErrorSummaries.push(message);
-        if (!json) {
-          console.log(chalk.red(`\n${message}`));
-        }
-      }
-
       if (hasValidationErrors) {
         if (json) {
           const detailSuffix =
@@ -2274,7 +2310,9 @@ export class ArchiveCommand {
     if (changeFormat === 'org') {
       const orgReadiness = await readOrgTasksReadiness(changeDir, projectRoot, changeSchemaName!);
       const quickWithoutTasks =
-        orgReadiness.missing && readChangeMetadata(changeDir, projectRoot)?.quick === true;
+        internal?.transitionToCompleted === true &&
+        orgReadiness.missing &&
+        changeMetadata?.quick === true;
       if (!quickWithoutTasks) {
       if (orgReadiness.missing) {
         if (!skipValidation) {
@@ -2303,6 +2341,19 @@ export class ArchiveCommand {
         }
       } else {
         const { readiness } = orgReadiness;
+        if ((readiness.abortedCount ?? 0) > 0) {
+          const message = `Cannot archive '${changeName}': ${readiness.abortedCount} task(s) are ABORTED. Resolve or cancel aborted leaves before archiving.`;
+          if (json) {
+            throw new ArchiveBlockedError(
+              'archive_org_tasks_not_ready',
+              message,
+              `Run ${withStoreFlag(root, `tspec task ready --change ${changeName}`)} to inspect aborted tasks.`
+            );
+          }
+          console.log(chalk.red(`\n${message}`));
+          process.exitCode = 1;
+          return null;
+        }
         const countSuffix =
           readiness.closedCount === undefined
             ? ''
@@ -2472,10 +2523,6 @@ export class ArchiveCommand {
         );
       }
     };
-
-    const quickMetadata = internal?.transitionToCompleted
-      ? await prepareQuickCompletedMetadata(changeDir, changeName)
-      : await prepareActiveCompletedMetadata(changeDir);
 
     try {
       // Handle spec updates unless skipSpecs flag is set

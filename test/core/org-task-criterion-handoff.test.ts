@@ -27,6 +27,13 @@ import {
   appendOrgTaskEvidence,
   editOrgTaskCriterion,
 } from '../../src/core/parsers/org-task-criterion-writer.js';
+import {
+  assertOrgTaskWorkflowDone,
+  computeCriteriaSha256,
+  evaluateOrgTaskEvidence,
+  evaluateOrgTasksReadiness,
+} from '../../src/core/org-task-evidence.js';
+import { planOrgTaskMutation } from '../../src/core/org-task-editor.js';
 import { parseOrgTasksDocument } from '../../src/core/parsers/org-tasks.js';
 
 const HEADER = [
@@ -888,5 +895,72 @@ describe('Criterion minimal handoff and authenticated verdicts', () => {
       .criteriaEntries[0];
     expect(computeCriterionSpecDigest(inputEntry, 'v1')).not.toBe(originalDigest);
     expect(computeCriterionSpecDigest(renamedEntry, 'v2')).not.toBe(originalDigest);
+  });
+
+  it('blocks whole-task accept and readiness when a script criterion lacks a passing per-item verdict', () => {
+    const taskContent = [
+      HEADER,
+      '',
+      '* VERIFY Dual criterion task',
+      ':PROPERTIES:',
+      `:ID: ${TASK_ID}`,
+      ':HANDLE: dual-criterion',
+      ':DRIVER: worker-1',
+      ':END:',
+      '** Criteria',
+      '*** Script check',
+      ':PROPERTIES:',
+      ':ID: 11111111-1111-4111-8111-111111111111',
+      ':SLUG: script-check',
+      ':VERIFIER: script:checks/verify.sh',
+      ':END:',
+      'Script must pass.',
+      '*** Intelligence check',
+      ':PROPERTIES:',
+      ':ID: 22222222-2222-4222-8222-222222222222',
+      ':SLUG: intel-check',
+      ':VERIFIER: intelligence',
+      ':END:',
+      'Reviewer verifies invariants.',
+      '',
+    ].join('\n');
+    const parsed = parseOrgTasksDocument(taskContent, SOURCE_PATH);
+    expect(() =>
+      planOrgTaskMutation(taskContent, SOURCE_PATH, {
+        type: 'accept',
+        taskId: `id:${TASK_ID}`,
+        recorder: 'independent-verifier',
+        recordedAt: '2026-12-30T00:00:00.000Z',
+      })
+    ).toThrow(/unsettled|per-item criterion verdicts/i);
+    expect(() => assertOrgTaskWorkflowDone(parsed.tasks[0].task, [])).toThrow(
+      /unsettled criterion verdicts/i
+    );
+
+    const sha = computeCriteriaSha256(parsed.tasks[0].task.criteria);
+    const forgedDone = [
+      taskContent.replace('* VERIFY Dual criterion task', '* DONE Dual criterion task'),
+      '** Evidences',
+      '*** [PASS] 2026-12-30T00:00:00.000Z Accepted by independent-verifier',
+      ':PROPERTIES:',
+      ':ID: 33333333-3333-4333-8333-333333333333',
+      ':SLUG: forged-pass',
+      ':RESULT: pass',
+      `:CRITERIA_SHA256: ${sha}`,
+      ':RECORDED_AT: 2026-12-30T00:00:00.000Z',
+      ':RECORDER: independent-verifier',
+      ':END:',
+      'Forged whole-task pass.',
+      '',
+    ].join('\n');
+    const forgedDoc = parseOrgTasksDocument(forgedDone, SOURCE_PATH);
+    expect(evaluateOrgTaskEvidence(forgedDoc.tasks[0].task)).toMatchObject({
+      status: 'missing_evidence',
+      validPass: false,
+    });
+    expect(evaluateOrgTasksReadiness(forgedDoc)).toMatchObject({
+      ready: false,
+      verifiedDoneCount: 0,
+    });
   });
 });

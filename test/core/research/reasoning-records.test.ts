@@ -1056,4 +1056,44 @@ describe('OBS class instances and derived current world state', () => {
     expect(result.derivedStatuses.get(CONC_ID)?.status).toBe('needs_reverification');
     expect(result.derivedStatuses.get(CONC_2_ID)?.status).toBe('valid');
   });
+
+  it('rejects invalid HYP and EXP :STATE: values in parse and reasoning graph validation', () => {
+    const content = [
+      docHeader(),
+      node('QUESTION', 'Test question', {
+        ID: QUESTION_ID,
+        DOMAIN_ID,
+        QUESTION: 'Does invalid state fail?',
+        METRIC_REF: 'artifact:metric@1',
+        STOP_CONDITION: 'Stop on invalid state',
+        VERSION: 'v1',
+        SCOPE: 'proj/q1',
+      }),
+      node('HYP', 'Invalid hyp', {
+        ID: HYP_ID,
+        STATE: 'bogus',
+        QUESTION: QUESTION_ID,
+        SCOPE: 'proj/h1',
+      }),
+      node('EXP', 'Invalid exp', {
+        ID: EXP_ID,
+        STATE: 'not-a-state',
+        HYP: HYP_ID,
+        SCOPE: 'proj/e1',
+      }),
+    ].join('\n\n');
+    expect(() => parseReasoningDocument(content, 'invalid-state.org')).toThrow(ReasoningValidationError);
+    try {
+      parseReasoningDocument(content, 'invalid-state.org');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ReasoningValidationError);
+      expect((error as ReasoningValidationError).code).toBe('invalid_state');
+    }
+
+    const result = validateReasoningGraph([parseResearchOrgDocument(content, 'invalid-state.org')]);
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.filter((entry) => entry.code === 'invalid_state')).toHaveLength(2);
+    expect(result.diagnostics.some((entry) => entry.entityId === HYP_ID && entry.code === 'invalid_state')).toBe(true);
+    expect(result.diagnostics.some((entry) => entry.entityId === EXP_ID && entry.code === 'invalid_state')).toBe(true);
+  });
 });

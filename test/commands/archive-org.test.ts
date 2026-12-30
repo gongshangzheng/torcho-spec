@@ -95,6 +95,9 @@ describe('tspec change archive for native Org workflow', () => {
     await fs.mkdir(capDir, { recursive: true });
     await fs.writeFile(path.join(capDir, 'spec.org'), specOrg, 'utf-8');
     await fs.writeFile(path.join(changeDir, 'tasks.org'), tasksOrg, 'utf-8');
+    const metaPath = path.join(changeDir, '.tspec.yaml');
+    const metaContent = await fs.readFile(metaPath, 'utf-8');
+    await fs.writeFile(metaPath, metaContent.replace(/^state:\s*planning$/m, 'state: active'), 'utf-8');
     return changeDir;
   }
 
@@ -864,5 +867,154 @@ describe('tspec change archive for native Org workflow', () => {
     const payload = JSON.parse(res.stdout) as { archive: null; changes?: unknown };
     expect(payload.archive).toBeNull();
     expect(payload.changes).toBeUndefined();
+  });
+
+  it('rejects non-active states, quick changes via ordinary archive, and non-skippable gates under --no-validate -y', async () => {
+    const planningDir = await scaffoldOrgChange('plan-state', '', buildVerifiedTasksOrg());
+    await fs.rm(path.join(planningDir, 'specs'), { recursive: true, force: true });
+    await fs.writeFile(
+      path.join(planningDir, '.tspec.yaml'),
+      [
+        'id: 66666666-6666-4666-8666-666666666601',
+        'slug: plan-state',
+        'state: planning',
+        'schema: spec-driven-org',
+        'created: 2026-12-30',
+        'skip_specs: true',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    const planRes = await runCLI(['change', 'archive', 'plan-state', '-y', '--skip-specs', '--json'], { cwd });
+    expect(planRes.exitCode).toBe(1);
+    expect(JSON.parse(planRes.stdout).status[0].code).toBe('archive_change_state_invalid');
+    await expect(fs.stat(planningDir)).resolves.toBeDefined();
+
+    await fs.writeFile(
+      path.join(planningDir, '.tspec.yaml'),
+      [
+        'id: 66666666-6666-4666-8666-666666666601',
+        'slug: plan-state',
+        'state: aborted',
+        'schema: spec-driven-org',
+        'created: 2026-12-30',
+        'skip_specs: true',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    const abortedStateRes = await runCLI(['change', 'archive', 'plan-state', '-y', '--skip-specs', '--no-validate', '--json'], { cwd });
+    expect(abortedStateRes.exitCode).toBe(1);
+    expect(JSON.parse(abortedStateRes.stdout).status[0].code).toBe('archive_change_state_invalid');
+    await expect(fs.stat(planningDir)).resolves.toBeDefined();
+
+    const quickDir = await scaffoldOrgChange('quick-direct', '', buildVerifiedTasksOrg());
+    await fs.rm(path.join(quickDir, 'specs'), { recursive: true, force: true });
+    await fs.rm(path.join(quickDir, 'tasks.org'), { force: true });
+    await fs.writeFile(
+      path.join(quickDir, '.tspec.yaml'),
+      [
+        'id: 66666666-6666-4666-8666-666666666602',
+        'slug: quick-direct',
+        'state: planning',
+        'quick: true',
+        'schema: spec-driven-org',
+        'created: 2026-12-30',
+        'skip_specs: true',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    const quickRes = await runCLI(['change', 'archive', 'quick-direct', '-y', '--skip-specs', '--json'], { cwd });
+    expect(quickRes.exitCode).toBe(1);
+    expect(JSON.parse(quickRes.stdout).status[0].code).toBe('archive_quick_requires_apply');
+    await expect(fs.stat(quickDir)).resolves.toBeDefined();
+
+    const abortedLeafDir = await scaffoldOrgChange(
+      'aborted-leaf-gate',
+      '',
+      [
+        '#+TITLE: Tasks',
+        '#+TSPEC_TASK_MODEL: workflow-v1',
+        '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
+        '',
+        '* ABORTED Stopped leaf',
+        ':PROPERTIES:',
+        ':ID: ab-1',
+        ':END:',
+        '** Criteria',
+        '- Stopped.',
+        '',
+      ].join('\n')
+    );
+    await fs.rm(path.join(abortedLeafDir, 'specs'), { recursive: true, force: true });
+    await fs.writeFile(
+      path.join(abortedLeafDir, '.tspec.yaml'),
+      [
+        'id: 66666666-6666-4666-8666-666666666603',
+        'slug: aborted-leaf-gate',
+        'state: active',
+        'schema: spec-driven-org',
+        'created: 2026-12-30',
+        'skip_specs: true',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    const abortedLeafRes = await runCLI(
+      ['change', 'archive', 'aborted-leaf-gate', '-y', '--skip-specs', '--no-validate', '--json'],
+      { cwd }
+    );
+    expect(abortedLeafRes.exitCode).toBe(1);
+    expect(JSON.parse(abortedLeafRes.stdout).status[0].code).toBe('archive_org_tasks_not_ready');
+    await expect(fs.stat(abortedLeafDir)).resolves.toBeDefined();
+
+    const pendingDir = await scaffoldOrgChange('pending-gate', '', buildVerifiedTasksOrg());
+    await fs.rm(path.join(pendingDir, 'specs'), { recursive: true, force: true });
+    await fs.writeFile(
+      path.join(pendingDir, '.tspec.yaml'),
+      [
+        'id: 66666666-6666-4666-8666-666666666604',
+        'slug: pending-gate',
+        'state: active',
+        'schema: spec-driven-org',
+        'created: 2026-12-30',
+        'skip_specs: true',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    await fs.writeFile(
+      path.join(pendingDir, 'decisions.yaml'),
+      [
+        'format_version: 2',
+        'pending:',
+        '  id: 66666666-6666-4666-8666-666666666698',
+        '  node_id: 66666666-6666-4666-8666-666666666699',
+        '  title: Confirm gate',
+        '  blocker_source: decision_node',
+        '  question: Confirm archive?',
+        '  reason: Needs decision',
+        '  resume_state: Executing',
+        '  decider: planner_or_coordinator',
+        '  decider_status: auto_resolution_pending',
+        '  created_at: 2026-12-30T00:00:00.000Z',
+        '  options:',
+        '    - slug: proceed',
+        '      summary: Proceed',
+        '    - slug: hold',
+        '      summary: Hold',
+        'history: []',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    const pendingRes = await runCLI(
+      ['change', 'archive', 'pending-gate', '-y', '--skip-specs', '--no-validate', '--json'],
+      { cwd }
+    );
+    expect(pendingRes.exitCode).toBe(1);
+    expect(JSON.parse(pendingRes.stdout).status[0].code).toBe('archive_pending_decision');
+    await expect(fs.stat(pendingDir)).resolves.toBeDefined();
   });
 });

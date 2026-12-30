@@ -413,23 +413,35 @@ async function discoverArtifacts(root: ResolvedOpenSpecRoot, changeDir: string):
   return artifacts;
 }
 
-async function runGit(cwd: string, args: string[]): Promise<{ ok: boolean; stdout: string }> {
+async function runGit(
+  cwd: string,
+  args: string[]
+): Promise<{ ok: boolean; stdout: string; stderr: string; errorMessage?: string }> {
   try {
     const result = await execFileAsync('git', args, {
       cwd,
       encoding: 'utf8',
       maxBuffer: GIT_MAX_BUFFER,
     });
-    return { ok: true, stdout: String(result.stdout ?? '') };
+    return { ok: true, stdout: String(result.stdout ?? ''), stderr: String(result.stderr ?? '') };
   } catch (error) {
-    const failed = error as { stdout?: string; stderr?: string };
-    return { ok: false, stdout: String(failed.stdout ?? '') };
+    const failed = error as { stdout?: string; stderr?: string; message?: string };
+    return {
+      ok: false,
+      stdout: String(failed.stdout ?? ''),
+      stderr: String(failed.stderr ?? ''),
+      errorMessage: failed.message,
+    };
   }
 }
 
 async function findGitRepoRoot(projectRoot: string): Promise<string | null> {
   const result = await runGit(projectRoot, ['rev-parse', '--show-toplevel']);
-  if (!result.ok) return null;
+  if (!result.ok) {
+    if (/not a git repository/i.test(result.stderr)) return null;
+    const detail = result.stderr.trim() || result.errorMessage || 'unknown git error';
+    throw new Error(`Failed to detect git repository root for quick boundary check: ${detail}`);
+  }
   const value = result.stdout.trim();
   return value ? path.resolve(value) : null;
 }
@@ -464,7 +476,10 @@ async function collectDiffEntries(
   args: string[]
 ): Promise<DiffEntry[]> {
   const result = await runGit(repoRoot, args);
-  if (!result.ok) return [];
+  if (!result.ok) {
+    const detail = result.stderr.trim() || result.errorMessage || 'unknown git error';
+    throw new Error(`Failed to collect git diff entries (git ${args.join(' ')}): ${detail}`);
+  }
   const tokens = result.stdout.split('\0');
   const entries: DiffEntry[] = [];
   for (let index = 0; index + 1 < tokens.length; index += 2) {
@@ -482,7 +497,10 @@ async function collectUntrackedEntries(
   projectPrefix: string
 ): Promise<DiffEntry[]> {
   const result = await runGit(repoRoot, ['ls-files', '--others', '--exclude-standard', '-z']);
-  if (!result.ok) return [];
+  if (!result.ok) {
+    const detail = result.stderr.trim() || result.errorMessage || 'unknown git error';
+    throw new Error(`Failed to collect untracked git entries: ${detail}`);
+  }
   const entries: DiffEntry[] = [];
   for (const repoPath of result.stdout.split('\0')) {
     if (!repoPath) continue;

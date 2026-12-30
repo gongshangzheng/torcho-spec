@@ -741,6 +741,74 @@ describe('ORG_TASK_GRAPH_FORMAT_VERSION 3 and pendingDecisions projection', () =
     expect(
       path.win32.join('C:\\repo', 'tspec', 'changes', 'pending-cli', 'decisions.yaml')
     ).toBe('C:\\repo\\tspec\\changes\\pending-cli\\decisions.yaml');
+
+    const postDecideNext = await runCLI(
+      ['task', 'next', '--change', 'pending-cli', '--json'],
+      { cwd: root }
+    );
+    expect(postDecideNext.exitCode, postDecideNext.stderr).toBe(0);
+    expect(JSON.parse(postDecideNext.stdout).pendingDecisions).toBeUndefined();
+  }, 30_000);
+
+  it('rejects active pending records missing node_id instead of falling back to question text', async () => {
+    const root = makeTempRoot();
+    const { changeDir } = writeChange(
+      root,
+      'missing-node-id',
+      '12121212-1212-4212-8212-121212121212',
+      [
+        '* WAITING Pick transport',
+        ':PROPERTIES:',
+        ':ID: 23232323-2323-4323-8323-232323232323',
+        ':HANDLE: dec-transport',
+        ':KIND: decision',
+        ':OPTIONS: http, grpc',
+        ':BRANCH_http: 34343434-3434-4434-8434-343434343434',
+        ':BRANCH_grpc: 45454545-4545-4545-8545-454545454545',
+        ':END:',
+        'Which transport?',
+        '** Criteria',
+        '- Transport chosen',
+        '* TODO Http impl',
+        ':PROPERTIES:',
+        ':ID: 34343434-3434-4434-8434-343434343434',
+        ':DEPENDS_ON: 23232323-2323-4323-8323-232323232323',
+        ':END:',
+        '** Criteria',
+        '- Done',
+        '* TODO Grpc impl',
+        ':PROPERTIES:',
+        ':ID: 45454545-4545-4545-8545-454545454545',
+        ':END:',
+        '** Criteria',
+        '- Done',
+      ]
+    );
+    fs.writeFileSync(
+      resolveChangeDecisionsPath(changeDir),
+      [
+        'format_version: 2',
+        'pending:',
+        '  id: 56565656-5656-4656-8656-565656565656',
+        '  question: Which transport?',
+        '  reason: Pick transport',
+        '  resume_state: Executing',
+        '  decider: planner_or_coordinator',
+        '  decider_status: auto_resolution_pending',
+        '  created_at: 2026-12-30T00:00:00.000Z',
+        '  options:',
+        '    - slug: http',
+        '      summary: HTTP',
+        '    - slug: grpc',
+        '      summary: gRPC',
+        'history: []',
+        '',
+      ].join('\n'),
+      'utf-8'
+    );
+    const res = await runCLI(['task', 'next', '--change', 'missing-node-id', '--json'], { cwd: root });
+    expect(res.exitCode).toBe(1);
+    expect(res.stdout + res.stderr).toMatch(/decision_record_mismatch|missing node_id/i);
   }, 30_000);
 
   it('rejects missing context, empty options, duplicate entries, invalid blocker_source, and multiple active pending nodes', () => {
