@@ -129,7 +129,12 @@ describe('spec-driven-org human review template guidance', () => {
     expect(specsInstruction).toMatch(/Never add unknown level-one sections/);
     expect(artifactInstruction('design')).toContain('~Approach~');
     expect(artifactInstruction('apply')).toContain('~proposal.org~ only as background');
-    expect(artifactInstruction('tasks')).toContain('~requirement_refs~');
+    expect(artifactInstruction('tasks')).toContain('tspec instruction tasks --content');
+    const tasksPage = await fs.readFile(
+      path.join(REPO_ROOT, 'instructions', 'tasks.md'),
+      'utf-8'
+    );
+    expect(tasksPage).toContain('requirement_refs');
 
     const guidanceSurfaces = [
       artifactInstruction('proposal'),

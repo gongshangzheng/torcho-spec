@@ -1,5 +1,7 @@
 ---
-description: List runnable leaf tasks within the current role and scope.
+description: Claim-scope guidance emitted by tspec task next --runnable.
 dynamicInstruction: task.next-runnable
 ---
-Claim only a task matching the current role and scope shown by the command.
+Emit the live claim-scope guidance with `tspec task next --runnable --change <name> --json`. Claim only a task matching the current role and scope shown by the command.
+
+Next: tspec task next --runnable --change <name> --json

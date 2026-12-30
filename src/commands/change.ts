@@ -4,8 +4,10 @@ import {
   formatChangeStatus,
   loadChangeContext,
   type ArtifactStatus,
+  type ChangeStatus,
 } from '../core/artifact-graph/index.js';
 import { isGlobPattern, isSpecsArtifactPath } from '../core/artifact-graph/outputs.js';
+import { resolveNextStep } from '../core/change-status-policy.js';
 import {
   resolveDependency,
   type ChangeLifecycleState,
@@ -22,7 +24,11 @@ import {
 import { requireOrgTaskHandle } from '../core/org-task-identity.js';
 import { parseOrgTasksDocument } from '../core/parsers/org-tasks.js';
 import type { ResolvedOpenSpecRoot } from '../core/root-selection.js';
-import { toPlanningHome } from '../core/root-selection.js';
+import {
+  isStoreSelectedRoot,
+  toPlanningHome,
+  withStoreFlag,
+} from '../core/root-selection.js';
 import { resolveSchemaArtifactFormat } from '../utils/change-utils.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import {
@@ -67,6 +73,7 @@ export interface ChangeShowSummary {
   taskIssues: ChangeTaskIssue[];
   artifacts?: ChangeArtifactSummary[];
   actions?: string[];
+  next?: string;
 }
 
 export interface LoadChangeShowOptions {
@@ -109,6 +116,39 @@ export function parseArtifactFilter(raw: string): string[] {
 
 function mapArtifactStatus(status: ArtifactStatus['status']): ChangeArtifactSummary['status'] {
   return status === 'done' ? 'created' : status;
+}
+
+function resolveArtifactNext(
+  root: ResolvedOpenSpecRoot,
+  entry: ChangeSnapshotEntry,
+  status: ChangeStatus,
+  progress: ChangeShowSummary['progress']
+): string | undefined {
+  const hasBlocker = Boolean(
+    status.pendingDecision || status.researchBlocker || status.reviewBlocker
+  );
+  if (!status.isPlanningComplete || hasBlocker) {
+    return resolveNextStep({
+      changeName: entry.slug,
+      artifactStatuses: status.artifacts.filter((artifact) => !artifact.optional),
+      allArtifactsComplete: status.isPlanningComplete,
+      ...(isStoreSelectedRoot(root) ? { storeId: root.storeId } : {}),
+      ...(status.pendingDecision ? { pendingDecision: status.pendingDecision } : {}),
+      ...(status.researchBlocker ? { researchBlocker: status.researchBlocker } : {}),
+      ...(status.reviewBlocker ? { reviewBlocker: status.reviewBlocker } : {}),
+    })?.command;
+  }
+  if (entry.state === 'planning') {
+    return withStoreFlag(root, `tspec change activate ${entry.slug}`);
+  }
+  if (entry.state === 'active') {
+    const allTasksClosed =
+      progress.total !== null && progress.total > 0 && progress.completed === progress.total;
+    return allTasksClosed
+      ? withStoreFlag(root, `tspec change archive ${entry.slug}`)
+      : withStoreFlag(root, `tspec task next --start --change ${entry.slug} --json`);
+  }
+  return undefined;
 }
 
 function extractArtifactItems(
@@ -299,6 +339,7 @@ export async function loadChangeShowSummary(
   }
 
   let artifacts: ChangeArtifactSummary[] | undefined;
+  let next: string | undefined;
   if (options.artifacts || options.artifactFilter) {
     const planningHome = toPlanningHome(root);
     const context = loadChangeContext(root.path, entry.slug, entry.metadata.schema, {
@@ -337,6 +378,7 @@ export async function loadChangeShowSummary(
           ...(visibleMissingDeps.length > 0 ? { missingDeps: visibleMissingDeps } : {}),
         };
       });
+    next = resolveArtifactNext(root, entry, status, progress);
   }
 
   const actions = options.actions
@@ -352,6 +394,7 @@ export async function loadChangeShowSummary(
     taskIssues,
     ...(artifacts !== undefined ? { artifacts } : {}),
     ...(actions !== undefined ? { actions } : {}),
+    ...(next !== undefined ? { next } : {}),
   };
 }
 
@@ -431,6 +474,9 @@ export function formatChangeShowText(
         parts.push(table);
         if (summary.actions !== undefined && summary.actions.length > 0) {
           parts.push(['', 'ACTIONS', ...summary.actions.map((action) => `  ${action}`)].join('\n'));
+        }
+        if (summary.next !== undefined) {
+          parts.push('', `Next: ${summary.next}`);
         }
         return parts.join('\n');
       })

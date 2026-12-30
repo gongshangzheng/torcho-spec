@@ -98,6 +98,7 @@ describe('tspec change activate, abort, and reopen', () => {
       fromState: 'planning',
       state: 'active',
       changes: { active: { before: 0, after: 1 } },
+      next: 'tspec task next --start --change feature-a --json',
     });
     expect(
       (yaml.parse(await fs.readFile(path.join(featureDir, '.tspec.yaml'), 'utf8')) as { state: string }).state
@@ -125,6 +126,16 @@ describe('tspec change activate, abort, and reopen', () => {
       (yaml.parse(await fs.readFile(path.join(featureDir, '.tspec.yaml'), 'utf8')) as { state: string }).state
     ).toBe('active');
     expect(await fs.readFile(path.join(featureDir, 'tasks.org'), 'utf8')).toContain('* TODO Execute work');
+  }, 30_000);
+
+  it('prints the task start Next hint after activating a planning change in text mode', async () => {
+    await seedValidOrgChange(changesDir, 'hint-a', '88888888-8888-4888-8888-888888888801', 'planning', {
+      skipSpecs: true,
+    });
+
+    const activated = await runCLI(['change', 'activate', 'hint-a'], { cwd: root });
+    expect(activated.exitCode, activated.stdout + activated.stderr).toBe(0);
+    expect(activated.stdout).toContain('Next: tspec task next --start --change hint-a --json');
   }, 30_000);
 
   it('rejects empty task trees, unsatisfied dependencies, executing abort targets, invalid states, and legacy metadata without writing', async () => {

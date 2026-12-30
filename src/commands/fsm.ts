@@ -17,7 +17,11 @@ import {
   type StateMachineTransition,
 } from '../core/model/index.js';
 import { getGlobalDataDir } from '../core/global-config.js';
-import { resolveRootForCommand, type ResolvedOpenSpecRoot } from '../core/root-selection.js';
+import {
+  resolveRootForCommand,
+  withStoreFlag,
+  type ResolvedOpenSpecRoot,
+} from '../core/root-selection.js';
 import { validateChangeName } from '../utils/change-utils.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import type { StoreDiagnostic } from '../core/store/errors.js';
@@ -796,6 +800,7 @@ export async function fsmCreateCommand(slug: string, options: FsmCreateOptions):
   const model = validateCheckedFsmContent(slug, content, targetPath, relativePath);
   await writeFileAtomic(targetPath, content);
 
+  const next = withStoreFlag(root, 'tspec instruction fsm --content');
   const payload = {
     slug: model.metadata.slug,
     id,
@@ -807,12 +812,14 @@ export async function fsmCreateCommand(slug: string, options: FsmCreateOptions):
     transitionCount: model.transitions.length,
     ...(refs.length > 0 ? { refs } : {}),
     published: false,
+    next,
   };
   if (options.json) {
     console.log(JSON.stringify(payload, null, 2));
     return;
   }
   console.log(`Created FSM '${payload.slug}' at ${payload.path} (${payload.lifecycle}, change-local; not yet published).`);
+  console.log(`Next: ${payload.next}`);
 }
 
 export async function fsmEditCommand(slug: string, options: FsmEditOptions): Promise<void> {

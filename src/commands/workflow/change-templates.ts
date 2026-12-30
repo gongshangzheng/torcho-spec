@@ -4,6 +4,12 @@ import { lstat, readFile, stat } from 'node:fs/promises';
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { isGlobPattern, resolveArtifactOutputPath } from '../../core/artifact-graph/outputs.js';
 import type { Artifact, SchemaYaml } from '../../core/artifact-graph/types.js';
+import { loadInstructionIndex } from '../../core/instruction-registry.js';
+import {
+  withStoreFlag,
+  type ResolvedOpenSpecRoot,
+} from '../../core/root-selection.js';
+import { getBuiltinInstructionSourceRoot } from '../instruction-pages.js';
 
 export interface PlannedTemplate {
   artifactId: string;
@@ -72,6 +78,23 @@ export function resolveCreationOutputPath(
   return resolveArtifactOutputPath(changeDir, path.join('specs', fallbackName, fileName));
 }
 
+export async function artifactAuthoringNext(
+  root: ResolvedOpenSpecRoot,
+  changeName: string,
+  artifactId: string | undefined
+): Promise<string> {
+  if (artifactId === undefined) {
+    return withStoreFlag(root, `tspec change show ${changeName} --artifacts --json`);
+  }
+  const index = await loadInstructionIndex(getBuiltinInstructionSourceRoot());
+  return withStoreFlag(
+    root,
+    index.pages.has(artifactId)
+      ? `tspec instruction ${artifactId} --content`
+      : `tspec change show ${changeName} --artifact ${artifactId} --detail instruction --json`
+  );
+}
+
 export async function planCreationTemplates(
   schema: SchemaYaml,
   schemaDir: string,
@@ -88,6 +111,16 @@ export async function planCreationTemplates(
       const available = schema.artifacts.map((entry) => entry.id).join(', ');
       throw new Error(
         `Unknown artifact '${artifactId}' for schema '${schema.name}'. Available artifacts: ${available}`
+      );
+    }
+
+    if (isGlobPattern(artifact.generates) && artifact.id !== 'specs') {
+      const redirect =
+        artifact.id === 'fsm'
+          ? ` Use 'tspec fsm create <slug> --change ${changeName} --lifecycle <terminating|persistent>'.`
+          : '';
+      throw new Error(
+        `Artifact '${artifact.id}' uses glob output '${artifact.generates}', which is not supported by template generation.${redirect}`
       );
     }
 

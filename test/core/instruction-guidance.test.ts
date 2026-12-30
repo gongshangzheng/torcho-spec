@@ -57,8 +57,12 @@ describe('Instruction guidance registry', () => {
     expect(summary.diagnostics).toEqual([]);
     const keyed = new Map(summary.budgetEntries.map((entry) => [entry.key, entry]));
     expect([...keyed.keys()].sort()).toEqual([
+      'apply',
+      'archive',
       'clarify',
       'design',
+      'fsm',
+      'proposal',
       'role-contract.executor',
       'role-contract.planner',
       'role-contract.solo',
@@ -73,6 +77,11 @@ describe('Instruction guidance registry', () => {
       'task.split',
       'task.start',
       'task.submit',
+      'tasks',
+      'tasks.acceptance',
+      'tasks.authoring',
+      'tasks.properties',
+      'tasks.workflow-v1',
     ]);
     expect(keyed.get('task.submit')?.dynamic).toBe(true);
     expect(keyed.get('task.dependency')?.dynamic).toBeUndefined();
@@ -89,13 +98,22 @@ describe('Instruction guidance registry', () => {
       .sort();
 
     expect(staticKeys).toEqual([
+      'apply',
+      'archive',
       'clarify',
       'design',
+      'fsm',
+      'proposal',
       'specs',
       'specs.review',
       'task.criterion.script',
       'task.dependency',
       'task.dependency.example1',
+      'tasks',
+      'tasks.acceptance',
+      'tasks.authoring',
+      'tasks.properties',
+      'tasks.workflow-v1',
     ]);
     const dependency = summary.budgetEntries.find((entry) => entry.key === 'task.dependency');
     expect(dependency?.command).toBe('tspec instruction task.dependency');

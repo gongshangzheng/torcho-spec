@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { runCLI } from '../helpers/run-cli.js';
 
-const NEXT_DEPENDENCY_HINT =
-  'Next: If a listed task cannot actually start yet, add a dependency (DEPENDS_ON) on it with tspec task dependency add <task> <blocker> --change <name>.';
+const NEXT_START_HINT =
+  'Next: tspec task next --start --change <name> --role <role>';
 
 it('reads the graph-demo runnable snapshot from the tspec planning root', async () => {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-next-'));
@@ -112,8 +112,8 @@ it('lists startable leaves by visible Active Change and preserves requested empt
     const text = await runCLI(['task', 'next'], { cwd });
     expect(text.exitCode, text.stderr).toBe(0);
     expect(text.stdout.match(/^CHANGE .+$/gm)).toEqual(groups.map(({ change }) => 'CHANGE ' + change));
-    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_DEPENDENCY_HINT);
-    expect(text.stdout.match(/DEPENDS_ON/g)).toHaveLength(1);
+    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_START_HINT);
+    expect(text.stdout).not.toContain('DEPENDS_ON');
     expect(text.stdout).not.toMatch(uuidPattern);
     expect(text.stdout).not.toContain('hidden');
     expect(text.stdout).not.toContain('video-export');
@@ -121,7 +121,7 @@ it('lists startable leaves by visible Active Change and preserves requested empt
     const explicitText = await runCLI(filter, { cwd });
     expect(explicitText.exitCode, explicitText.stderr).toBe(0);
     const explicitLines = explicitText.stdout.trimEnd().split('\n');
-    expect(explicitLines.at(-1)).toBe(NEXT_DEPENDENCY_HINT);
+    expect(explicitLines.at(-1)).toBe(NEXT_START_HINT);
     expect(explicitLines.slice(0, -1).join('\n')).toMatch(
       /^CHANGE video-export\nTASK +TITLE\nNo startable tasks\n\nCHANGE audio-sync\nTASK +TITLE\nshared +Check audio$/
     );
@@ -150,6 +150,14 @@ it('lists startable leaves by visible Active Change and preserves requested empt
     const notActive = await runCLI(['task', 'next', '--change', 'planning', '--json'], { cwd });
     expect(notActive.exitCode, notActive.stderr).toBe(0);
     expect(JSON.parse(notActive.stdout).groups).toEqual([]);
+    expect(JSON.parse(notActive.stdout).next).toBe(
+      "Change 'planning' is in planning; run 'tspec change activate planning'."
+    );
+    const notActiveText = await runCLI(['task', 'next', '--change', 'planning'], { cwd });
+    expect(notActiveText.exitCode, notActiveText.stderr).toBe(0);
+    expect(notActiveText.stdout).toContain(
+      "Next: Change 'planning' is in planning; run 'tspec change activate planning'."
+    );
     const invisible = await runCLI(['task', 'next', '--change', 'hidden', '--json'], { cwd });
     expect(invisible.exitCode).not.toBe(0);
     expect(invisible.stdout + invisible.stderr).toContain("Change 'hidden' is unavailable");
@@ -181,8 +189,8 @@ it('appends the dependency hint once only when startable tasks are listed', asyn
     await writeChange(changes, 'blocked-change', 2, heading('TODO Blocked', 'b1', 'blocked', 'id:missing'));
     const text = await runCLI(['task', 'next'], { cwd });
     expect(text.exitCode, text.stderr).toBe(0);
-    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_DEPENDENCY_HINT);
-    expect(text.stdout.match(/DEPENDS_ON/g)).toHaveLength(1);
+    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_START_HINT);
+    expect(text.stdout).not.toContain('DEPENDS_ON');
 
     const noStartable = await runCLI(['task', 'next', '--change', 'blocked-change'], { cwd });
     expect(noStartable.exitCode, noStartable.stderr).toBe(0);

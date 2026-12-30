@@ -97,6 +97,7 @@ describe('tspec task evidence, done, reopen, and ready CLI commands', () => {
     expect((await run(['submit', 'id:work'])).exitCode).toBe(0);
     const completed = await accept();
     expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
+    expect(JSON.parse(completed.stdout).next).toBe('tspec change archive demo');
     const content = await fs.readFile(sourcePath, 'utf8');
     expect(content).toContain('* DONE Work\n');
     expect(content).toContain(':RECORDER: tester-1');

@@ -154,7 +154,7 @@ describe('tspec change new template contract e2e', () => {
     const createdPayload = parseSingleJson<CreatedChangePayload>(created);
     expect(createdPayload.change.id).toBe('lifecycle-store-demo');
     expect(createdPayload.change.schema).toBe('spec-driven-org');
-    expect(createdPayload.next).toBe('tspec change validate lifecycle-store-demo --strict --store demo-store');
+    expect(createdPayload.next).toBe('tspec instruction proposal --content --store demo-store');
     expect(createdPayload.root.path).toBe(await fs.realpath(storeRoot));
     expect(await fs.readdir(changesDir)).toEqual([]);
 

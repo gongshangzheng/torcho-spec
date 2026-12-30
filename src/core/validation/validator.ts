@@ -147,7 +147,7 @@ export class Validator {
       
     } catch (error) {
       const baseMessage = error instanceof Error ? error.message : 'Unknown error';
-      const enriched = this.enrichTopLevelError(baseMessage);
+      const enriched = this.enrichTopLevelError(baseMessage, format);
       issues.push({
         level: 'ERROR',
         path: format === 'org' ? filePath : 'file',
@@ -180,7 +180,7 @@ export class Validator {
       issues.push(...this.applySpecRules(spec, content));
     } catch (error) {
       const baseMessage = error instanceof Error ? error.message : 'Unknown error';
-      const enriched = this.enrichTopLevelError(baseMessage);
+      const enriched = this.enrichTopLevelError(baseMessage, options.format ?? 'markdown');
       issues.push({ level: 'ERROR', path: 'file', message: enriched });
     }
     return this.createReport(issues);
@@ -204,7 +204,7 @@ export class Validator {
       }
 
       if (!result.success) {
-        let zodIssues = this.convertZodErrors(result.error);
+        let zodIssues = this.convertZodErrors(result.error, format);
         // Only the no-deltas error is marker-aware here: the marker+files
         // conflict is validateChangeDeltaSpecs's job, and every caller of
         // this proposal-level pass (archive's non-blocking warnings) pairs
@@ -221,7 +221,7 @@ export class Validator {
       
     } catch (error) {
       const baseMessage = error instanceof Error ? error.message : 'Unknown error';
-      const enriched = this.enrichTopLevelError(baseMessage);
+      const enriched = this.enrichTopLevelError(baseMessage, format);
       issues.push({
         level: 'ERROR',
         path: format === 'org' ? filePath : 'file',
@@ -741,7 +741,14 @@ export class Validator {
       if (skipSpecs && !specsDirHasFiles) {
         issues.push({ level: 'INFO', path: 'file', message: VALIDATION_MESSAGES.CHANGE_SKIP_SPECS_ACCEPTED });
       } else if (!skipSpecs && planModeCheck?.mode !== 'research') {
-        issues.push({ level: 'ERROR', path: 'file', message: this.enrichTopLevelError(VALIDATION_MESSAGES.CHANGE_NO_DELTAS) });
+        issues.push({
+          level: 'ERROR',
+          path: 'file',
+          message: this.enrichTopLevelError(
+            VALIDATION_MESSAGES.CHANGE_NO_DELTAS,
+            org ? 'org' : 'markdown'
+          ),
+        });
       }
     }
 
@@ -1551,11 +1558,18 @@ export class Validator {
     return `${VALIDATION_MESSAGES.CHANGE_SKIP_SPECS_INVALID_METADATA} (${invalidReason})`;
   }
 
-  private convertZodErrors(error: ZodError): ValidationIssue[] {
+  private convertZodErrors(
+    error: ZodError,
+    format: 'markdown' | 'org' = 'markdown'
+  ): ValidationIssue[] {
     return error.issues.map(err => {
       let message = err.message;
       if (message === VALIDATION_MESSAGES.CHANGE_NO_DELTAS) {
-        message = `${message}. ${VALIDATION_MESSAGES.GUIDE_NO_DELTAS}`;
+        const guide =
+          format === 'org'
+            ? VALIDATION_MESSAGES.GUIDE_NO_DELTAS_ORG
+            : VALIDATION_MESSAGES.GUIDE_NO_DELTAS;
+        message = `${message}. ${guide}`;
       }
       return {
         level: 'ERROR' as ValidationLevel,
@@ -1576,7 +1590,12 @@ export class Validator {
   private validateOrgSpec(name: string, content: string, filePath: string): ValidationReport {
     const { spec, blocks, purposeLine } = readOrgMainSpec(content, name);
     const result = SpecSchema.safeParse(spec);
-    const issues = result.success ? [] : this.convertZodErrors(result.error).map((issue) => ({ ...issue, path: filePath }));
+    const issues = result.success
+      ? []
+      : this.convertZodErrors(result.error, 'org').map((issue) => ({
+          ...issue,
+          path: filePath,
+        }));
     for (const structureIssue of findOrgMainSpecStructureIssues(content)) {
       if (
         structureIssue.kind === 'missing-requirements-section' ||
@@ -2108,16 +2127,31 @@ export class Validator {
     return issues;
   }
 
-  private enrichTopLevelError(baseMessage: string): string {
+  private enrichTopLevelError(
+    baseMessage: string,
+    format: 'markdown' | 'org' = 'markdown'
+  ): string {
     const msg = baseMessage.trim();
     if (msg === VALIDATION_MESSAGES.CHANGE_NO_DELTAS) {
-      return `${msg}. ${VALIDATION_MESSAGES.GUIDE_NO_DELTAS}`;
+      const guide =
+        format === 'org'
+          ? VALIDATION_MESSAGES.GUIDE_NO_DELTAS_ORG
+          : VALIDATION_MESSAGES.GUIDE_NO_DELTAS;
+      return `${msg}. ${guide}`;
     }
     if (msg.includes('Spec must have a Purpose section') || msg.includes('Spec must have a Requirements section')) {
-      return `${msg}. ${VALIDATION_MESSAGES.GUIDE_MISSING_SPEC_SECTIONS}`;
+      const guide =
+        format === 'org'
+          ? VALIDATION_MESSAGES.GUIDE_MISSING_SPEC_SECTIONS_ORG
+          : VALIDATION_MESSAGES.GUIDE_MISSING_SPEC_SECTIONS;
+      return `${msg}. ${guide}`;
     }
     if (msg.includes('Change must have a Why section') || msg.includes('Change must have a What Changes section')) {
-      return `${msg}. ${VALIDATION_MESSAGES.GUIDE_MISSING_CHANGE_SECTIONS}`;
+      const guide =
+        format === 'org'
+          ? VALIDATION_MESSAGES.GUIDE_MISSING_CHANGE_SECTIONS_ORG
+          : VALIDATION_MESSAGES.GUIDE_MISSING_CHANGE_SECTIONS;
+      return `${msg}. ${guide}`;
     }
     return msg;
   }

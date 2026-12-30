@@ -84,6 +84,15 @@ describe('command definitions', () => {
     expect(rootHelp).not.toContain('task list');
     expect(rootHelp).not.toMatch(/\bhc\b/u);
     for (const scope of COMMAND_REGISTRY.scopes) {
+      if (scope.scopeKind === 'tool') {
+        expect(rootHelp).not.toMatch(new RegExp(`^  ${scope.name} .+$`, 'gm'));
+        for (const verb of scope.verbs) {
+          expect(rootHelp, `${scope.name} ${verb.name}`).toMatch(
+            new RegExp(`^  ${verb.name} .+$`, 'gm')
+          );
+        }
+        continue;
+      }
       const matches = rootHelp.match(new RegExp(`^  ${scope.name} .+$`, 'gm'));
       expect(matches, scope.name).toHaveLength(1);
     for (const verb of scope.verbs) expect(matches![0]).toContain(verb.name);

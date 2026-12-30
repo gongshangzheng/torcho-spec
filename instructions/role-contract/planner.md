@@ -1,5 +1,7 @@
 ---
-description: Planning execution contract for a started task.
+description: Live planner role contract emitted by tspec task next --start.
 dynamicInstruction: role-contract.planner
 ---
-Plan the work within the declared scope and keep planning artifacts in Org syntax.
+This page describes the planner role binding. Emit the live contract with `tspec task next --start --change <name> --json --role planner` and follow the returned instructions before acting.
+
+Next: tspec task next --start --change <name> --json --role planner

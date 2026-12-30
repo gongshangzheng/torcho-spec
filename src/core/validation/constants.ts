@@ -75,10 +75,16 @@ export const VALIDATION_MESSAGES = {
   // Guidance snippets (appended to primary messages for remediation)
   GUIDE_NO_DELTAS:
     'No deltas found. Ensure your change has a specs/ directory with capability folders (e.g. specs/http-server/spec.md) containing .md files that use delta headers (## ADDED/MODIFIED/REMOVED/RENAMED Requirements) and that each requirement includes at least one "#### Scenario:" block. If this change intentionally modifies no specs (pure refactor, tooling, docs), set "skip_specs: true" in the change\'s .tspec.yaml instead. Tip: run "tspec change show <change-id> --json" to inspect parsed deltas.',
+  GUIDE_NO_DELTAS_ORG:
+    'No deltas found. Create specs/<capability-path>/spec.org with * ADDED/MODIFIED/REMOVED/RENAMED Requirements, ** Requirement: or ** Constraint: blocks, and at least one *** Scenario: child for every ADDED or MODIFIED requirement. Read "tspec instruction specs --content" for the Org delta contract. If this change intentionally modifies no specs (pure refactor, tooling, docs), set "skip_specs: true" in the change\'s .tspec.yaml. Tip: run "tspec change show <change-id> --artifacts --json" to inspect artifact status.',
   GUIDE_MISSING_SPEC_SECTIONS:
     'Missing required sections. Expected headers: "## Purpose" and "## Requirements". Example:\n## Purpose\n[brief purpose]\n\n## Requirements\n### Requirement: Clear requirement statement\nUsers SHALL ...\n\n#### Scenario: Descriptive name\n- **WHEN** ...\n- **THEN** ...',
+  GUIDE_MISSING_SPEC_SECTIONS_ORG:
+    'Missing required sections. For an Org main spec, use * Purpose and * Requirements with ** Requirement: <name> and *** Scenario: <name> children. Read "tspec instruction specs --content" for the Org format.',
   GUIDE_MISSING_CHANGE_SECTIONS:
     'Missing required sections. Expected headers: "## Why" and "## What Changes". Ensure deltas are documented in specs/ using delta headers.',
+  GUIDE_MISSING_CHANGE_SECTIONS_ORG:
+    'Missing required sections. In proposal.org, use * Why and * What Changes with substantive Org prose.',
   GUIDE_SCENARIO_FORMAT:
     'Scenarios must use level-4 headers. Convert bullet lists into:\n#### Scenario: Short name\n- **WHEN** ...\n- **THEN** ...\n- **AND** ...',
 } as const;
