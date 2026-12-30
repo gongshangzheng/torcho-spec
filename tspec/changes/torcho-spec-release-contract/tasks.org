@@ -228,6 +228,16 @@ Accepted by preinstall-integrity-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: Windows 和其他平台按安装位置读取模块~，在含空格及中文的路径中加载模块。对照平台清单和真实入口，检查名称大小写、路径分隔符及同名文件干扰。
+** Evidences
+*** [PARTIAL] 2026-12-30T07:13:09.152Z Local macOS binary, Node-free CLI, and Unicode/space install checks pass on d83bed12; 3-OS CI and formal release pending
+:PROPERTIES:
+:ID: 91123c17-e8fc-491f-84f1-3fdddf30b97f
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 91e7511e361d1df2b10863527a076b70946b8ce095af6c071d5ac20bd864b65c
+:RECORDED_AT: 2026-12-30T07:13:09.152Z
+:END:
+Implemented and locally verified on d83bed12 (macOS arm64). The standalone binary now embeds built-in instruction pages, and scripts/binary/entry.mjs routes console output through stream writes after reproducing Bun 64 KiB pipe truncation on --help --json. scripts/binary/build.mjs, scripts/binary/entry.mjs, scripts/binary/verify-installed-module.mjs (--check-cli), scripts/binary/smoke.sh (--no-node-only), and .github/workflows/binaries.yml now verify --version, --help --json, and task tree --change release-sample --json with Node.js absent from PATH; install/extract under paths with spaces and non-ASCII characters (安装 目录 ü, 安装 bin ü, relative 安装 ü); and decoy graph/org-task-graph.mjs files in the working directory and install parent. Verification: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, bun scripts/binary/build.mjs darwin-arm64 exit 0, smoke.sh and smoke.sh --no-node-only pass (--version 0.1.0, two sample task handles, --help --json 138866 chars), verify-installed-module.mjs --check-cli passes on the extracted package with decoys (97 commands), standalone e2e 133/133 files and 1265/1265 tests pass, focused release/installer vitest 3 files 98/98 pass, instruction-page vitest 3 files 23/23 and binary instruction tests 52/52 pass, and ~tspec change validate torcho-spec-release-contract --strict --no-cache~ is valid. Remaining: actual GitHub Actions verification on Windows, macOS, and Linux and a formal gongshangzheng/torcho-spec release have not run for this commit; gh release list shows only prereleases v2.4.0-fork.1 and v2.4.0-fork.2, and recent main workflow runs did not complete successfully. The task stays TODO until that three-OS CI and release evidence exists.
 
 * TODO 验证 Core 通过发行模块只读加载指定任务图
 :PROPERTIES:
@@ -251,6 +261,16 @@ Accepted by preinstall-integrity-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: 无 Node.js 时独立命令可用~ 和 ~Scenario: 版本输出成功但图模块不可用~，分别核对 Node.js 缺失、版本过低和图接口不兼容的结果，检查实际加载来源。
+** Evidences
+*** [PARTIAL] 2026-12-30T07:14:27.205Z Blocked on published formal torcho-spec release and local Core consumer bridge; no Core load verification possible on d83bed12
+:PROPERTIES:
+:ID: 53271713-8fc5-48de-bb43-102e1bf5d6dc
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 1b60a94ba16f77a0c052968d2b71ea7c1740d06a6ab025181abcfe804df33491
+:RECORDED_AT: 2026-12-30T07:14:27.205Z
+:END:
+Audited d83bed12 and the available environment for Scenario 从隔离样例读取已知依赖 and Scenario 输入缺失不冒充空图. The release package and read-only graph module are locally verified (release/installer vitest 3 files 98/98 pass on d83bed12), including loading graph/org-task-graph.mjs from an extracted package in a path with spaces and non-ASCII characters with decoy modules present. The task requires the real Core consumer and a formally published release. No local torcho-core checkout with the bridge exists under ~$HOME/orca/workspaces/torcho-app~ (albatross, fangtooth, larvacean, stingray, yellowtail; rg finds no tspec_bridge.mjs), while the remote gongshangzheng/torcho-core repository contains crates/herdr-core/src/orchestration/graph/tspec_bridge.mjs (4572 bytes). gh release list --repo gongshangzheng/torcho-spec shows only prereleases v2.4.0-fork.1 and v2.4.0-fork.2, so there is no formal release or compatible pinned version/digest for Core to load. The real Core load, Node.js version and interface incompatibility, missing-input, and read-before/after snapshot checks cannot be executed without that consumer and published release. The task stays TODO.
 
 * TODO 核验 Core 显式启用、重复使用和失败保护
 :PROPERTIES:
@@ -281,3 +301,13 @@ Accepted by preinstall-integrity-verifier after independent verification.
 :VERIFIER: intelligence
 :END:
 按 ~Scenario: 终端与服务解析结果不同~ 分别记录当前终端与已有服务的解析位置、版本和检查结果，并覆盖无服务的情况。
+** Evidences
+*** [PARTIAL] 2026-12-30T07:14:30.722Z Blocked on Core explicit enable/reuse/failure-protection implementation and published release; cannot verify on d83bed12
+:PROPERTIES:
+:ID: d1d1e71d-6e0e-467e-83fd-cfaef6113a95
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 5f698f39ae2261aaf719ac074c58690f0944857fe6bd74b495482fbf7605c90a
+:RECORDED_AT: 2026-12-30T07:14:30.722Z
+:END:
+Audited d83bed12 and install.md for Scenario 显式启用后复用同一安装, Scenario 已有安装不兼容或来源不明, and Scenario 终端与服务解析结果不同. Neither a local torcho-core checkout with the tspec bridge nor a formal gongshangzheng/torcho-spec release is available: ~$HOME/orca/workspaces/torcho-app~ has no tspec_bridge.mjs, the bridge exists only in the remote gongshangzheng/torcho-core repository at crates/herdr-core/src/orchestration/graph/tspec_bridge.mjs, and gh release list shows only prereleases v2.4.0-fork.1 and v2.4.0-fork.2. src/commands/install-standalone.ts still rejects production installs with TRUSTED_INSTALLER_MISSING until a trusted installer is published with release assets, and install.md documents that the production ~tspec install~ command is not enabled yet. Without the Core consumer, its on-demand install/enable implementation, a fixed release/digest, and a running service, the interactive-config and ~torcho config enable tspec~ reuse, incompatible or unverified external install refusal, and terminal-vs-service visibility checks cannot be executed. The task stays TODO.
