@@ -49,7 +49,7 @@ function renderRootHelp(): string {
     ...ROOT_OPTIONS.map((option) => `  ${option.flags.padEnd(13)}  ${option.description}`),
     '',
     'Commands:',
-    `  tool         ${tools.verbs.map((verb) => verb.name).join(', ')}`,
+    ...tools.verbs.map((verb) => `  ${verb.name.padEnd(13)}${verb.description}`),
     ...domains,
     '',
     'Run "tspec <scope> --help" for that scope, or "tspec instruction --list" for guidance.',

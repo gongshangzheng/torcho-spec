@@ -62,8 +62,12 @@ describe('packaged built-in Instruction pages', () => {
     const entries = tarListing.stdout.trim().split(/\r?\n/).sort();
     expect(entries).toContain('package/package.json');
     expect(entries.filter((entry) => entry.startsWith('package/instructions/'))).toEqual([
+      'package/instructions/apply.md',
+      'package/instructions/archive.md',
       'package/instructions/clarify.md',
       'package/instructions/design.md',
+      'package/instructions/fsm.md',
+      'package/instructions/proposal.md',
       'package/instructions/role-contract/executor.md',
       'package/instructions/role-contract/planner.md',
       'package/instructions/role-contract/solo.md',
@@ -78,6 +82,11 @@ describe('packaged built-in Instruction pages', () => {
       'package/instructions/task/split.md',
       'package/instructions/task/start.md',
       'package/instructions/task/submit.md',
+      'package/instructions/tasks.md',
+      'package/instructions/tasks/acceptance.md',
+      'package/instructions/tasks/authoring.md',
+      'package/instructions/tasks/properties.md',
+      'package/instructions/tasks/workflow-v1.md',
     ]);
 
     const packageDirectory = path.join(unpackDirectory, 'package');
@@ -128,7 +137,7 @@ describe('packaged built-in Instruction pages', () => {
       id: 'task.dependency',
       description: 'Define dependencies between existing tasks without editing the task body.',
       file: 'task/dependency.md',
-      body: 'Use `task dependency` for relationships only. Read the complete example separately with `tspec instruction task.dependency.example1 --content`.\n',
+      body: 'Use `tspec task dependency add`, `remove`, `set`, and `list` for task relationships. For cross-Change work, express the dependency at the task level by putting the other Change\'s ID or a specific Task UUID in `:DEPENDS_ON:` on the dependent task. This gates only that task and keeps independent sibling tasks startable.\n\nNext: tspec instruction task.dependency.example1 --content\n',
     });
     await expect(fs.access(path.join(projectDirectory, 'instructions'))).rejects.toMatchObject({
       code: 'ENOENT',

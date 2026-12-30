@@ -82,6 +82,15 @@ describe('shell completion parity', () => {
     );
 
     for (const scope of COMMAND_REGISTRY.scopes) {
+      if (scope.scopeKind === 'tool') {
+        for (const verb of scope.verbs) {
+          expect(rootHelp, `${scope.name} ${verb.name}`).toMatch(
+            new RegExp(`^  ${verb.name} .+$`, 'mu')
+          );
+          expect(findCompletionNode(tree, [verb.name]), verb.name).toBeDefined();
+        }
+        continue;
+      }
       const line = rootHelp.match(new RegExp(`^  ${scope.name} .+$`, 'mu'))?.[0];
       expect(line, scope.name).toBeDefined();
       for (const verb of scope.verbs) {

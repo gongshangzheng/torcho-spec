@@ -11,7 +11,11 @@ import {
 } from '../../core/root-selection.js';
 import { resolveSchemaForChange } from '../../utils/change-metadata.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
-import { parseArtifactIds, planCreationTemplates } from './change-templates.js';
+import {
+  artifactAuthoringNext,
+  parseArtifactIds,
+  planCreationTemplates,
+} from './change-templates.js';
 import { printJson, statusFromError, validateChangeExists } from './shared.js';
 
 export interface ChangeInitOptions {
@@ -86,7 +90,7 @@ export async function changeInitCommand(
         id: template.artifactId,
         outputPath: template.outputPath,
       })),
-      next: withStoreFlag(root, `tspec change validate ${changeName} --strict`),
+      next: await artifactAuthoringNext(root, changeName, plannedTemplates[0]?.artifactId),
       root: toRootOutput(root),
     };
 

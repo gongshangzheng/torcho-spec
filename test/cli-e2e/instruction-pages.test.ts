@@ -66,15 +66,19 @@ describe('tspec instruction', () => {
     expect(summaryText.stdout).toContain('use --content for full text');
 
     expect(content.exitCode, content.stdout + content.stderr).toBe(0);
+    const dependencyBody = [
+      'Use `tspec task dependency add`, `remove`, `set`, and `list` for task relationships. For cross-Change work, express the dependency at the task level by putting the other Change\'s ID or a specific Task UUID in `:DEPENDS_ON:` on the dependent task. This gates only that task and keeps independent sibling tasks startable.',
+      '',
+      'Next: tspec instruction task.dependency.example1 --content',
+      '',
+    ].join('\n');
     expect(JSON.parse(content.stdout)).toEqual({
       id: 'task.dependency',
       description: 'Define dependencies between existing tasks without editing the task body.',
       file: 'task/dependency.md',
-      body: 'Use `task dependency` for relationships only. Read the complete example separately with `tspec instruction task.dependency.example1 --content`.\n',
+      body: dependencyBody,
     });
-    expect(contentText.stdout).toBe(
-      'Use `task dependency` for relationships only. Read the complete example separately with `tspec instruction task.dependency.example1 --content`.\n'
-    );
+    expect(contentText.stdout).toBe(dependencyBody);
     expect(contentText.stdout).not.toContain('---');
   }, 60_000);
 

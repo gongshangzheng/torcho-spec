@@ -80,7 +80,7 @@ describe('tspec change init', () => {
       path.join(changeDir, 'design.org'),
       path.join(changeDir, 'tasks.org'),
     ]);
-    expect(payload.next).toBe('tspec change validate add-caching --strict');
+    expect(payload.next).toBe('tspec instruction design --content');
     expect(payload.root.path).toBe(await fs.realpath(projectDir));
 
     const design = await fs.readFile(path.join(changeDir, 'design.org'), 'utf-8');

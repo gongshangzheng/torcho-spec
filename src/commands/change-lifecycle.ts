@@ -12,7 +12,11 @@ import {
 import { writeFileAtomically } from '../core/file-state.js';
 import { evaluateOrgTaskExecution } from '../core/org-task-execution.js';
 import { parseOrgTasksDocument } from '../core/parsers/org-tasks.js';
-import { resolveRootForCommand, toRootOutput } from '../core/root-selection.js';
+import {
+  resolveRootForCommand,
+  toRootOutput,
+  withStoreFlag,
+} from '../core/root-selection.js';
 import { Validator } from '../core/validation/validator.js';
 import {
   mainSpecFormat,
@@ -307,6 +311,10 @@ async function runLifecycleTransition(
       activeBefore !== activeAfter
         ? { active: { before: activeBefore, after: activeAfter } }
         : undefined;
+    const next =
+      config.action === 'activate'
+        ? withStoreFlag(root, `tspec task next --start --change ${slug} --json`)
+        : undefined;
 
     if (options.json) {
       console.log(
@@ -317,6 +325,7 @@ async function runLifecycleTransition(
             fromState: currentState,
             state: config.toState,
             ...(changes ? { changes } : {}),
+            ...(next !== undefined ? { next } : {}),
             root: toRootOutput(root),
           },
           null,
@@ -329,6 +338,9 @@ async function runLifecycleTransition(
     console.log(`${slug}: ${currentState} → ${config.toState}`);
     if (changes) {
       console.log(`Active changes: ${changes.active.before} → ${changes.active.after}`);
+    }
+    if (next !== undefined) {
+      console.log(`Next: ${next}`);
     }
   } catch (error) {
     process.exitCode = 1;
