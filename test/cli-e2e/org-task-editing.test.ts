@@ -52,7 +52,7 @@ it('completes the cross-platform Org task editing journey from nested cwd withou
     const orgChange = (
       await runJson(['change', 'new', 'org-change', '--clarified', '--schema', 'spec-driven-org'], root)
     ).change;
-    const templates = await runJson(['templates', '--schema', 'spec-driven-org'], root);
+    const templates = await runJson(['schema', 'templates', '--schema', 'spec-driven-org'], root);
     const templateContent = await fs.readFile(templates.tasks.path, 'utf-8');
     expect(templateContent).toMatch(/^#\+STARTUP: num\r?$/m);
     expect(templateContent).toMatch(/^#\+TSPEC_TASK_MODEL: workflow-v1\r?$/m);

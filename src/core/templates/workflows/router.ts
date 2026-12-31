@@ -99,7 +99,7 @@ Use this when the user asks how tspec works or how to set it up. Check an answer
 - Choose which skills are installed: \`tspec config profile\`, then \`tspec update\` in each project.
 - Refresh the skills after upgrading tspec: \`tspec update\`.
 - Teach agents something about this project: add a short line under \`context\` in \`tspec/config.yaml\`. Edit the file only after the user approves the wording.
-- See or change the artifact workflow: \`tspec schemas\` lists the schemas, \`tspec templates\` shows where each artifact's template comes from.
+- See or change the artifact workflow: \`tspec schema which --all\` lists the schemas, \`tspec schema templates\` shows where each artifact's template comes from.
 
 ## Stores
 

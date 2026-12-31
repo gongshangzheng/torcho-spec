@@ -8,7 +8,7 @@ import { runCLI } from '../helpers/run-cli.js';
 async function runSchemaCommand(args: string[]): Promise<void> {
   const { registerSchemaCommand } = await import('../../src/cli/commands/schema.js');
   const program = new Command();
-  registerSchemaCommand(program);
+  registerSchemaCommand(program, { failWithError: async (error) => { throw error; } });
   await program.parseAsync(['node', 'openspec', 'schema', ...args]);
 }
 

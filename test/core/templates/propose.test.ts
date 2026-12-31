@@ -439,7 +439,7 @@ describe('propose schema selection', () => {
       expect(schemaSection, label).toContain('Use the configured default schema');
       expect(schemaSection, label).toContain('Explicitly requests a specific schema by name');
       const contextCommand = schemaSection.indexOf('`tspec doctor --json`');
-      const schemasCommand = schemaSection.indexOf('`tspec schemas --json`');
+      const schemasCommand = schemaSection.indexOf('`tspec schema which --all --json`');
       expect(contextCommand, `${label} is missing root resolution`).toBeGreaterThanOrEqual(0);
       expect(schemasCommand, `${label} lists schemas before resolving the root`).toBeGreaterThan(
         contextCommand
@@ -449,13 +449,13 @@ describe('propose schema selection', () => {
         '`tspec doctor --json --store "<store-id>"`'
       );
       expect(schemaSection, label).toContain(
-        'run `tspec schemas --json` with its working directory'
+        'run `tspec schema which --all --json` with its working directory'
       );
       expect(schemaSection, label).toContain('returned `root.path`');
       expect(schemaSection, label).toContain('local `store:` pointer');
       expect(schemaSection, label).toContain('global `defaultStore`');
       expect(schemaSection, label).toContain(
-        'append `--store "<store-id>"` to `tspec schemas --json` as well'
+        'append `--store "<store-id>"` to `tspec schema which --all --json` as well'
       );
       expect(schemaSection, label).not.toContain('`schemas` does not accept `--store`');
       expect(schemaSection, label).toContain('If context fails, stop as described in the context-loading step');

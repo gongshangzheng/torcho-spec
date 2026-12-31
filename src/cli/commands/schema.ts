@@ -1,16 +1,31 @@
 import { Command } from 'commander';
+import { DEFAULT_SCHEMA } from '../../commands/workflow/default-schema.js';
+import type { TemplatesOptions } from '../../commands/workflow/templates.js';
+import { STORE_OPTION_DESCRIPTION } from './root-option.js';
+
+interface RegisterSchemaCommandOptions {
+  failWithError: (
+    error: unknown,
+    json?: { enabled: boolean | undefined; payload?: Record<string, unknown>; fallbackCode?: string }
+  ) => Promise<void>;
+}
 
 /**
  * Register the schema command and all its subcommands.
  */
-export function registerSchemaCommand(program: Command): void {
+export function registerSchemaCommand(
+  program: Command,
+  options: RegisterSchemaCommandOptions
+): void {
   const schemaCmd = program
     .command('schema')
     .description('Manage workflow schemas [experimental]');
 
-  // Experimental warning
-  schemaCmd.hook('preAction', () => {
-    console.error('Note: Schema commands are experimental and may change.');
+  // Experimental warning (suppressed on --json runs to keep machine output clean)
+  schemaCmd.hook('preAction', (_thisCommand, actionCommand) => {
+    if (!actionCommand.optsWithGlobals().json) {
+      console.error('Note: Schema commands are experimental and may change.');
+    }
   });
 
   // schema which
@@ -19,9 +34,29 @@ export function registerSchemaCommand(program: Command): void {
     .description('Show where a schema resolves from')
     .option('--json', 'Output as JSON')
     .option('--all', 'List all schemas with their resolution sources')
-    .action(async (name?: string, options?: { json?: boolean; all?: boolean }) => {
+    .option('--store <id>', STORE_OPTION_DESCRIPTION)
+    .action(async (name?: string, commandOptions?: { json?: boolean; all?: boolean; store?: string }) => {
       const { schemaWhichCommand } = await import('../../commands/schema.js');
-      await schemaWhichCommand(name, options);
+      await schemaWhichCommand(name, commandOptions);
+    });
+
+  // schema templates
+  schemaCmd
+    .command('templates')
+    .description('Show resolved template paths for all artifacts in a schema')
+    .option('--schema <name>', `Schema to use (default: ${DEFAULT_SCHEMA})`)
+    .option('--json', 'Output as JSON mapping artifact IDs to template paths')
+    .action(async (commandOptions: TemplatesOptions) => {
+      try {
+        const { templatesCommand } = await import('../../commands/workflow/templates.js');
+        await templatesCommand(commandOptions);
+      } catch (error) {
+        await options.failWithError(error, {
+          enabled: commandOptions.json,
+          fallbackCode: 'schema_error',
+        });
+        process.exitCode = 1;
+      }
     });
 
   // schema validate

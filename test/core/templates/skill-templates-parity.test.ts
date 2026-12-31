@@ -49,7 +49,7 @@ function specDrivenTitles(): Record<string, string> {
 
 const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getOpsxExploreCommandTemplate: 'e30c21ac7429ab8d2eaec2694ee3cc247668782ed050f3eded682e57377bc4b5',
-  getOpsxNewCommandTemplate: 'daa6d946dfeb79e465daa9384a6937ebe5fcf9809655fb0a1b25b1ad94a74a8e',
+  getOpsxNewCommandTemplate: 'f8b56350148dc04b67fb719709fc34b5b92de5d8e0b034cbd6893065cd2276aa',
   getOpsxContinueCommandTemplate: '59eec48aa40bd0a7848821c9118d0686bf68bd4b098a1f11f93c9b7f67871e65',
   getOpsxApplyCommandTemplate: '50636f5900c5ca79e8dacb4257af56adfbf6eb04f577b58004bef36afbc1fa12',
   getOpsxFfCommandTemplate: '41f9932c1ccc152aca6d6046b67b470386ab7ec98b9fee9d1e68d4a708bf9a8c',
@@ -58,7 +58,7 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getOpsxOnboardCommandTemplate: '91a6412f5b9228fa99001afa4509e923528e1f84545bfa0b0438eaacddb6cc15',
   getOpsxBulkArchiveCommandTemplate: 'c88eb77128a5169f044ba98745bb19f4a1644a3ae8b1ae8a6158ad792000cf4a',
   getOpsxVerifyCommandTemplate: '85396654ee6c367082df070f4ee88c8b1f7484b967165c52b68abdae6e0744f9',
-  getOpsxProposeCommandTemplate: '7c4629d5135b29155c456545378de3bcb9dcfef238aa08a1571ba890facdde7b',
+  getOpsxProposeCommandTemplate: 'd15b60335d4822963e1fae27cede1ae92d0a121c5a54e5916d8bc625381bd4f1',
   getOpsxUpdateCommandTemplate: 'e574bcea2341eafdedfab8a7837f0c16ff63f6cb3ccc52b60a9a31ea9bf79a07',
 };
 

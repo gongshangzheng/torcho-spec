@@ -152,7 +152,7 @@ describe('ordinary project Research isolation', () => {
     roots.push(fixture.root);
     const env = isolatedEnv(fixture.root);
 
-    const schemas = await runCLI(['schemas', '--json'], { cwd: fixture.root, env });
+    const schemas = await runCLI(['schema', 'which', '--all', '--json'], { cwd: fixture.root, env });
     expect(schemas.exitCode, schemas.stderr).toBe(0);
     expectNoResearchTerms(schemas.stdout);
     expect(schemas.stdout).not.toContain('research-org');

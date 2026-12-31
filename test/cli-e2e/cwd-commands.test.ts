@@ -113,7 +113,7 @@ describe('openspec -C on every root-scoped command', () => {
       { name: 'change validate', args: ['change', 'validate', '--all', '--json'] },
       { name: 'change show', args: ['change', 'show', 'beta', '--json'] },
       { name: 'sync', args: ['sync', 'beta', '--json'] },
-      { name: 'schemas', args: ['schemas', '--json'] },
+      { name: 'schema which --all', args: ['schema', 'which', '--all', '--json'] },
       { name: 'change show artifacts', args: ['change', 'show', 'beta', '--artifacts', '--json'] },
       { name: 'change show artifact detail', args: ['change', 'show', 'beta', '--artifact', 'proposal', '--detail', 'description', '--json'] },
       { name: 'doctor', args: ['doctor', '--json'] },
@@ -254,7 +254,7 @@ describe('openspec -C on every root-scoped command', () => {
       'instruction',
       'sync',
       'change archive',
-      'schemas',
+      'schema which',
       'doctor',
     ]) {
       expect(hasCwd(commandPath), `${commandPath} -C, --cwd`).toBe(true);

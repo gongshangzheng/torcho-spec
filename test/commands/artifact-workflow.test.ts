@@ -411,9 +411,9 @@ rules:
     });
   });
 
-  describe('templates command', () => {
+  describe('schema templates command', () => {
     it('shows template paths for default schema', async () => {
-      const result = await runCLI(['templates'], { cwd: tempDir });
+      const result = await runCLI(['schema', 'templates'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('Schema: spec-driven');
       expect(result.stdout).toContain('proposal:');
@@ -423,7 +423,7 @@ rules:
     });
 
     it('shows template paths for specified schema', async () => {
-      const result = await runCLI(['templates', '--schema', 'spec-driven'], { cwd: tempDir });
+      const result = await runCLI(['schema', 'templates', '--schema', 'spec-driven'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('Schema: spec-driven');
       expect(result.stdout).toContain('proposal:');
@@ -431,7 +431,7 @@ rules:
     });
 
     it('outputs JSON mapping of templates', async () => {
-      const result = await runCLI(['templates', '--json'], { cwd: tempDir });
+      const result = await runCLI(['schema', 'templates', '--json'], { cwd: tempDir });
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
 
@@ -442,7 +442,7 @@ rules:
     });
 
     it('errors for unknown schema', async () => {
-      const result = await runCLI(['templates', '--schema', 'nonexistent'], { cwd: tempDir });
+      const result = await runCLI(['schema', 'templates', '--schema', 'nonexistent'], { cwd: tempDir });
       expect(result.exitCode).toBe(1);
       const output = getOutput(result);
       expect(output).toContain("Schema 'nonexistent' not found");
@@ -478,7 +478,7 @@ rules:
       .toEqual(['proposal', 'specs', 'design', 'fsm', 'tasks']);
     expect(Object.fromEntries(selected.artifacts.map(({ id, status }: { id: string; status: string }) => [id, status])))
       .toEqual({ proposal: 'created', specs: 'created', design: 'ready', fsm: 'ready', tasks: 'ready' });
-    const templates = await runJson(['templates', '--schema', 'spec-driven-org']);
+    const templates = await runJson(['schema', 'templates', '--schema', 'spec-driven-org']);
     for (const [id, output, sample] of [
       ['proposal', 'proposal.org', '* Why'],
       ['specs', 'specs/**/spec.org', '* ADDED Requirements'],
@@ -2146,8 +2146,8 @@ operations:
       expect(result.stdout).toContain('Read a semantic instruction page or list registered instruction IDs');
     });
 
-    it('templates command help shows description', async () => {
-      const result = await runCLI(['templates', '--help']);
+    it('schema templates command help shows description', async () => {
+      const result = await runCLI(['schema', 'templates', '--help']);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('Show resolved template paths');
     });
