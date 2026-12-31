@@ -37,7 +37,7 @@ export function projectHasOwnSkills(projectPath: string): boolean {
   );
 }
 
-function globalDirectories() {
+export function globalDirectories() {
   const shared = path.join(os.homedir(), '.agents', 'skills');
   const dirs = new Map<string, string>([['universal', shared]]);
   for (const agent of getSupportedAgents()) {

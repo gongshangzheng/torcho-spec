@@ -123,7 +123,7 @@ OpenSpec is a structured change management system for codebases. It organizes wo
 |---------|---------|
 | \`tspec init\` | Initialize torcho-spec in the project |
 | \`tspec update\` | Update torcho-spec configuration and artifacts |
-| \`tspec graph\` | Interactive task graph |
+| \`tspec graph\` | Local read-only task graph page host (for humans and App) |
 | \`tspec config\` | View or modify settings |
 
 ## Workflow

@@ -6,7 +6,7 @@ export interface RegisterGraphCommandHelpers {
 }
 
 export function registerGraphCommand(program: Command, helpers: RegisterGraphCommandHelpers): void {
-  const graph = program.command('graph [change]').description('Open a read-only live task graph');
+  const graph = program.command('graph [change]').description('Start the local read-only task graph page host for humans and App');
   graph
     .option('--change <id>', 'Change name (same as the positional argument)')
     .option('--port <n>', 'HTTP port (default: 4317)')

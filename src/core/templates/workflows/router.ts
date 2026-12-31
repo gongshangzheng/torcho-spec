@@ -64,7 +64,7 @@ Use this when the user asks where things stand or what to do next. Look before y
 - \`tspec change list --json\` lists the changes in progress.
 - \`tspec change show "<name>" --artifacts --json\` shows which parts of a change's plan exist and what comes next. \`tspec change list --json\` does this for every change.
 - \`tspec change show "<slug...>" [--actions] [--artifacts|--artifact <id,...>]\` prints state, leaf progress, startable count, visible upstream dependencies, and task issues (read proposal or artifact bodies with READ); \`tspec spec show "<spec-id>"\` prints a requirement catalog (\`--req <name>\` expands one requirement); \`tspec spec diff <capability> --change "<slug>"\` diffs one capability between delta and main specs.
-- Dependencies and waves (波次) for one change: \`tspec graph --change "<name>"\` opens the live read-only wave page, backed by the internal read-only task graph interface. Use it when the user asks which task blocks which, what can start now, or how the work groups into waves.
+- Dependencies and waves (波次) for one change: use \`tspec task next --runnable --waves --change "<name>" --json\` or \`tspec task tree --change "<name>"\`, backed by the internal read-only task graph interface. \`tspec graph --change "<name>"\` is the local read-only HTTP page host for humans and App, not an agent query command.
 - If the user names a store, add \`--store <id>\` to each of these.
 
 Say where things stand in a sentence or two, name the next step and the skill that does it, and offer to do it. Do not start it until they say so.
@@ -91,7 +91,7 @@ Use this when the user asks how tspec works or how to set it up. Check an answer
 - Where one change stands: \`tspec change show "<name>" --artifacts\`.
 - Read a change or a spec: \`tspec change show "<name>"\` / \`tspec spec show "<spec-id>"\`.
 - Check the files are well formed: \`tspec change validate "<name>"\`, or \`tspec change validate --all\`.
-- A dashboard of everything: \`tspec graph\`.
+- Local read-only task graph page host (for humans and App, not for agent queries): \`tspec graph\`.
 
 ## Setting things up
 
@@ -134,7 +134,7 @@ If they ask how tspec works or how to set something up, read \`references/answer
 
 **Dependency and wave questions**
 
-If the user asks about task dependencies, waves (波次), who blocks whom, or what can start now, answer from the task graph, not from the task tree layout: run \`tspec graph --change "<name>"\` for the read-only wave view. Waves follow the dependency topology: a task with no unfinished dependency is in wave 0 (leftmost, can run first); otherwise its wave is 1 + the highest wave of its unfinished dependencies. Tasks in the same wave share a column, dependency edges run left to right, and finished dependencies do not block. Division of labor with torcho: the tspec graph only presents dependencies and waves — the fact source stays the read-only task graph interface's \`ready\`/\`blockedBy\` snapshot. Whether a writer may actually be dispatched, and whether two tasks' write scopes conflict, is decided finally by \`torcho graph\`/\`torcho delegate\`; a graph page never substitutes for that admission check.
+If the user asks about task dependencies, waves (波次), who blocks whom, or what can start now, answer from the task graph snapshot, not from the task tree layout: run \`tspec task next --runnable --waves --change "<name>" --json\` (or use the internal read-only task graph interface). \`tspec graph --change "<name>"\` is the local read-only HTTP page host for humans and App and is not an agent query command. Waves follow the dependency topology: a task with no unfinished dependency is in wave 0 (leftmost, can run first); otherwise its wave is 1 + the highest wave of its unfinished dependencies. Tasks in the same wave share a column, dependency edges run left to right, and finished dependencies do not block. Division of labor with torcho: the tspec graph only presents dependencies and waves — the fact source stays the read-only task graph interface's \`ready\`/\`blockedBy\` snapshot. Whether a writer may actually be dispatched, and whether two tasks' write scopes conflict, is decided finally by \`torcho graph\`/\`torcho delegate\`; a graph page never substitutes for that admission check.
 
 **Pick the skill**
 
