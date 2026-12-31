@@ -83,3 +83,31 @@ JUDGMENT 的 JSON 契约 SHALL 只包含 Org 模型声明的 ~id~、~type~、~ju
 - *GIVEN* 请求声明 Lean，但目标主机没有对应版本或部署清单
 - *WHEN* 调用内核
 - *THEN* 系统返回 engine_unavailable 和版本诊断；不切换 Datalog、不跳过验证、不修改 Research 记录
+
+** Requirement: 默认内置 TS 规则引擎与可选外部后端安装契约
+默认推理引擎 SHALL 为零外部依赖的内置 TypeScript 确定性规则引擎（~builtin-ts~，~builtin-ts-v1~），复用 JSON 快照契约校验公理、版本、核验证据与独立 JUDGMENT，不要求安装外部运行时。Lean（~leanprover/lean4:v4.12.0~）与 Datalog（候选未决）SHALL 保留为可选高保证后端；仅在显式选择时按跨平台规则检查 ~PATH~ 与默认工具链目录（~$HOME/.elan/bin~ 或 ~%USERPROFILE%\.elan\bin~）。缺失或版本不匹配 SHALL 返回 ~engine_unavailable~ 或 ~engine_version_mismatch~ 及安装命令，SHALL NOT 自动安装或静默回退。
+
+*** Scenario: 默认内置 TS 引擎在无外部运行时下执行校验
+- *GIVEN* 目标主机未安装 ~elan~、~lean~、~lake~ 或 Datalog 工具，请求使用默认引擎 ~builtin-ts~（~builtin-ts-v1~）
+- *WHEN* 执行确定性规则校验
+- *THEN* 引擎直接基于结构化 JSON 快照完成公理、版本、Verification 与 JUDGMENT 独立性检查并返回标准诊断与 ~axiom_audit~，不触发外部安装检查
+
+*** Scenario: 显式选择可选 Lean 但缺少固定版本运行时
+- *GIVEN* 用户显式选择可选后端 ~lean~，但 macOS 或 Linux 主机未在 ~PATH~ 或 ~$HOME/.elan/bin~ 找到 ~lean~ 或 ~lake~
+- *WHEN* 触发内核验证或运行时前置检查
+- *THEN* 系统失败关闭并返回 ~engine_unavailable~，诊断明确指出缺失可执行文件、要求固定版本 ~leanprover/lean4:v4.12.0~ 并给出 ~elan~ 安装命令；不自动安装、不静默回退到 ~builtin-ts~ 或 Datalog
+
+*** Scenario: 显式选择可选 Lean 但版本不匹配
+- *GIVEN* 用户显式选择可选后端 ~lean~，目标主机检测到 ~lean~ 版本与请求声明的固定版本 ~4.12.0~ 不一致
+- *WHEN* 触发内核验证或运行时前置检查
+- *THEN* 系统失败关闭并返回 ~engine_version_mismatch~，诊断同时包含检测版本、期望版本 ~leanprover/lean4:v4.12.0~ 与显式工具链安装命令；不静默使用其他版本或回退其他引擎
+
+*** Scenario: Windows 路径解析与可选 Lean 安装指令
+- *GIVEN* 用户在 Windows 主机显式选择可选后端 ~lean~ 且 ~lean~ 不在 ~PATH~ 中
+- *WHEN* 触发运行时前置检查
+- *THEN* 系统按 Windows 路径规则检查 ~%USERPROFILE%\.elan\bin~；若仍缺失，失败关闭并返回 ~engine_unavailable~ 与包含 ~%USERPROFILE%\.elan\bin~ 及 ~elan toolchain install leanprover/lean4:v4.12.0~ 的 Windows 安装指令
+
+*** Scenario: 显式选择可选 Datalog 但未安装时保持选型未决
+- *GIVEN* 主机未安装 Datalog 候选运行时（如 ~souffle~），用户显式选择 ~datalog~ 后端或汇总外部候选选型结论
+- *WHEN* 触发校验或汇总报告
+- *THEN* 请求失败关闭并返回 ~engine_unavailable~ 与如实标注选型未决的安装提示；不伪造 Datalog 指标，不静默回退到 ~builtin-ts~

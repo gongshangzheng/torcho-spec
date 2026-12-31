@@ -25,6 +25,24 @@ Lean 适配器和 Datalog 适配器消费同一 JSON schema。Lean 的定理、�
 
 音频样本包含：合法 planned EXP、多变量拒绝、planned -> archived 拒绝、异常 OBS 待复核、复核成立反证、无关开放 HYP 和跨版本复用拒绝。该样本验证结构规则，不包含实测实验结果。
 
+** 默认引擎与可选外部后端运行时契约
+
+owner 已裁定采用内置零依赖 TypeScript 确定性规则引擎（~builtin-ts~，版本 ~builtin-ts-v1~）作为默认引擎，不要求用户安装 ~elan~、~lean~、~lake~ 或 Datalog 工具。该引擎位于 ~src/core/research/builtin-rule-engine.ts~，直接复用 ~src/core/research/lean-kernel-contract.ts~ 的 schema、快照哈希、公理审计与规则校验，覆盖未声明/重复公理、版本不匹配（~engine_version_mismatch~ 与 ~version_mismatch~）、缺失/未完成/已归档核验证据（~verification_missing~、~verification_not_completed~、~verification_archived~）以及非独立 JUDGMENT（~judgment_not_independent~）。
+
+Lean 与 Datalog 保留为可选高保证后端。仅当用户显式在请求中选择 ~engine: "lean"~ 或 ~engine: "datalog"~ 时，~evaluateKernelRequest~ 执行失败关闭的运行时前置检查：
+
+1. 在 ~PATH~ 以及（对于 ~lean~）默认用户工具链目录（macOS/Linux 为 ~$HOME/.elan/bin~，Windows 为 ~%USERPROFILE%\.elan\bin~）解析必需可执行文件（~lean~ 与 ~lake~，或 ~souffle~）；使用跨平台路径拼接，不硬编码单一系统分隔符或用户名目录。
+2. 对 ~lean~ 读取 ~lean --version~ 并与请求及 ~deployment_manifest~ 声明的固定版本（当前固定 ~leanprover/lean4:v4.12.0~，报告版本号 ~4.12.0~）严格比对。
+3. 若任意必需可执行文件缺失，返回 ~engine_unavailable~；若检测版本与固定版本不一致，返回 ~engine_version_mismatch~；两种情况均保持 ~accepted: false~，不回退到 ~builtin-ts~ 或另一外部引擎、不跳过验证、不自动运行安装脚本或修改 shell 启动文件。
+4. 若外部二进制存在且版本匹配但本构建尚未接入对应外部适配器，同样返回 ~engine_unavailable~ 并失败关闭，明确提示用户使用默认 ~builtin-ts~ 引擎，绝不静默降级。
+5. 诊断消息必须明确列出缺失项或检测到的实际版本、期望版本及对应平台的显式安装命令：
+   - Lean macOS/Linux（官方 ~elan~，不改动 shell 配置；也可经 ~brew install elan-init~ 安装后执行 ~elan toolchain install leanprover/lean4:v4.12.0~）：
+     #+begin_src sh
+     curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain leanprover/lean4:v4.12.0
+     #+end_src
+   - Lean Windows（PowerShell，安装至 ~%USERPROFILE%\.elan\bin~）：下载并运行官方 ~elan-init.ps1~ 安装 ~elan~，执行 ~elan toolchain install leanprover/lean4:v4.12.0~，并将 ~%USERPROFILE%\.elan\bin~ 加入 ~PATH~。
+   - Datalog：如实标注候选选型未决，提示用户按需安装所选 Datalog 运行时（例如 macOS 下 ~brew install souffle~）并加入 ~PATH~，或省略 ~engine~ 使用默认 ~builtin-ts~。
+
 ** 公理审计与失败边界
 
 每份规则库声明 axiom 清单、声明者、来源、范围和内容哈希。请求快照必须携带匹配哈希；未声明公理、重复公理或哈希不匹配拒绝验证。引擎进程缺失、版本不匹配、超时、输出 schema 非法或崩溃时返回失败；不自动安装、不自动切换引擎、不把超时当作通过。
@@ -34,4 +52,5 @@ Lean 适配器和 Datalog 适配器消费同一 JSON schema。Lean 的定理、�
 - 若 Lean title 被规则读取，显示名改动会改变验证结果；title/description 必须只在 metadata 读取。
 - 若 Datalog 对照不使用同一数据，比较结论会失真；选型验收必须记录两侧快照哈希。
 - 若缺引擎时回退，失败会被隐藏；边界必须是失败关闭。
+- 若在调用时静默下载或安装运行时，会引入未授权网络与环境变更；运行时安装必须由用户显式执行。
 - 若内核改写状态，会越过实体所有权；内核只读快照并返回诊断。

@@ -3,8 +3,12 @@ import { z } from 'zod';
 import { RESEARCH_ENTITY_TYPES, type ResearchEntityType } from './org-entity-model.js';
 
 export const LEAN_KERNEL_CONTRACT_VERSION = 'lean-kernel-v1' as const;
+export const DEFAULT_KERNEL_ENGINE = 'builtin-ts' as const;
+export const BUILTIN_KERNEL_ENGINE_VERSION = 'builtin-ts-v1' as const;
+export const PINNED_LEAN_TOOLCHAIN = 'leanprover/lean4:v4.12.0' as const;
+export const PINNED_LEAN_VERSION = '4.12.0' as const;
 
-const LEAN_KERNEL_ENGINES = ['lean', 'datalog'] as const;
+const LEAN_KERNEL_ENGINES = ['builtin-ts', 'lean', 'datalog'] as const;
 export type LeanKernelEngine = (typeof LEAN_KERNEL_ENGINES)[number];
 
 const LEAN_KERNEL_JUDGE_KINDS = ['ai', 'human', 'program'] as const;
@@ -206,10 +210,10 @@ const SnapshotPayloadShape = {
   options: LeanKernelOptionsSchema,
 };
 
-const LeanKernelSnapshotPayloadSchema = z.strictObject(SnapshotPayloadShape);
+export const LeanKernelSnapshotPayloadSchema = z.strictObject(SnapshotPayloadShape);
 export type LeanKernelSnapshotPayload = z.infer<typeof LeanKernelSnapshotPayloadSchema>;
 
-const LeanKernelRequestSchema = z.strictObject({
+export const LeanKernelRequestSchema = z.strictObject({
   ...SnapshotPayloadShape,
   snapshot_hash: Sha256HexSchema,
 });
