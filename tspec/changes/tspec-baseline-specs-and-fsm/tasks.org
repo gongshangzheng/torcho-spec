@@ -359,7 +359,6 @@ Accepted by verify-auditor after independent verification.
 :PROPERTIES:
 :ID: f7ee261d-0e7f-4504-a412-5bd31b6ba4ec
 :HANDLE: automation-read-contract-validation
-:DEPENDS_ON: 69a5cf76-c968-4341-ab2e-77d300a07d78
 :END:
 实现 automation list/show 的根解析、路径校验、错误契约与只读边界。
 ** Criteria

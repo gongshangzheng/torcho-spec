@@ -212,7 +212,7 @@ Audit update on main 68fa3bee (following record-9). GitHub Actions run 524967249
 :PROPERTIES:
 :ID: af515798-dbbf-4dd5-a9d2-8d3342e73e29
 :HANDLE: full-retired-schema-templates
-:DEPENDS_ON: 9009ff4a-bf68-46ba-8b71-d1581ec0c678, tspec-baseline-specs-and-fsm/six-core-baseline-specs
+:DEPENDS_ON: 9009ff4a-bf68-46ba-8b71-d1581ec0c678
 :END:
 不重复实现已由未合候选承担的 ~--full~ 与退役命令功能（衔接 ~remove-full-flags~ 与 ~change-new-command~，见 design.org 修订清单）；本任务负责把候选合并后的命令面收口到命令定义源：在 ~schema~ 域新增 ~templates~ 子命令承接顶层 ~templates~，把顶层 ~schemas~ 的 description 与 artifacts 字段并入 ~schema which --all~（或按 Open Questions 1 另立 ~schema list~，二选一），删除顶层 ~schemas~ 与 ~templates~，确认 ~task done~、~new~、~task list~、~task current~、~task graph~ 均无注册，核对 ~change validate --no-cache~ 真实重算全部增量域并写完整快照而 ~spec validate~ 不带任何假缓存开关，保留 ~--report full~ 枚举值。与 233 确认后把 ~--actions~ 加入 ~task show~ 选项定义（功能发现契约见任务 5）。
 ** Criteria
