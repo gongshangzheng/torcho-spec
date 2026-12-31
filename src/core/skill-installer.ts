@@ -9,6 +9,40 @@ import { generateSkillFiles, getSkillTemplates, stripVolatileFrontmatter } from 
 
 export type SkillScope = 'global' | 'project';
 
+export type SkillCheckFileStatus = 'present' | 'missing' | 'changed';
+
+export interface SkillCheckFileEntry {
+  readonly path: string;
+  readonly status: SkillCheckFileStatus;
+}
+
+export interface SkillCheckEntry {
+  readonly skill: string;
+  readonly files: readonly SkillCheckFileEntry[];
+  readonly unexpected_files: readonly string[];
+}
+
+export interface SkillCheckTarget {
+  readonly scope: SkillScope;
+  readonly directory: string;
+  readonly toolId?: string;
+}
+
+export interface SkillCheckTargetResult {
+  readonly scope: SkillScope;
+  readonly directory: string;
+  readonly ok: boolean;
+  readonly skills: readonly SkillCheckEntry[];
+  readonly unexpected_files: readonly string[];
+}
+
+export interface SkillCheckResult {
+  readonly ok: boolean;
+  readonly version: string;
+  readonly targets: readonly SkillCheckTargetResult[];
+  readonly unexpected_files: readonly string[];
+}
+
 const allFiles = new Map<string, Map<string, Map<string, string>>>();
 /** Every file of each skill this release installs, by skill and then by path inside the skill's folder. */
 export function expectedSkillFiles(version: string, workflows?: readonly string[]) {
@@ -154,4 +188,127 @@ export async function removeManagedSkills(targets: Targets, names: string[]): Pr
   if (!names.length) return;
   const result = await removeSkills(names, { ...targets, telemetry: false, lockfile: targets.scope === 'global' });
   if (result.failed.length) throw new Error(result.failed.map(failure => failure.message).join('\n'));
+}
+
+async function listActualSkillEntries(skillDir: string, prefix = ''): Promise<string[]> {
+  let entries;
+  try {
+    entries = await fs.readdir(skillDir, { withFileTypes: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return [];
+    throw error;
+  }
+  const found: string[] = [];
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const fullPath = path.join(skillDir, entry.name);
+    if (entry.isDirectory()) {
+      found.push(...await listActualSkillEntries(fullPath, relPath));
+    } else {
+      found.push(relPath);
+    }
+  }
+  return found;
+}
+
+async function checkSkillFileStatus(filePath: string, expectedText: string): Promise<SkillCheckFileStatus> {
+  let stats;
+  try {
+    stats = await fs.lstat(filePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+    throw error;
+  }
+  if (stats.isSymbolicLink()) {
+    try {
+      const targetStats = await fs.stat(filePath);
+      if (!targetStats.isFile()) return 'missing';
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+      throw error;
+    }
+  } else if (!stats.isFile()) {
+    return 'missing';
+  }
+  const actual = await fs.readFile(filePath);
+  return actual.equals(Buffer.from(expectedText, 'utf8')) ? 'present' : 'changed';
+}
+
+export async function checkInstalledSkills(options: {
+  version: string;
+  targets: readonly SkillCheckTarget[];
+  workflows?: readonly string[];
+}): Promise<SkillCheckResult> {
+  const expected = expectedSkillFiles(options.version, options.workflows);
+  const targets: SkillCheckTargetResult[] = [];
+  const allUnexpected: string[] = [];
+
+  for (const target of options.targets) {
+    const skills: SkillCheckEntry[] = [];
+    const targetUnexpected: string[] = [];
+    for (const [skillName, expectedFiles] of expected) {
+      const skillDir = path.join(target.directory, skillName);
+      const files: SkillCheckFileEntry[] = [];
+      for (const [relPath, rawExpected] of expectedFiles) {
+        const expectedText =
+          target.toolId && relPath === 'SKILL.md'
+            ? projectSkillText(target.toolId, rawExpected)
+            : rawExpected;
+        files.push({
+          path: relPath,
+          status: await checkSkillFileStatus(path.join(skillDir, relPath), expectedText),
+        });
+      }
+      const unexpected = (await listActualSkillEntries(skillDir)).filter(
+        (relPath) => !expectedFiles.has(relPath)
+      );
+      for (const relPath of unexpected) {
+        const qualified = `${skillName}/${relPath}`;
+        targetUnexpected.push(qualified);
+        allUnexpected.push(path.join(target.directory, skillName, relPath));
+      }
+      skills.push({ skill: skillName, files, unexpected_files: unexpected });
+    }
+    const ok = skills.every(
+      (entry) =>
+        entry.files.every((file) => file.status === 'present') &&
+        entry.unexpected_files.length === 0
+    );
+    targets.push({
+      scope: target.scope,
+      directory: target.directory,
+      ok,
+      skills,
+      unexpected_files: targetUnexpected,
+    });
+  }
+
+  return {
+    ok: targets.every((target) => target.ok),
+    version: options.version,
+    targets,
+    unexpected_files: allUnexpected,
+  };
+}
+
+export function formatSkillCheckReport(result: SkillCheckResult): string {
+  if (result.targets.length === 0) {
+    return `No installed skill directories found to check (v${result.version}).`;
+  }
+  const lines: string[] = [];
+  for (const target of result.targets) {
+    lines.push(`${target.ok ? '✓' : '✗'} [${target.scope}] ${target.directory}`);
+    for (const skill of target.skills) {
+      for (const file of skill.files) {
+        if (file.status !== 'present') {
+          lines.push(`  - ${skill.skill}/${file.path}: ${file.status}`);
+        }
+      }
+      for (const extra of skill.unexpected_files) {
+        lines.push(`  - ${skill.skill}/${extra}: unexpected`);
+      }
+    }
+  }
+  return lines.join('\n');
 }

@@ -261,16 +261,59 @@ program
   .description('Update torcho-spec instruction files')
   .option('--force', 'Force update even when tools are up to date')
   .option('--dry-run', 'Report what the update would change without writing anything')
-  .option('--json', 'With --dry-run, print the planned changes as JSON')
+  .option('--check', 'Read-only comparison of installed skill files against expected contents')
+  .option('--json', 'With --dry-run or --check, print the result as JSON')
   .action(
     async (
       targetPath = '.',
-      options?: { force?: boolean; dryRun?: boolean; json?: boolean }
+      options?: { force?: boolean; dryRun?: boolean; check?: boolean; json?: boolean }
     ) => {
     try {
-      if (options?.json && !options?.dryRun) {
-        console.error('--json is only available with --dry-run.');
+      if (options?.check && (options?.force || options?.dryRun)) {
+        await failWithError(new Error('--check cannot be combined with --force or --dry-run.'), {
+          enabled: options?.json,
+          fallbackCode: 'invalid_argument',
+        });
         process.exitCode = 1;
+        return;
+      }
+
+      if (options?.json && !options?.dryRun && !options?.check) {
+        console.error('--json is only available with --dry-run or --check.');
+        process.exitCode = 1;
+        return;
+      }
+
+      if (options?.check) {
+        const [{ checkInstalledSkills, formatSkillCheckReport }, { globalDirectories }, { resolvePlanningDir }, { resolveSharedSkillsDir }] = await Promise.all([
+          import('../core/skill-installer.js'),
+          import('../core/global-skills.js'),
+          import('../core/config.js'),
+          import('../core/shared/skill-paths.js'),
+        ]);
+        const resolvedProjectPath = path.resolve(targetPath);
+        const targets: Array<{ scope: 'project' | 'global'; directory: string }> = [];
+        const projectSharedDir = resolveSharedSkillsDir(resolvedProjectPath);
+        if (
+          existsSync(projectSharedDir) ||
+          existsSync(path.join(resolvedProjectPath, resolvePlanningDir()))
+        ) {
+          targets.push({ scope: 'project', directory: projectSharedDir });
+        }
+        const seenDirs = new Set(targets.map((target) => path.resolve(target.directory)));
+        for (const dir of globalDirectories().values()) {
+          const resolvedDir = path.resolve(dir);
+          if (seenDirs.has(resolvedDir)) continue;
+          if (existsSync(resolvedDir)) {
+            seenDirs.add(resolvedDir);
+            targets.push({ scope: 'global', directory: dir });
+          }
+        }
+        const result = await checkInstalledSkills({ version, targets });
+        console.log(options?.json ? JSON.stringify(result, null, 2) : formatSkillCheckReport(result));
+        if (!result.ok) {
+          process.exitCode = 1;
+        }
         return;
       }
 

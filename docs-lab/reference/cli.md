@@ -574,13 +574,13 @@ An unknown name suggests near matches: `Unknown item 'does-not-exist'. Did you m
 
 ## tspec graph
 
-Prints a one-screen dashboard of specs and changes.
+Starts the local read-only HTTP task graph page host for humans and App. Agent queries use `tspec task next --runnable --waves --change <id> --json`, `tspec task tree --change <id>`, or the internal read-only task graph interface instead.
 
 ```bash
-tspec graph   # project summary in one screen
+tspec graph --no-open --port 4317 --cwd <dir> --change <id>
 ```
 
-view prints the dashboard once and exits. It reads no keystrokes. Changes group by task progress: Draft (no tasks yet), Active (tasks underway, with a progress bar and percent), Completed (every task checked). Specs list with requirement counts, largest first.
+On startup the host writes a readiness line beginning with `serving http://127.0.0.1:<port>/` to stderr, leaves stdout empty, and shuts down cleanly on `SIGINT` or `SIGTERM`. See [`graph-interfaces.md`](graph-interfaces.md) for the separation between `tspec graph`, the internal task graph interface, Core `graph.list`, and Core `node.graph`.
 
 **Options**
 
