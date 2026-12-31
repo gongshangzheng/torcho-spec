@@ -355,10 +355,11 @@ Independently verified by verify-auditor on HEAD 07d3f64a: cited commit 71066da9
 :RECORDER: verify-auditor
 :END:
 Accepted by verify-auditor after independent verification.
-* TODO 验证 automation-v1 的 tspec 侧只读契约
+* VERIFY 验证 automation-v1 的 tspec 侧只读契约
 :PROPERTIES:
 :ID: f7ee261d-0e7f-4504-a412-5bd31b6ba4ec
 :HANDLE: automation-read-contract-validation
+:DRIVER: orca
 :END:
 实现 automation list/show 的根解析、路径校验、错误契约与只读边界。
 ** Criteria
@@ -369,3 +370,13 @@ Accepted by verify-auditor after independent verification.
 :VERIFIER: intelligence
 :END:
 覆盖 Scenario: 只读 list 与 show、Scenario: 统一根解析与跨平台路径、Scenario: 目录和文件错误报告相对路径、Scenario: 属性错误报告路径、行号与属性名。
+** Evidences
+*** [PASS] 2026-12-31T11:41:57.701Z Recognized automations/ in classifyOpenSpecDir and added unmocked tests for all 4 entry-19 scenarios
+:PROPERTIES:
+:ID: cad52d49-2d52-4aba-b2de-5376f4237b3b
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: a99eec2b16431199fd9763abd618783fe53c1eaf7ea4c6447711ded7b9d7d628
+:RECORDED_AT: 2026-12-31T11:41:57.701Z
+:END:
+Audited src/core/automation.ts, src/commands/automation.ts, src/cli/commands/automation.ts, src/core/project-dir.ts, src/core/project-config.ts, and src/core/root-selection.ts against Criterion entry-19 (all 4 scenarios of Requirement automation-v1 tspec 侧只读命令). Found and fixed a root-discovery gap: classifyOpenSpecDir in src/core/project-config.ts only recognized specs/ and changes/ as planning shape, so an automations/-only root was skipped when running automation list/show from a nested subdirectory (returning []). Added isPlanningDirectorySync(path.join(planningRoot, automations)) while keeping the store-metadata exclusion. Added unmocked tests in test/core/automation-definition.test.ts and test/commands/automation-cli.test.ts covering SPEC_DIR and global config planningDir (via XDG_CONFIG_HOME), full precedence (TSPEC_DIR > SPEC_DIR > project planningDir > global planningDir > tspec), Windows-style backslash override, nested-subdirectory relative-path diagnostics, duplicate :ID:, child :TRIGGER:, and unclosed child :PROPERTIES: drawers (with auto.org unchanged). Verified: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, vitest 5/5 files 144/144 tests passed (automation-definition.test.ts 15/15, automation-cli.test.ts 16/16, project-config.test.ts 58/58, project-dir.test.ts 12/12, root-selection.test.ts 43/43), and node bin/tspec.js change validate --all --strict --no-cache 32/32 passed. Left in VERIFY for independent verifier acceptance.

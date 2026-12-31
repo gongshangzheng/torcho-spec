@@ -771,8 +771,8 @@ export function storePointerProblem(reason: 'unparseable' | 'non_string'): strin
 
 export interface OpenSpecDirClassification {
   /**
-   * True when tspec/specs or tspec/changes exists as a directory
-   * that is not itself a store root.
+   * True when tspec/specs, tspec/changes, or tspec/automations exists as a
+   * directory that is not itself a store root.
    */
   hasPlanningShape: boolean;
   pointer: StorePointerRead;
@@ -783,10 +783,10 @@ export interface OpenSpecDirClassification {
  * by root resolution and the init pointer guard so they can never
  * disagree (slice 3.2).
  *
- * A specs/ or changes/ directory carrying store metadata is a store at
- * the recommended `~/tspec/<id>` layout whose id is `specs` or
- * `changes`, not planning content of the directory above it. Counting it
- * would make $HOME the phantom root the qualifying walk exists to prevent.
+ * A specs/, changes/, or automations/ directory carrying store metadata is a
+ * store at the recommended `~/tspec/<id>` layout whose id matches one of those
+ * names, not planning content of the directory above it. Counting it would
+ * make $HOME the phantom root the qualifying walk exists to prevent.
  */
 export function classifyOpenSpecDir(
   projectRoot: string,
@@ -795,7 +795,8 @@ export function classifyOpenSpecDir(
   const planningRoot = resolvePlanningRootPath(projectRoot, options);
   const hasPlanningShape =
     isPlanningDirectorySync(path.join(planningRoot, 'specs')) ||
-    isPlanningDirectorySync(path.join(planningRoot, 'changes'));
+    isPlanningDirectorySync(path.join(planningRoot, 'changes')) ||
+    isPlanningDirectorySync(path.join(planningRoot, 'automations'));
   return { hasPlanningShape, pointer: readStorePointer(projectRoot, options) };
 }
 

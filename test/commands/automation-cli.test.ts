@@ -882,4 +882,134 @@ describe('tspec automation CLI', () => {
       }
     }
   });
+
+  it('honours SPEC_DIR and global config planningDir with identical list and show resolution', async () => {
+    const project = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-automation-global-'));
+    const xdgHome = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-automation-xdg-'));
+    const nested = path.join(project, 'src', 'nested');
+    const writeAuto = async (planningDir: string, id: string): Promise<void> => {
+      const file = path.join(project, ...planningDir.split('/'), 'automations', id, 'auto.org');
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(
+        file,
+        [
+          `* ${id}`,
+          ':PROPERTIES:',
+          `:ID: ${ROOT_ID}`,
+          ':TRIGGER: event change.archived',
+          ':ENABLED: false',
+          ':END:',
+          '',
+        ].join('\n'),
+        'utf-8'
+      );
+    };
+    try {
+      await fs.mkdir(nested, { recursive: true });
+      await writeAuto('.global/tspec', 'global-watch');
+      await writeAuto('.spec/tspec', 'spec-watch');
+
+      const configPath = path.join(xdgHome, 'tspec', 'config.json');
+      await fs.mkdir(path.dirname(configPath), { recursive: true });
+      await fs.writeFile(configPath, JSON.stringify({ planningDir: '.global/tspec' }), 'utf-8');
+
+      const globalEnv = { XDG_CONFIG_HOME: xdgHome, TSPEC_DIR: undefined, SPEC_DIR: undefined };
+      const globalList = await runCLI(['automation', 'list', '--json'], {
+        cwd: nested,
+        env: globalEnv,
+      });
+      expect(globalList.exitCode, globalList.stderr).toBe(0);
+      expect(JSON.parse(globalList.stdout)).toEqual([
+        {
+          id: 'global-watch',
+          path: '.global/tspec/automations/global-watch/auto.org',
+          title: 'global-watch',
+          trigger: { kind: 'event', event: 'change.archived' },
+          enabled: false,
+          nodeCount: 0,
+        },
+      ]);
+
+      const globalShow = await runCLI(['automation', 'show', 'global-watch', '--json'], {
+        cwd: nested,
+        env: globalEnv,
+      });
+      expect(globalShow.exitCode, globalShow.stderr).toBe(0);
+      expect(JSON.parse(globalShow.stdout)).toMatchObject({
+        id: 'global-watch',
+        path: '.global/tspec/automations/global-watch/auto.org',
+        enabled: false,
+      });
+
+      const specEnv = { XDG_CONFIG_HOME: xdgHome, TSPEC_DIR: undefined, SPEC_DIR: '.spec/tspec' };
+      const specList = await runCLI(['automation', 'list', '--json'], {
+        cwd: nested,
+        env: specEnv,
+      });
+      expect(specList.exitCode, specList.stderr).toBe(0);
+      expect(JSON.parse(specList.stdout).map((item: { id: string; path: string }) => [item.id, item.path])).toEqual([
+        ['spec-watch', '.spec/tspec/automations/spec-watch/auto.org'],
+      ]);
+
+      const missingFromNested = await runCLI(['automation', 'show', 'missing-watch', '--json'], {
+        cwd: nested,
+        env: specEnv,
+      });
+      expect(missingFromNested.exitCode).toBe(1);
+      const missingMsg = JSON.parse(missingFromNested.stdout).status[0].message as string;
+      expect(missingMsg).toBe(
+        ".spec/tspec/automations/missing-watch/auto.org: automation 'missing-watch' is missing auto.org"
+      );
+      expect(missingMsg).not.toContain(project);
+    } finally {
+      await fs.rm(project, { recursive: true, force: true });
+      await fs.rm(xdgHome, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects duplicate :ID:, child :TRIGGER:, and unclosed child drawers without modifying auto.org', async () => {
+    const duplicate = NIGHTLY_AUTO.replace(`:ID: ${COMMAND_NODE_ID}`, `:ID: ${ROOT_ID}`);
+    await fs.writeFile(autoFile, duplicate, 'utf-8');
+    const beforeDup = snapshotDirectory(path.join(cwd, 'tspec'));
+    const dupShow = await runCLI(['automation', 'show', 'nightly-check', '--json'], { cwd });
+    expect(dupShow.exitCode).toBe(1);
+    expect(JSON.parse(dupShow.stdout).status).toEqual([
+      {
+        severity: 'error',
+        code: 'automation_error',
+        message: `tspec/automations/nightly-check/auto.org:13: duplicate :ID: "${ROOT_ID}" (first defined at line 6)`,
+      },
+    ]);
+    expect(snapshotDirectory(path.join(cwd, 'tspec'))).toEqual(beforeDup);
+
+    const childTrigger = NIGHTLY_AUTO.replace(
+      ':KIND: command',
+      ':KIND: command\n:TRIGGER: event change.archived'
+    );
+    await fs.writeFile(autoFile, childTrigger, 'utf-8');
+    const trigList = await runCLI(['automation', 'list', '--json'], { cwd });
+    expect(trigList.exitCode).toBe(1);
+    expect(JSON.parse(trigList.stdout).status).toEqual([
+      {
+        severity: 'error',
+        code: 'automation_error',
+        message:
+          'tspec/automations/nightly-check/auto.org:15: :TRIGGER: is only allowed on the root heading',
+      },
+    ]);
+
+    const unclosedChild = NIGHTLY_AUTO.replace(':KIND: agent\n:END:\n', ':KIND: agent\n');
+    await fs.writeFile(autoFile, unclosedChild, 'utf-8');
+    const beforeUnclosed = snapshotDirectory(path.join(cwd, 'tspec'));
+    const unclosedShow = await runCLI(['automation', 'show', 'nightly-check', '--json'], { cwd });
+    expect(unclosedShow.exitCode).toBe(1);
+    expect(JSON.parse(unclosedShow.stdout).status).toEqual([
+      {
+        severity: 'error',
+        code: 'automation_error',
+        message: 'tspec/automations/nightly-check/auto.org:19: unclosed :PROPERTIES: drawer',
+      },
+    ]);
+    expect(snapshotDirectory(path.join(cwd, 'tspec'))).toEqual(beforeUnclosed);
+  });
 });

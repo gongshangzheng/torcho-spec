@@ -286,6 +286,35 @@ describe('automation-v1 definition parsing', () => {
       expect.objectContaining({ line: 8, message: expect.stringContaining('root heading must be unique') }),
     ]);
   });
+
+  it('reports an unclosed :PROPERTIES: drawer on a child node with the drawer line', () => {
+    const content = autoOrg([
+      '* Nightly Check',
+      ':PROPERTIES:',
+      `:ID: ${ROOT_ID}`,
+      ':TRIGGER: cron 0 2 * * *',
+      ':ENABLED: true',
+      ':END:',
+      '',
+      '** TODO Run check script',
+      ':PROPERTIES:',
+      `:ID: ${COMMAND_NODE_ID}`,
+      ':KIND: command',
+    ]);
+    const { definition, issues } = parseAutomationDefinition(
+      content,
+      'tspec/automations/nightly-check/auto.org'
+    );
+    expect(definition).toBeUndefined();
+    expect(issues).toEqual([
+      {
+        level: 'ERROR',
+        path: 'tspec/automations/nightly-check/auto.org',
+        line: 9,
+        message: 'unclosed :PROPERTIES: drawer',
+      },
+    ]);
+  });
 });
 
 describe('automation directory resolution', () => {
@@ -427,5 +456,85 @@ describe('automation directory resolution', () => {
     expect(() => resolveAutomationDir(winAutomationsDir, '..\\outside', path.win32)).toThrow();
     expect(() => resolveAutomationDir(winAutomationsDir, 'D:\\outside', path.win32)).toThrow();
     expect(() => resolveAutomationDir(winAutomationsDir, 'Nightly-Check', path.win32)).toThrow();
+  });
+
+  it('applies full root precedence: TSPEC_DIR > SPEC_DIR > project planningDir > global planningDir > tspec', async () => {
+    const checkout = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-automation-precedence-'));
+    const xdgHome = await fs.mkdtemp(path.join(os.tmpdir(), 'tspec-automation-xdg-'));
+    const saved = {
+      TSPEC_DIR: process.env.TSPEC_DIR,
+      SPEC_DIR: process.env.SPEC_DIR,
+      XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    };
+    const restore = (key: keyof typeof saved, value: string | undefined): void => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    };
+    try {
+      const writeAuto = async (planningDir: string, id: string): Promise<void> => {
+        const file = path.join(checkout, ...planningDir.split('/'), 'automations', id, 'auto.org');
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(
+          file,
+          autoOrg([
+            `* ${id}`,
+            ':PROPERTIES:',
+            `:ID: ${ROOT_ID}`,
+            ':TRIGGER: event change.archived',
+            ':ENABLED: true',
+            ':END:',
+          ]),
+          'utf-8'
+        );
+      };
+
+      await writeAuto('.global/tspec', 'global-watch');
+      await writeAuto('.project/tspec', 'project-watch');
+      await writeAuto('.spec/tspec', 'spec-watch');
+      await writeAuto('.env/tspec', 'env-watch');
+
+      delete process.env.TSPEC_DIR;
+      delete process.env.SPEC_DIR;
+      process.env.XDG_CONFIG_HOME = xdgHome;
+      const globalConfigFile = path.join(xdgHome, 'tspec', 'config.json');
+      await fs.mkdir(path.dirname(globalConfigFile), { recursive: true });
+      await fs.writeFile(globalConfigFile, JSON.stringify({ planningDir: '.global/tspec' }), 'utf-8');
+
+      expect(resolveAutomationsHome(checkout)).toEqual({
+        planningRoot: path.join(checkout, '.global', 'tspec'),
+        automationsDir: path.join(checkout, '.global', 'tspec', 'automations'),
+      });
+      expect((await listAutomations(checkout)).automations.map((item) => item.id)).toEqual([
+        'global-watch',
+      ]);
+
+      await fs.mkdir(path.join(checkout, 'tspec'), { recursive: true });
+      await fs.writeFile(
+        path.join(checkout, 'tspec', 'config.yaml'),
+        'planningDir: .project/tspec\n',
+        'utf-8'
+      );
+      expect((await listAutomations(checkout)).automations.map((item) => item.id)).toEqual([
+        'project-watch',
+      ]);
+
+      process.env.SPEC_DIR = '.spec/tspec';
+      expect((await listAutomations(checkout)).automations.map((item) => item.id)).toEqual([
+        'spec-watch',
+      ]);
+
+      process.env.TSPEC_DIR = '.env\\tspec';
+      const loaded = await loadAutomation(checkout, 'env-watch');
+      expect(loaded.relativePath).toBe('.env/tspec/automations/env-watch/auto.org');
+      expect((await listAutomations(checkout)).automations.map((item) => item.id)).toEqual([
+        'env-watch',
+      ]);
+    } finally {
+      restore('TSPEC_DIR', saved.TSPEC_DIR);
+      restore('SPEC_DIR', saved.SPEC_DIR);
+      restore('XDG_CONFIG_HOME', saved.XDG_CONFIG_HOME);
+      await fs.rm(checkout, { recursive: true, force: true });
+      await fs.rm(xdgHome, { recursive: true, force: true });
+    }
   });
 });
