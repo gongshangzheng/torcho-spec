@@ -466,7 +466,11 @@ describe('HYP event history, entity definitions and authoritative FSM', () => {
     expect(result.slug).toBe('hypothesis');
 
     expectRejected(
-      () => verifyAuthoritativeHypothesisFsm(REPO_ROOT, 'tspec/fsms/hypothesis.mmd'),
+      () =>
+        verifyAuthoritativeHypothesisFsm(
+          REPO_ROOT,
+          'tspec/changes/research-hypothesis-experiment-fsm/fsms/hypothesis.mmd'
+        ),
       'fsm_authority_mismatch',
       /expected exact path/
     );

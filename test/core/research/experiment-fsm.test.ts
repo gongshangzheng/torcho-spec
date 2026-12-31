@@ -705,7 +705,11 @@ describe('EXP event history and authoritative FSM', () => {
     expect(result.slug).toBe('experiment');
 
     expectRejected(
-      () => verifyAuthoritativeExperimentFsm(repoRoot, 'tspec/fsms/experiment.mmd'),
+      () =>
+        verifyAuthoritativeExperimentFsm(
+          repoRoot,
+          'tspec/changes/research-hypothesis-experiment-fsm/fsms/experiment.mmd'
+        ),
       'fsm_authority_mismatch',
       /expected exact path/
     );

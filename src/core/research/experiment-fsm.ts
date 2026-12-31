@@ -7,8 +7,7 @@ import {
   type HypothesisState,
 } from './hypothesis-fsm.js';
 
-export const AUTHORITATIVE_EXP_FSM_PATH =
-  'tspec/changes/research-hypothesis-experiment-fsm/fsms/experiment.mmd' as const;
+export const AUTHORITATIVE_EXP_FSM_PATH = 'tspec/fsms/experiment.mmd' as const;
 
 export const EXP_STATES = ['planned', 'running', 'completed', 'archived', 'aborted'] as const;
 const EXP_TERMINAL_STATES = ['completed', 'archived', 'aborted'] as const;

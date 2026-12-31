@@ -4,8 +4,7 @@ import { parseStateMachineModel } from '../model/state-machine-parser.js';
 import { parseResearchSource, type ResearchRecord } from './org-entity-model.js';
 import type { ReasoningEvent } from './reasoning-records.js';
 
-export const AUTHORITATIVE_HYP_FSM_PATH =
-  'tspec/changes/research-hypothesis-experiment-fsm/fsms/hypothesis.mmd' as const;
+export const AUTHORITATIVE_HYP_FSM_PATH = 'tspec/fsms/hypothesis.mmd' as const;
 
 export const HYP_STATES = [
   'researching',
