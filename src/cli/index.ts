@@ -26,11 +26,6 @@ import {
   addCwdOption,
   registerRootScopedCwdOptions,
 } from './commands/root-option.js';
-import { DEFAULT_SCHEMA } from '../commands/workflow/default-schema.js';
-import type {
-  TemplatesOptions,
-  SchemasOptions,
-} from '../commands/workflow/index.js';
 import type { RootSelectionDiagnostic } from '../core/root-selection.js';
 
 // Startup cost: every command's implementation, and the packages it uses,
@@ -541,7 +536,7 @@ fsmCmd
 registerAutomationCommand(program, { failWithError });
 
 registerConfigCommand(program);
-registerSchemaCommand(program);
+registerSchemaCommand(program, { failWithError });
 registerDoctorCommand(program);
 
 // ═══════════════════════════════════════════════════════════
@@ -600,44 +595,8 @@ const decideCmd = program
   );
 addCwdOption(decideCmd);
 
-// Templates command
-program
-  .command('templates')
-  .description('Show resolved template paths for all artifacts in a schema')
-  .option('--schema <name>', `Schema to use (default: ${DEFAULT_SCHEMA})`)
-  .option('--json', 'Output as JSON mapping artifact IDs to template paths')
-  .action(async (options: TemplatesOptions) => {
-    try {
-      const { templatesCommand } = await import('../commands/workflow/templates.js');
-      await templatesCommand(options);
-    } catch (error) {
-      await failWithError(error);
-      process.exit(1);
-    }
-  });
-
-// Schemas command
-program
-  .command('schemas')
-  .description('List available workflow schemas with descriptions')
-  .option('--json', 'Output as JSON (for agent use)')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .action(async (options: SchemasOptions) => {
-    try {
-      const { schemasCommand } = await import('../commands/workflow/schemas.js');
-      await schemasCommand(options);
-    } catch (error) {
-      await failWithError(error, {
-        enabled: options.json,
-        payload: { schemas: [], root: null },
-        fallbackCode: 'schemas_error',
-      });
-      process.exit(1);
-    }
-  });
-
 // Declared once, for every command that resolves an OpenSpec root. Commands
-// that do not resolve a root (version, feedback, init, update, config, schema)
+// that do not resolve a root (version, feedback, init, update, config)
 // deliberately do not receive it.
 registerRootScopedCwdOptions(program);
 installDefinitionHelp(program);
@@ -689,6 +648,18 @@ function commandParseFix(error: CommanderError, argv: string[]): string | undefi
     const tokens = commandOperands(argv);
     if (tokens[0] === 'change' && tokens[1] === 'show') {
       return 'Use `tspec spec diff <capability> --change <slug>` instead of `change show --diff`.';
+    }
+  }
+  if (error.code === 'commander.unknownCommand') {
+    const tokens = commandOperands(argv);
+    if (tokens[0] === 'templates') {
+      return 'Use `tspec schema templates` instead of `tspec templates`.';
+    }
+    if (tokens[0] === 'schemas') {
+      return 'Use `tspec schema which --all` instead of `tspec schemas`.';
+    }
+    if (tokens[0] === 'new') {
+      return 'Use `tspec change new <name>` instead of `tspec new`.';
     }
   }
   return undefined;

@@ -83,7 +83,7 @@ ${PROJECT_ROOT_GUARD}
 
    **Use a different schema only if the user:**
    - Explicitly requests a specific schema by name → use \`--schema <schema-name>\`
-   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running \`tspec doctor --json\` from the current working directory. If the user explicitly selected a registered store, use \`tspec doctor --json --store "<store-id>"\`. Then run \`tspec schemas --json\` with its working directory set to the returned \`root.path\` and let them choose. This preserves roots selected by a local \`store:\` pointer or the global \`defaultStore\`; when a registered store was explicitly selected, append \`--store "<store-id>"\` to \`tspec schemas --json\` as well. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
+   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running \`tspec doctor --json\` from the current working directory. If the user explicitly selected a registered store, use \`tspec doctor --json --store "<store-id>"\`. Then run \`tspec schema which --all --json\` with its working directory set to the returned \`root.path\` and let them choose. This preserves roots selected by a local \`store:\` pointer or the global \`defaultStore\`; when a registered store was explicitly selected, append \`--store "<store-id>"\` to \`tspec schema which --all --json\` as well. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
 
    Otherwise, omit \`--schema\` to preserve the configured default.
 
@@ -266,7 +266,7 @@ ${PROJECT_ROOT_GUARD}
 
    **Use a different schema only if the user:**
    - Explicitly requests a specific schema by name → use \`--schema <schema-name>\`
-   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running \`tspec doctor --json\` from the current working directory. If the user explicitly selected a registered store, use \`tspec doctor --json --store "<store-id>"\`. Then run \`tspec schemas --json\` with its working directory set to the returned \`root.path\` and let them choose. This preserves roots selected by a local \`store:\` pointer or the global \`defaultStore\`; when a registered store was explicitly selected, append \`--store "<store-id>"\` to \`tspec schemas --json\` as well. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
+   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running \`tspec doctor --json\` from the current working directory. If the user explicitly selected a registered store, use \`tspec doctor --json --store "<store-id>"\`. Then run \`tspec schema which --all --json\` with its working directory set to the returned \`root.path\` and let them choose. This preserves roots selected by a local \`store:\` pointer or the global \`defaultStore\`; when a registered store was explicitly selected, append \`--store "<store-id>"\` to \`tspec schema which --all --json\` as well. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
 
    Otherwise, omit \`--schema\` to preserve the configured default.
 

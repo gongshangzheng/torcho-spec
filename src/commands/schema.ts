@@ -10,6 +10,7 @@ import {
   getPackageSchemasDir,
   isSchemaDir,
   listSchemas,
+  listSchemasWithInfo,
 } from '../core/artifact-graph/resolver.js';
 import {
   findApplyTracksWarning,
@@ -19,6 +20,7 @@ import {
 import type { SchemaYaml, Artifact } from '../core/artifact-graph/types.js';
 import { resolveConfigFilePath } from '../core/project-config.js';
 import { resolvePlanningDir } from '../core/project-dir.js';
+import { resolveRootForCommand } from '../core/root-selection.js';
 import { parseOrgTasksDocument } from '../core/parsers/org-tasks.js';
 import {
   findOrgAbsoluteHomePathViolations,
@@ -48,6 +50,8 @@ interface SchemaResolution {
   source: SchemaSource;
   path: string;
   shadows: Array<{ source: SchemaSource; path: string }>;
+  description: string;
+  artifacts: string[];
 }
 
 /**
@@ -101,6 +105,22 @@ function checkAllLocations(
 /**
  * Get resolution info for a schema including shadow detection.
  */
+function readSchemaMetadata(schemaDir: string): { description: string; artifacts: string[] } {
+  const schemaPath = path.join(schemaDir, 'schema.yaml');
+  try {
+    const schema = parseSchema(fs.readFileSync(schemaPath, 'utf-8'));
+    return {
+      description: schema.description || '',
+      artifacts: schema.artifacts.map((artifact) => artifact.id),
+    };
+  } catch (error) {
+    if (error instanceof SchemaValidationError || (error instanceof Error && error.name === 'YAMLParseError')) {
+      return { description: '', artifacts: [] };
+    }
+    throw error;
+  }
+}
+
 function getSchemaResolution(
   name: string,
   projectRoot: string
@@ -117,29 +137,41 @@ function getSchemaResolution(
     source: loc.source,
     path: loc.path,
   }));
+  const metadata = readSchemaMetadata(active.path);
 
   return {
     name,
     source: active.source,
     path: active.path,
     shadows,
+    description: metadata.description,
+    artifacts: metadata.artifacts,
   };
 }
 
 /**
- * Get all schemas with resolution info.
+ * Get all schemas with resolution and metadata info.
  */
 function getAllSchemasWithResolution(
   projectRoot: string
 ): SchemaResolution[] {
-  const schemaNames = listSchemas(projectRoot);
   const results: SchemaResolution[] = [];
 
-  for (const name of schemaNames) {
-    const resolution = getSchemaResolution(name, projectRoot);
-    if (resolution) {
-      results.push(resolution);
-    }
+  for (const info of listSchemasWithInfo(projectRoot)) {
+    const existingLocations = checkAllLocations(info.name, projectRoot).filter((loc) => loc.exists);
+    if (existingLocations.length === 0) continue;
+    const active = existingLocations[0];
+    results.push({
+      name: info.name,
+      source: info.source,
+      path: active.path,
+      shadows: existingLocations.slice(1).map((loc) => ({
+        source: loc.source,
+        path: loc.path,
+      })),
+      description: info.description,
+      artifacts: info.artifacts,
+    });
   }
 
   return results;
@@ -558,9 +590,25 @@ const DEFAULT_ARTIFACTS: Array<{
   },
 ];
 
-export async function schemaWhichCommand(name?: string, options?: { json?: boolean; all?: boolean }): Promise<void> {
+export async function schemaWhichCommand(
+  name?: string,
+  options?: { json?: boolean; all?: boolean; store?: string }
+): Promise<void> {
   try {
-    const projectRoot = process.cwd();
+    let projectRoot = process.cwd();
+    if (options?.all || options?.store !== undefined) {
+      const root = await resolveRootForCommand(
+        { store: options?.store },
+        {
+          json: options?.json,
+          failurePayload: { schemas: [], root: null },
+        }
+      );
+      if (!root) {
+        return;
+      }
+      projectRoot = root.path;
+    }
 
     if (options?.all) {
       // List all schemas
@@ -581,31 +629,32 @@ export async function schemaWhichCommand(name?: string, options?: { json?: boole
           package: schemas.filter((s) => s.source === 'package'),
         };
 
-        if (bySource.project.length > 0) {
-          console.log('\nProject schemas:');
-          for (const schema of bySource.project) {
+        const printGroup = (title: string, items: SchemaResolution[]): void => {
+          console.log(`\n${title}:`);
+          for (const schema of items) {
             const shadowInfo = schema.shadows.length > 0
               ? ` (shadows: ${schema.shadows.map((s) => s.source).join(', ')})`
               : '';
             console.log(`  ${schema.name}${shadowInfo}`);
+            if (schema.description) {
+              console.log(`    ${schema.description}`);
+            }
+            if (schema.artifacts.length > 0) {
+              console.log(`    Artifacts: ${schema.artifacts.join(' → ')}`);
+            }
           }
+        };
+
+        if (bySource.project.length > 0) {
+          printGroup('Project schemas', bySource.project);
         }
 
         if (bySource.user.length > 0) {
-          console.log('\nUser schemas:');
-          for (const schema of bySource.user) {
-            const shadowInfo = schema.shadows.length > 0
-              ? ` (shadows: ${schema.shadows.map((s) => s.source).join(', ')})`
-              : '';
-            console.log(`  ${schema.name}${shadowInfo}`);
-          }
+          printGroup('User schemas', bySource.user);
         }
 
         if (bySource.package.length > 0) {
-          console.log('\nPackage schemas:');
-          for (const schema of bySource.package) {
-            console.log(`  ${schema.name}`);
-          }
+          printGroup('Package schemas', bySource.package);
         }
       }
       return;

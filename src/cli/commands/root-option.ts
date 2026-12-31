@@ -42,7 +42,7 @@ export const ROOT_SCOPED_COMMAND_PATHS = [
   'automation show',
   'instruction',
   'sync',
-  'schemas',
+  'schema which',
   'change new',
   'change init',
   'doctor',

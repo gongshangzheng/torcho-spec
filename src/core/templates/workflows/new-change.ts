@@ -48,7 +48,7 @@ ${PROJECT_ROOT_GUARD}
 
    **Use a different schema only if the user mentions:**
    - A specific schema name → use \`--schema <name>\`
-   - "show workflows" or "what workflows" → run \`tspec schemas --json\` and let them choose
+   - "show workflows" or "what workflows" → run \`tspec schema which --all --json\` and let them choose
 
    **Otherwise**: Omit \`--schema\` to use the default.
 
@@ -134,7 +134,7 @@ ${PROJECT_ROOT_GUARD}
 
    **Use a different schema only if the user mentions:**
    - A specific schema name → use \`--schema <name>\`
-   - "show workflows" or "what workflows" → run \`tspec schemas --json\` and let them choose
+   - "show workflows" or "what workflows" → run \`tspec schema which --all --json\` and let them choose
 
    **Otherwise**: Omit \`--schema\` to use the default.
 

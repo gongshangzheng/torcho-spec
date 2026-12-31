@@ -105,12 +105,12 @@ describe('global defaultSchema configuration', () => {
     expect(cliOverrideMeta).toContain('schema: spec-driven-org');
   }, 30_000);
 
-  it('resolves .org templates by default in tspec templates --json when global defaultSchema is spec-driven-org', async () => {
+  it('resolves .org templates by default in tspec schema templates --json when global defaultSchema is spec-driven-org', async () => {
     setGlobalDefaultSchema('spec-driven-org');
     const projectDir = path.join(tempDir, 'templates-project');
     fs.mkdirSync(projectDir, { recursive: true });
 
-    const res = await runCLI(['templates', '--json'], { cwd: projectDir, env });
+    const res = await runCLI(['schema', 'templates', '--json'], { cwd: projectDir, env });
     expect(res.exitCode).toBe(0);
     const parsed = JSON.parse(res.stdout) as Record<string, { path: string }>;
     expect(parsed.proposal.path).toMatch(/proposal\.org$/);

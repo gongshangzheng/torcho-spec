@@ -14,6 +14,8 @@ interface SchemaOutput {
   description: string;
   artifacts: string[];
   source: 'project' | 'user' | 'package';
+  path: string;
+  shadows: Array<{ source: 'project' | 'user' | 'package'; path: string }>;
 }
 
 interface FailureOutput {
@@ -24,7 +26,7 @@ interface FailureOutput {
 
 const SCHEMAS_MATRIX_TIMEOUT_MS = 30_000;
 
-describe('tspec schemas root selection', () => {
+describe('tspec schema which --all root selection', () => {
   let tempDir: string;
   let env: NodeJS.ProcessEnv;
   let globalDataDir: string;
@@ -111,8 +113,8 @@ describe('tspec schemas root selection', () => {
     );
   }
 
-  it('uses an explicit store instead of the cwd root and preserves success output shapes', async () => {
-    const json = await runCLI(['schemas', '--json', '--store', 'team-context'], {
+  it('uses an explicit store instead of the cwd root and preserves merged output shapes', async () => {
+    const json = await runCLI(['schema', 'which', '--all', '--json', '--store', 'team-context'], {
       cwd: localRoot,
       env,
     });
@@ -128,22 +130,26 @@ describe('tspec schemas root selection', () => {
       description: 'Store-only workflow',
       artifacts: ['proposal'],
       source: 'project',
+      path: path.join(fs.realpathSync.native(storeRoot), 'tspec', 'schemas', 'store-only'),
+      shadows: [],
     });
 
-    const human = await runCLI(['schemas', '--store', 'team-context'], {
+    const human = await runCLI(['schema', 'which', '--all', '--store', 'team-context'], {
       cwd: localRoot,
       env,
     });
     expect(human.exitCode).toBe(0);
-    expect(human.stdout).toContain('Available schemas:');
+    expect(human.stdout).toContain('Project schemas:');
     expect(human.stdout).toContain('store-only');
+    expect(human.stdout).toContain('Store-only workflow');
+    expect(human.stdout).toContain('Artifacts: proposal');
     expect(human.stdout).not.toContain('local-only');
     expect(human.stderr).toContain('Using tspec root: team-context');
     expect(human.stderr).toContain(fs.realpathSync.native(storeRoot));
   }, SCHEMAS_MATRIX_TIMEOUT_MS);
 
   it('rejects the removed --store-path as an unknown option', async () => {
-    const result = await runCLI(['schemas', '--json', '--store-path', storeRoot], {
+    const result = await runCLI(['schema', 'which', '--all', '--json', '--store-path', storeRoot], {
       cwd: localRoot,
       env,
     });
@@ -161,18 +167,18 @@ describe('tspec schemas root selection', () => {
     );
     writeProjectSchema(pointerRoot, 'pointer-only', 'Pointer-only workflow');
 
-    const declared = await runCLI(['schemas', '--json'], { cwd: pointerRoot, env });
+    const declared = await runCLI(['schema', 'which', '--all', '--json'], { cwd: pointerRoot, env });
     expect(declared.exitCode).toBe(0);
     const declaredNames = schemaNames(parseSchemas(declared));
     expect(declaredNames).toContain('store-only');
     expect(declaredNames).not.toContain('pointer-only');
 
     setDefaultStore('team-context');
-    const globalDefault = await runCLI(['schemas', '--json'], { cwd: scratch, env });
+    const globalDefault = await runCLI(['schema', 'which', '--all', '--json'], { cwd: scratch, env });
     expect(globalDefault.exitCode).toBe(0);
     expect(schemaNames(parseSchemas(globalDefault))).toContain('store-only');
 
-    const nearest = await runCLI(['schemas', '--json'], { cwd: localRoot, env });
+    const nearest = await runCLI(['schema', 'which', '--all', '--json'], { cwd: localRoot, env });
     expect(nearest.exitCode).toBe(0);
     const nearestNames = schemaNames(parseSchemas(nearest));
     expect(nearestNames).toContain('local-only');
@@ -184,14 +190,14 @@ describe('tspec schemas root selection', () => {
     const rootlessDir = path.join(tempDir, 'rootless-project');
     fs.mkdirSync(rootlessDir, { recursive: true });
 
-    const result = await runCLI(['schemas', '--json'], { cwd: rootlessDir, env: rootlessEnv });
+    const result = await runCLI(['schema', 'which', '--all', '--json'], { cwd: rootlessDir, env: rootlessEnv });
 
     expect(result.exitCode).toBe(0);
     expect(schemaNames(parseSchemas(result))).toContain('spec-driven');
   });
 
   it('fails closed with one JSON document when stores exist but none is selected', async () => {
-    const result = await runCLI(['schemas', '--json'], { cwd: scratch, env });
+    const result = await runCLI(['schema', 'which', '--all', '--json'], { cwd: scratch, env });
 
     expect(result.exitCode).toBe(1);
     const failure = parseFailure(result);
@@ -200,7 +206,7 @@ describe('tspec schemas root selection', () => {
   });
 
   it('reports unknown and unavailable stores through canonical diagnostics', async () => {
-    const unknown = await runCLI(['schemas', '--json', '--store', 'ghost-context'], {
+    const unknown = await runCLI(['schema', 'which', '--all', '--json', '--store', 'ghost-context'], {
       cwd: localRoot,
       env,
     });
@@ -217,7 +223,7 @@ describe('tspec schemas root selection', () => {
     cleanupTempPath(unavailableRoot);
 
     const unavailable = await runCLI(
-      ['schemas', '--json', '--store', 'unavailable-context'],
+      ['schema', 'which', '--all', '--json', '--store', 'unavailable-context'],
       { cwd: localRoot, env }
     );
     expect(unavailable.exitCode).toBe(1);

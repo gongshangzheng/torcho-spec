@@ -343,9 +343,9 @@ describe('openspec CLI e2e basics', () => {
     ]);
   });
 
-  it('keeps schemas --json free of spinner output', async () => {
+  it('keeps schema which --all --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['schemas', '--json'], { cwd: projectDir });
+    const result = await runCLI(['schema', 'which', '--all', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(result);
   });
 
@@ -382,9 +382,9 @@ describe('openspec CLI e2e basics', () => {
     expectJsonOnlyOutput(result);
   });
 
-  it('keeps templates --json free of spinner output', async () => {
+  it('keeps schema templates --json free of spinner output', async () => {
     const projectDir = await prepareFixture('tmp-init');
-    const result = await runCLI(['templates', '--json'], { cwd: projectDir });
+    const result = await runCLI(['schema', 'templates', '--json'], { cwd: projectDir });
     expectJsonOnlyOutput(result);
   });
 
