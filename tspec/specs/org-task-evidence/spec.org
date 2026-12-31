@@ -1,0 +1,36 @@
+#+TITLE: org-task-evidence Specification
+
+* Purpose
+
+定义 Research 记录、通用 Criterion/Evidence 正文链接的只读投影边界，并明确结构化任务验收由上游通用契约拥有。
+
+* Requirements
+
+** Requirement: 通用 Criterion 与 Evidence 契约引用
+Task Criterion、任务级 Evidence、~:VERIFIER:~、送验与归档状态 SHALL 由本仓 Change ~task-criterion-evidence-contract~（~tspec/changes/task-criterion-evidence-contract/~）的能力 ~task-criterion-evidence~ 唯一定义。Research SHALL NOT 声明 ~:SPEC_SCENARIOS:~、~:ACCEPTANCE_DEPENDS_ON:~、~:REASONING_REFS:~ 或任何替代验收依赖字段；这些键 SHALL 视为未知属性并拒绝。Criterion 或 Evidence 正文 MAY 保存 Org 链接作为支持材料，链接 SHALL NOT 构成机器门禁、授予读取权或替代上游结算。
+
+*** Scenario: 禁止旧任务桥接字段复活
+- *GIVEN* 任务抽屉、Criterion 标题、Evidence 记录或 Spec Scenario 声明 ~:SPEC_SCENARIOS:~、~:ACCEPTANCE_DEPENDS_ON:~ 或 ~:REASONING_REFS:~
+- *WHEN* Research 结构校验运行
+- *THEN* 系统返回 ~unknown_property~ 并拒绝保存；上游 Criterion/Evidence 状态保持由通用契约判定
+
+** Requirement: Research 正文链接只读投影
+Research 查询 SHALL 支持在显式指定的 Research 记录或 Task Criterion/Evidence 记录上解析 ~expand=linked~，返回其 Org 正文中规范形式的链接：~research:<domain-id>:<entity-uuid>~、~spec:<change>:<capability>:<requirement-slug>[:<scenario-slug>]~ 与 ~report:<artifact-id>@<version>~。链接解析 SHALL 按目标契约逐项执行读取授权；无权目标 SHALL 停止并只报告已授权源侧链接计数和 ~unauthorized_target~。查询 SHALL NOT 建立反向结构边、全文索引、自动闭包或权限；目标缺失时显示 ~linked_target_unresolved~，不把链接当作有效 Verification。
+
+*** Scenario: Criterion 正文链接到研究结论
+- *GIVEN* 一个 Criterion 正文包含 ~[[research:<domain-id>:<conc-uuid>][audio conclusion]]~，且读者有权读取该 Domain 和 CONC
+- *WHEN* 对该 Criterion 或关联 Task Evidence 请求 ~expand=linked~
+- *THEN* 查询返回链接身份、规范目标、目标类型和当前 Research 有效性摘要；不改变 Criterion、CONC 或上游 Evidence
+
+*** Scenario: 无权正文链接停止展示
+- *GIVEN* Criterion 正文包含指向无权 Domain 的 Research 链接
+- *WHEN* 读者请求 ~expand=linked~
+- *THEN* 已授权链接正常返回；无权目标不返回正文或目标存在性，聚合只保留已授权源侧计数
+
+** Requirement: Research 自身检查边界
+Research SHALL 独立校验结构化来源、UUID 引用、支持路径、状态 guard、范围版本、独立 JUDGMENT、复核 JUDGMENT、反证派生失效和授权读取。归档前 Research 重验 SHALL 检查全图结构合法、声明参与发布的 CONC/Answer 闭包有效、无关 HYP 不阻塞；这些检查 SHALL NOT 因 Criterion 正文链接存在而改变，也 SHALL NOT 代替通用验收结算。
+
+*** Scenario: 结论复用链接不是 Research Verification
+- *GIVEN* Criterion 正文引用有效 CONC，但该 CONC 缺少独立 JUDGMENT 或一条支持路径包含待复验依赖
+- *WHEN* Research 校验运行
+- *THEN* 系统报告 Verification 缺失或派生失效；链接存在不使链闭合，也不让上游 Criterion 自动通过

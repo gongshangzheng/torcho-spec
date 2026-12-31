@@ -1,0 +1,37 @@
+%% tspec-fsm: mode=full slug=hypothesis lifecycle=terminating
+stateDiagram-v2
+    state "HYP researching" as HYP_researching
+    state "HYP open" as HYP_open
+    state "HYP testing" as HYP_testing
+    state "HYP confirmed" as HYP_confirmed
+    state "HYP refuted" as HYP_refuted
+    state "HYP inconclusive" as HYP_inconclusive
+    state "HYP deferred" as HYP_deferred
+
+    note right of HYP_open
+        Basis invalid returns to researching.
+        Testing requires accepted plan, traceable basis, and planned EXP binding.
+    end note
+
+    note right of HYP_confirmed
+        Confirm requires completed non-archived EXP and an independent support JUDGMENT.
+    end note
+
+    note right of HYP_refuted
+        Refute requires completed non-archived EXP and an independent refutation JUDGMENT.
+    end note
+
+    [*] --> HYP_researching : create_hypothesis [content_immutable] / append_state
+    HYP_researching --> HYP_open : open_hypothesis [research_basis_traceable] / append_state
+    HYP_open --> HYP_researching : reopen_research [basis_invalid] / append_state
+    HYP_open --> HYP_testing : start_testing [plan_accepted_and_exp_bound] / append_state
+    HYP_testing --> HYP_confirmed : confirm [valid_exp_and_support_judgment] / append_state
+    HYP_testing --> HYP_refuted : refute [valid_exp_and_refutation_judgment] / append_state
+    HYP_testing --> HYP_inconclusive : mark_inconclusive [reason_present] / append_state
+    HYP_researching --> HYP_deferred : defer [reason_present] / append_state
+    HYP_open --> HYP_deferred : defer [reason_present] / append_state
+    HYP_testing --> HYP_deferred : defer [reason_present] / append_state
+    HYP_confirmed --> [*]
+    HYP_refuted --> [*]
+    HYP_inconclusive --> [*]
+    HYP_deferred --> [*]

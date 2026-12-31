@@ -1,0 +1,307 @@
+#+TITLE: reasoning-record-model Specification
+
+* Purpose
+
+定义可跨 Change 复用的推理实体、关系、状态机、全图结构校验与 Research 依赖闭合规则。
+
+* Requirements
+
+** Requirement: 推理实体身份、不可变记录与关系
+系统 SHALL 为每个推理实体生成稳定的工具 UUID ~:ID:~，并在创建后保持不变；每次状态转换、证据追加或关系追加 SHALL 生成拥有独立 UUID 与递增 revision 的仅追加事件记录，事件通过实体 UUID 引用所属实体。实体类型、字段、读者、来源、JUDGMENT 作者/verdict 契约和引用由 ~research-org-entity-model~ 唯一声明；类型只来自节点 TODO 关键字，缺失关键字或重复 ~:TYPE:~ SHALL 被拒绝。~DEF~、~AXIOM~、~LEMMA~、~OBS~、~CONC~ SHALL 在写入后不可变。新观测或事实记录 SHALL 追加并保留旧记录。重复实体 UUID、重复事件 UUID、悬空引用或不合法属性值 SHALL 被拒绝并保持原文件不变。
+
+*** Scenario: 合法实体与事件记录写入并被读取
+- *GIVEN* 一个工具生成实体 UUID 的 ~OBS~ 记录，类型与来源属性完整
+- *WHEN* 读取并执行全图结构校验
+- *THEN* 实体与创建事件被接受，实体 UUID、事件 UUID、revision 与结构化属性原样返回，记录内容不被改写
+
+*** Scenario: 重复实体 UUID 或事件 UUID 与缺失类型被拒绝
+- *GIVEN* 已有实体 UUID 为 ~e-1~ 或事件 UUID 为 ~r-1~，或新记录缺少节点类型关键字
+- *WHEN* 写入或校验该记录
+- *THEN* 系统报告重复 UUID 或缺失类型并拒绝写入或校验，原文件字节不变；同一实体追加不同事件 UUID 的新事件 SHALL 被允许
+
+*** Scenario: 不可变记录拒绝覆盖式修改与失效回写
+- *GIVEN* 已写入的 ~DEF~、~AXIOM~、~LEMMA~、~OBS~ 或 ~CONC~ 实体或其事件记录
+- *WHEN* 尝试修改、删除该记录，或尝试把待复验/失效状态写回原记录
+- *THEN* 系统拒绝修改并保留原记录；待复验或失效只在合并视图的派生状态与查询结果中表达，新增事实以新观测与新事件追加
+
+** Requirement: Org 节点、PROPERTIES 抽屉与时间语义
+每个推理实体实例 SHALL 是带 ~:PROPERTIES:~ 抽屉的 Org 节点；节点标题与正文 SHALL 仅供 Agent 阅读，机器 SHALL 只读取抽屉字段与事件记录。~OBSERVED_AT:~ SHALL 表示观测取得时间，机器 SHALL NOT 用文件修改时间、检出时间或写入时间排序或判定新鲜度。系统 SHALL NOT 默认给任何实体添加 ~:CREATED_AT:~ 或 ~:UPDATED_AT:~。
+
+*** Scenario: 标题与正文修改不影响机器与引用
+- *GIVEN* 合法的 Org 实体节点与引用它的其他实体 UUID
+- *WHEN* Agent 修改节点标题与正文 prose 后校验
+- *THEN* 机器读取的抽屉字段与 UUID 引用保持不变，标题和正文不参与类型、状态或关系判定
+
+*** Scenario: 文件修改时间不改变观测时间
+- *GIVEN* 已写入的 ~OBS~ 节点带有 ~:OBSERVED_AT: 2026-12-01T09:00:00Z~
+- *WHEN* 文件被编辑、检出或被 touch 导致文件修改时间变化
+- *THEN* ~OBSERVED_AT:~ 与当前状态排序保持不变，机器不读取文件 mtime 作为观测时间
+
+*** Scenario: 不自动添加创建或更新字段
+- *GIVEN* 任意推理实体节点写入
+- *WHEN* 读取其属性抽屉
+- *THEN* 抽屉不含系统自动添加的 ~:CREATED_AT:~ 或 ~:UPDATED_AT:~；只含该类允许且有读取者的属性
+
+** Requirement: 结构化异常复核
+~OBS~ SHALL 区分 ~expected~ 与 ~anomaly~。异常 OBS 的唯一复核载体 SHALL 是 ~:REVIEW_OF:~ 指向该 OBS 的独立 JUDGMENT，复核成立后才能形成有效反证；系统 SHALL NOT 因异常 OBS 自动关联新 ~HYP~ 或改写其状态。
+
+*** Scenario: 异常观测先进入结构化复核
+- *GIVEN* 写入类型为 ~anomaly~ 的 ~OBS~ 记录
+- *WHEN* 该记录尚未获得 ~:REVIEW_OF:~ 指向它、~:VERDICT: review_confirmed~ 且符合 Org 独立性契约的 JUDGMENT
+- *THEN* 校验接受待复核状态并保持记录不可变；系统不自动创建 HYP、不派生反证、不修改 HYP 状态；任务 DONE、复核 EXP completed 或正文解释都不能替代该 JUDGMENT
+
+** Requirement: 各实体类最小属性与派生值禁止
+所有类 SHALL 使用 Org 模型为九类节点声明的最小字段与关系；类型 SHALL 只来自节点 TODO 关键字，~:TYPE:~ SHALL 被视为未知键。~OBS~ 另含 ~:ATTR:~、~:OBSERVED_AT:~、~:SOURCE:~、~:SCOPE:~ 与可选 ~:VERSION:~（被观测对象或配置版本，不是记录 revision）；~DEF~/~AXIOM~ 可省略 ~:SOURCE:~，存在时必须符合 Org 解析契约；~CONC~ 另含 ~:SCOPE:~。~HYP~ 与 ~EXP~ SHALL 各保存唯一 ~:STATE:~，属性状态与仅追加事件链 SHALL 一致；其他实体状态、失效或待复验与当前世界状态 SHALL 由事件或关系派生，SHALL NOT 存为节点属性。状态转换事件 SHALL 含 ~:ID:~、~:ENTITY:~、~:REVISION:~ 与 ~:EVENT:~，缺失 SHALL 拒绝。
+
+*** Scenario: 合法最小属性节点被接受且状态一致
+- *GIVEN* 一个 TODO 关键字为 HYP、仅含 ~:ID:~、唯一 ~:STATE:~ 及该类允许属性的节点，或不含 STATE 的 ~OBS~ 节点
+- *WHEN* 写入并执行结构校验
+- *THEN* 节点通过；HYP/EXP 的属性状态与事件链一致，待复验与当前世界状态仍由事件或关系查询派生
+
+*** Scenario: 副本状态或重复状态被拒绝
+- *GIVEN* 非状态类节点出现 ~:STALE:~、~:CURRENT_STATE:~ 或另一个实体的状态字段，或 HYP/EXP 出现第二个 ~:STATE:~
+- *WHEN* 执行结构校验
+- *THEN* 校验以重复状态或未知禁止属性拒绝，不把派生值复制进原记录
+
+*** Scenario: 状态转换事件缺少必填字段被拒绝
+- *GIVEN* 一个状态转换事件缺少 ~:ENTITY:~、~:REVISION:~ 或 ~:EVENT:~
+- *WHEN* 写入或校验该事件
+- *THEN* 校验报告缺失必填字段并拒绝，实体状态保持不变
+
+** Requirement: 属性键、ID 与关系类型校验
+校验 SHALL 拒绝未知属性键、缺失必填键、重复实体 ~:ID:~、重复事件 ~:ID:~、重复关系项、逗号列表空项、悬空 UUID 与非法关系类型。~:FROM:~ 仅允许在 ~LEMMA~、~HYP~、~EXP~、~CONC~；~:ASSUMES:~ 仅允许在 ~LEMMA~、~HYP~、~EXP~、~CONC~ 且目标仅限 ~DEF~ 或 ~AXIOM~；~:BY:~ 仅允许在 ~HYP~ 且目标仅限 ~EXP~；~:REFUTES:~ 仅允许在复核成立的 anomaly ~OBS~ 或 ~HYP~，目标仅限 ~HYP~ 或 ~AXIOM~。引用只存稳定 UUID。
+
+*** Scenario: 未知键与重复 ID 被拒绝
+- *GIVEN* 节点抽屉包含未声明属性键，或同一 ~:ID:~ 出现于两个节点或事件
+- *WHEN* 执行结构校验
+- *THEN* 校验报告未知键或重复 ID 并拒绝，原文件不变
+
+*** Scenario: 关系源类型或目标类型不合法被拒绝
+- *GIVEN* ~EXP~ 声明 ~:BY:~、~OBS~ 以 ~expected~ 声明 ~:REFUTES:~，或 ~ASSUMES:~ 指向 ~OBS~
+- *WHEN* 执行结构校验
+- *THEN* 校验报告关系类型不合法并拒绝，不解析为有效依赖
+
+*** Scenario: 未复核异常不能声明反证
+- *GIVEN* 类型为 ~anomaly~ 的 ~OBS~ 已写入但尚未获得 ~:REVIEW_OF:~ 指向它的独立 ~review_confirmed~ ~JUDGMENT~
+- *WHEN* 该 OBS 声明有效 REFUTES 或查询尝试用它派生反证
+- *THEN* 系统报告异常尚未复核成立并拒绝；待复核 OBS 本身保留，不强制生成 HYP
+
+*** Scenario: 标题改名后 UUID 引用保持稳定
+- *GIVEN* 其他实体以完整 UUID 引用某 ~OBS~ 节点的 ~:FROM:~、~:ASSUMES:~ 或 ~:BY:~
+- *WHEN* 该 ~OBS~ 节点标题改名
+- *THEN* 引用解析结果不变，机器不依赖标题文本定位节点
+
+** Requirement: OBS 类实例与当前世界状态
+~OBS~ SHALL 为可创建多个不可变实例的类；每个实例 SHALL 保存 ~:ATTR:~、~:OBSERVED_AT:~、~:SOURCE:~ 与 ~:SCOPE:~，当被观测对象或配置有版本时保存可选 ~:VERSION:~。指定 ~:SCOPE:~ 的当前世界状态 SHALL 由该范围内按观测时间（同一时间按事件 revision）最新的 ~OBS~ 实例派生为快照或声明，不建立可修改历史的事实实体。其他实体 SHALL 依赖具体 ~OBS~ 实例 UUID；新观测只标记范围匹配的依赖待复验，范围外同主题结论不被自动推翻，历史观测与结论保持可审计。
+
+*** Scenario: H100 清点观测更新当前状态并保留历史
+- *GIVEN* ~OBS-1~ 以 ~:SCOPE: lab-a/h100-count~、~:OBSERVED_AT: t1~ 记录 8 张 H100 且省略对象版本，且一条 ~CONC~ 依赖 ~OBS-1~
+- *WHEN* ~OBS-2~ 在同一范围以较新观测时间记录 4 张 H100
+- *THEN* ~lab-a/h100-count~ 的当前状态派生为 ~OBS-2~，依赖 ~OBS-1~ 的 ~CONC~ 标记待复验，~OBS-1~、~CONC~ 与旧证据保持原样可审计
+
+*** Scenario: 实验环境对象版本与范围外结论不受影响
+- *GIVEN* ~OBS-3~ 记录 ~:SCOPE: lab-a/env/exp-4028~ 的产物来源字面量、观测时间与 ~:VERSION: cuda-12.4-driver-550~，且另一条 ~CONC~ 依赖 ~:SCOPE: lab-b/env/exp-4028~ 的旧观测
+- *WHEN* 追加同一 ~lab-a/env/exp-4028~ 范围的新环境观测并将对象版本记录为 ~cuda-12.6-driver-560~
+- *THEN* ~:VERSION:~ 说明被观测环境配置版本而非记录 revision；仅匹配范围的依赖标记待复验，~lab-b~ 范围的结论保持有效；所有历史环境观测与结论仍可查询
+
+*** Scenario: 范围外新观测只标记对应范围依赖
+- *GIVEN* ~lab-a/h100-count~ 与 ~lab-b/h100-count~ 两个范围各有结论依赖各自的旧 ~OBS~ 实例
+- *WHEN* 追加 ~lab-b/h100-count~ 的新 ~OBS~ 实例
+- *THEN* 只把 ~lab-b~ 范围对应依赖标记待复验，~lab-a~ 结论保持有效；不自动推翻所有 H100 相关结论
+
+*** Scenario: 不引入可修改历史的事实实体
+- *GIVEN* 某个被观测事实已经存在多个 ~OBS~ 实例
+- *WHEN* 新观测改变当前世界状态，或尝试覆盖旧 ~OBS~
+- *THEN* 新观测以新实例追加并只更新派生的当前状态投影，旧实例不可修改、不可删除；覆盖请求被拒绝
+
+** Requirement: HYP 与 EXP 独立状态机
+~HYP~ 与 ~EXP~ SHALL 拥有独立状态机和唯一 ~:STATE:~。~EXP~ 的写入 SHALL NOT 修改 ~HYP~ 状态；任一实体的事件 SHALL 只变更该实体的状态和审计记录。
+
+*** Scenario: 猜想与实验独立推进并完成验证
+- *GIVEN* 处于 ~researching~ 的 ~HYP~、至少一个合法 ~OBS~/~LEMMA~/~DEF~/~AXIOM~ 调研依据与处于 ~planned~ 的 ~EXP~
+- *WHEN* ~HYP~ 依次进入 ~open~ 与 ~testing~，~EXP~ 依次进入 ~running~ 与 ~completed~，随后独立 JUDGMENT 和 ~HYP~ 以该 ~EXP~ 作为 ~BY~ 证据转入 ~confirmed~
+- *THEN* 两组状态各自变化，旧记录保留，~EXP~ 的写入不直接改写 ~HYP~ 标题或状态字段
+
+** Requirement: HYP 生命周期与独立判断
+~HYP~ SHALL 仅按 ~researching -> open -> testing -> confirmed | refuted | inconclusive~ 转换；~open -> researching~ SHALL 合法；researching、open 与 testing SHALL 可转入 deferred。~HYP~ 只能从 ~open~ 经 ~start_testing~ 进入 ~testing~。~confirmed~ 与 ~refuted~ SHALL 分别经 ~BY~ 绑定 ~completed~ 且非 ~archived~ 的 ~EXP~，并要求独立支持或反驳判断。
+
+*** Scenario: 越权、已归档或无有效实验不能确认或反驳猜想
+- *GIVEN* 处于 ~testing~ 的 ~HYP~，其 ~BY~ 指向的 ~EXP~ 为 ~archived~，或没有 ~completed~ 的 ~EXP~
+- *WHEN* 请求将 ~HYP~ 转为 ~confirmed~ 或 ~refuted~
+- *THEN* 系统明确拒绝转换，不修改任何状态并报告缺少有效实验或独立判断
+
+** Requirement: EXP 生命周期与归档
+HYP/EXP SHALL 仅按各自的权威图 ~tspec/changes/research-hypothesis-experiment-fsm/fsms/hypothesis.mmd~ 和 ~tspec/changes/research-hypothesis-experiment-fsm/fsms/experiment.mmd~ 转换。~EXP~ SHALL 按 ~planned -> running -> completed | archived | aborted~ 转换；~planned -> archived~、~completed -> archived~ 和其他未列出的终态出口 SHALL 拒绝。~EXP~ SHALL NOT 增加独立 ~failed~ 状态：失败运行记为 ~aborted~，负结果保留在 ~completed~；运行中的实验可 archived 并保留证据但不再具备 confirm/refute 资格。
+
+*** Scenario: 运行中的实验归档后不能参与判定
+- *GIVEN* 处于 ~running~ 的 ~EXP~ 已产生部分证据，但尚未写入结果
+- *WHEN* 请求 ~archive_experiment~ 后用它执行 ~confirm~ 或 ~refute~
+- *THEN* EXP 进入 archived 并保留原因与已观察证据；HYP 状态不变，缺少 completed 非 archived 实验资格的判定被拒绝
+
+** Requirement: 推理实体定义
+~DEF~ SHALL 表示口径、指标或符号的精确定义；~AXIOM~ SHALL 表示作为前提接受、暂不证明的命题；~LEMMA~ SHALL 表示由已有依据推导出的结果；~OBS~ SHALL 表示某次取得的观测事实；~HYP~ SHALL 表示基于调研依据形成的待验证解释；~EXP~ SHALL 表示验证该解释的严格单变量实验；~CONC~ SHALL 表示有明确适用范围的最终结论。各类允许的属性与关系由本规范后续最小属性与关系校验条款限定；全局/实体说明 SHALL 向 Agent 提供这些定义，Agent 在开始工作时先读取定义再选择实体。
+
+*** Scenario: Agent 按实体定义选择调研结果载体
+- *GIVEN* Agent 已完成调研并持有可核查外部事实、推导结果、定义、前提或待验证解释
+- *WHEN* 读取全局/实体定义并写入结果
+- *THEN* Agent 按定义选择既有 ~OBS~、~LEMMA~、~DEF~、~AXIOM~、~HYP~ 或 ~CONC~ 实体，不引入平行调研实体
+
+** Requirement: Claim/Rule/Derivation/Context/Verification 边界
+Claim、Rule、Derivation、Context 与 Verification SHALL 作为推理链的逻辑角色，SHALL NOT 成为新增实体类型。Claim SHALL 由 DEF、AXIOM、OBS、LEMMA、HYP 或 CONC 承载；Rule SHALL 只由声明类型、状态、关系、属性形状和核验证据组成；Derivation SHALL 沿 FROM、ASSUMES、BY 支持路径展开；Context SHALL 由 SCOPE、VERSION、SOURCE 与 ASSUMES 组成；Verification SHALL 由 EXP 事件、独立 JUDGMENT、Evidence 或核验记录组成。正文、标题和 AI 直觉 SHALL NOT 替代 Rule 的声明字段；Verification SHALL NOT 产生执行权限。
+
+*** Scenario: 音频结论的推理角色闭合
+- *GIVEN* 音频注意力消融的 CONC 引用 HYP、EXP、DEF 与 AXIOM，独立 JUDGMENT 引用 CONC 与 Evidence
+- *WHEN* 按推理角色检查该链
+- *THEN* Claim、Rule、Derivation、Context 与 Verification 各有明确载体；缺失 Context、Verification 或悬空支持路径时复用被拒绝
+
+*** Scenario: 多条支持路径不因共享节点坍缩
+- *GIVEN* 同一 CONC 有两条 Derivation 路径，一条依赖本地 EXP，另一条依赖独立复现实验
+- *WHEN* 计算支持路径和复用查询
+- *THEN* 两条路径分别返回并保留各自 EXP、JUDGMENT 与 Evidence；共享 DEF 或 AXIOM 不使两条路径合并为一条
+
+** Requirement: 调研阶段与调研结果落盘
+~HYP~ 创建后 SHALL 进入 ~researching~，并把唯一 ~:STATE:~ 与创建事件写入同一事务。依据充分时 ~researching -> open~；依据失效时 ~open -> researching~。调研结果 SHALL 落地到既有推理实体并满足其定义、允许属性与来源/依据要求；检索词、阅读清单与调研过程只作来源审计元数据，不建立事实实体，也不新增平行来源记录实体。researching 阶段提示 SHALL 只保留一句行为要求，不重复逐类映射说明。
+
+*** Scenario: 新 HYP 进入调研并允许补充依据
+- *GIVEN* 新 HYP 创建事务包含创建事件与唯一 ~:STATE: researching~，且尚无调研依据
+- *WHEN* 查询 HYP 状态或追加合法 ~OBS~/~LEMMA~/~DEF~/~AXIOM~ 依据引用
+- *THEN* 外部状态为 ~researching~；合法的 ~add_research~ 追加依据引用并保持 ~researching~，允许继续补充
+
+*** Scenario: 依据失效后重新调研
+- *GIVEN* HYP 处于 open 且依赖的数据版本不再匹配结论范围
+- *WHEN* 请求 ~reopen_research~
+- *THEN* HYP 返回 researching 并更新唯一 STATE；旧依据与事件保留，EXP 不被自动修改
+
+*** Scenario: 调研结果落到既有实体而非平行记录
+- *GIVEN* 调研得到外部事实、推导结果或定义
+- *WHEN* 写入结果并读取 researching 阶段提示
+- *THEN* 结果落到既有推理实体并满足其来源/依据要求；阶段提示只要求落地到既有实体，不重复逐类映射，检索词与阅读清单只作来源元数据
+
+** Requirement: 调研依据 guard 与补充
+~researching -> open~ SHALL 要求至少一个有效的 ~:FROM:~ 引用指向 ~OBS~、~LEMMA~、~DEF~ 或 ~AXIOM~；~:ASSUMES:~ 只作补充，不替代 ~:FROM:~ 依据。~open -> testing~ 额外要求已接受验收计划和绑定 planned EXP。guard 还要求至少一条可追溯来源：直接引用的 ~OBS~ 具备合法 ~:SOURCE:~，或 ~LEMMA~ 的来源链递归可达带来源的 ~OBS~、带可解析 ~:SOURCE:~ 的 ~DEF~/~AXIOM~ 或其他带来源依据。~DEF~/~AXIOM~ 可省略 ~:SOURCE:~，此时只作依据且必须有其他可追溯来源；存在但为空的来源、非法语法或不可达目标按 Org 契约拒绝。空依据、悬空引用、仅正文文字或来源不可达 SHALL 拒绝。~researching~ 阶段允许通过 ~add_research~ 多次补充依据；进入 ~testing~ 后不再改写原 HYP 的依据集合，后续调研须建立新事件/证据或新 HYP。
+
+*** Scenario: 调研依据允许进入 testing
+- *GIVEN* ~open~ HYP 通过 ~:FROM:~ 引用至少一条有效 ~OBS~、~LEMMA~、~DEF~ 或 ~AXIOM~，来源可追溯，验收计划已接受并绑定 planned EXP
+- *WHEN* 请求 ~start_testing~
+- *THEN* 允许进入 ~testing~ 并追加立论事件；缺失、悬空或仅正文依据的请求被拒绝
+
+*** Scenario: DEF 或 AXIOM 带来源字段可作为来源锚点
+- *GIVEN* ~researching~ HYP 通过 ~:FROM:~ 引用带非空 ~:SOURCE:~ 的 ~DEF~ 或 ~AXIOM~
+- *WHEN* 请求 ~open_hypothesis~
+- *THEN* guard 将该来源字段纳入可追溯来源检查，允许进入 ~open~；缺失或空来源不被当作来源锚点
+
+*** Scenario: 来源不可追溯时拒绝立论
+- *GIVEN* ~researching~ HYP 仅引用无 ~:SOURCE:~ 的 ~DEF~/~AXIOM~，或所引用 ~OBS~/~LEMMA~ 的来源链不可达
+- *WHEN* 请求 ~open_hypothesis~
+- *THEN* 系统报告来源不可追溯并拒绝进入 ~open~，状态保持不变
+
+*** Scenario: 补充依据与研究阶段外改写
+- *GIVEN* ~researching~ HYP 已有至少一条合法依据
+- *WHEN* 再次追加合法依据引用，或尝试在 ~testing~ 后改写依据集合
+- *THEN* ~researching~ 阶段允许追加并保持状态；~testing~ 后的改写被拒绝，必须建立新事件/证据或新 HYP
+
+** Requirement: 调研阶段迁移与历史兼容
+当前契约 SHALL 只接受 ~researching -> open -> testing~ 顺序，SHALL NOT 读取旧草案的反向顺序或 ~legacy_without_research~ 迁移标记；不满足当前矩阵的状态 SHALL 校验失败。终态与事件 SHALL 保留，不因契约更新回写历史结论。
+
+*** Scenario: 旧 HYP 迁移不回溯改写历史
+- *GIVEN* 旧草案记录声称处于 open、testing 或终态，但缺少当前唯一 STATE 或合法事件链
+- *WHEN* 读取或校验该记录
+- *THEN* 系统报告状态矩阵不一致；合法终态的事件与结论保留可查，系统不自动补写调研记录、不改写旧结论、不提供旧顺序双读入口
+
+** Requirement: 状态转换拒绝与异常观测边界
+待复核 anomaly OBS SHALL NOT 直接执行 ~HYP~ 状态转换，也 SHALL NOT 派生反证；复核成立后只能派生待复验或失效。终态 SHALL 拒绝所有状态事件；到 ~[*]~ 的终止边只是终止标记，不是可调用事件。其他所有 state x event 组合 SHALL 被明确拒绝并保持原状态与原文件。
+
+*** Scenario: 异常观测不直接改写猜想状态
+- *GIVEN* 处于 ~testing~ 的 ~HYP~ 与一条指向它的 ~OBS~ ~anomaly~ ~REFUTES~ 记录
+- *WHEN* 追加该异常观测并请求直接把 ~HYP~ 转为 ~refuted~
+- *THEN* 未复核异常不派生失效、不要求新 HYP、不改写 HYP 状态；只有复核成立的反证、completed 非 archived EXP 和独立反驳判断才能执行 refute
+
+*** Scenario: 实验失败与负结果表达
+- *GIVEN* 运行中的 ~EXP~ 失败中止，或已完成的 ~EXP~ 记录负结果
+- *WHEN* 记录失败或结果
+- *THEN* 失败运行进入 ~aborted~ 并保留原因，负结果保留为 ~completed~；不存在独立 ~failed~ 状态。completed 可作为 judging evidence，aborted 是可查询历史记录但 SHALL NOT 进入 confirm/refute guard
+
+*** Scenario: 终止状态拒绝重复转换
+- *GIVEN* ~HYP~ 已处于 ~confirmed~、~refuted~、~inconclusive~ 或 ~deferred~，或 ~EXP~ 已处于 ~archived~ 或 ~aborted~
+- *WHEN* 请求再次执行任一状态事件，包括重复确认、反驳、归档或中止
+- *THEN* 系统拒绝请求并保持终止状态，历史记录与事件保持不变；到 ~[*]~ 只是终止标记，不产生新事件
+
+** Requirement: 全图结构校验
+全图结构校验 SHALL 检查全部记录的实体类型、实体与事件 UUID、关系目标存在性、属性形状、状态机合法性，以及 ~FROM~、~ASSUMES~、~BY~、~REFUTES~ 等全部关系上的循环引用。缺失、无效、悬空或循环引用 SHALL 报错并拒绝相关验收与归档校验。
+
+*** Scenario: 全图结构校验覆盖全部关系环与悬空引用
+- *GIVEN* 合并视图中存在悬空引用，或 ~BY~/~REFUTES~ 关系形成循环
+- *WHEN* 执行全图结构校验
+- *THEN* 校验报告具体 UUID 与关系路径并判定失败，相关验收与归档被拒绝且不修改记录
+
+** Requirement: 研究依赖闭合与开放假设边界
+Research 依赖闭包 SHALL 从声明参与复用、Answer 或发布的 CONC/Answer 出发，沿其 ~FROM~、~ASSUMES~、~BY~ 展开并检查 ~REFUTES~ 与派生失效。Criterion/Evidence 正文链接 SHALL 只作支持材料，SHALL NOT 进入该闭包。未被闭包引用的假设、~HYP~ 与 ~EXP~ SHALL 允许保持开放并入全局；归档 SHALL 要求全图合法与声明发布的研究闭包有效，通用任务验收 SHALL 由上游 Criterion/Evidence 契约单独结算。
+
+*** Scenario: CONC/Answer 建立研究闭包
+- *GIVEN* 一个声明参与发布或复用的 CONC 引用 HYP、EXP、DEF 与 AXIOM
+- *WHEN* 校验该 CONC 的研究依赖闭包
+- *THEN* 系统沿结构化支持关系遍历，返回闭合或具体未闭合原因；Criterion 正文中的场景名或 UUID 链接不参与匹配
+
+*** Scenario: 正文链接不进入研究依赖闭包
+- *GIVEN* Criterion 或 Evidence 正文链接一条 open HYP，而该 HYP 不在 CONC/Answer 的结构化支持路径上
+- *WHEN* 校验研究闭包或请求归档
+- *THEN* 该链接只作展示材料，不进入研究依赖闭包，不阻塞归档或上游 Criterion 结算
+
+*** Scenario: 全图合法但发布链开放时拒绝发布
+- *GIVEN* 全图无重复 UUID、无悬空引用与无环，但声明发布或复用的 CONC 依赖一个仍为 ~open~ 或 ~researching~ 的 ~HYP~
+- *WHEN* 校验研究闭包或请求归档该增量
+- *THEN* 全图结构校验通过而研究闭包报告未闭合原因，该增量不进入可见发布状态；通用 Criterion/Evidence 状态不由 Research 改写
+
+*** Scenario: 非验收假设保持开放仍可归档
+- *GIVEN* 全图结构合法，发布或复用的 CONC 闭包有效，另有一条未被该 CONC 引用的 ~AXIOM~ 与一个处于 ~planned~ 的 ~EXP~
+- *WHEN* 请求 Change 归档
+- *THEN* 研究闭包报告通过，开放假设不阻塞归档，并可在发布后保留在全局记录中
+
+*** Scenario: 研究闭包有效时供上游引用
+- *GIVEN* 发布或复用 CONC 引用的全部 ~HYP~ 已结算，~EXP~ 均为 ~completed~ 且非 ~archived~，没有待复验或反证失效记录
+- *WHEN* 查询研究闭包
+- *THEN* 报告研究闭包有效；是否结算引用它的 Criterion 仍由上游 Criterion/Evidence 契约判断
+
+** Requirement: 反证、过期与循环引用的派生失效
+复核成立的 anomaly OBS、有效 ~REFUTES~ 关系、反驳结论或新的反证事实触发派生失效时，系统 SHALL 保留全部旧记录并在合并视图中派生反向依赖闭包，把依赖被反证、范围匹配的新观测或过期事实的 ~LEMMA~、~CONC~ 与其他受影响记录显示为待复验或失效；范围外同主题结论保持有效，派生状态 SHALL NOT 写回不可变记录。待复核 anomaly SHALL 显示待复核，SHALL NOT 触发反证传播。全图结构校验 SHALL 对全部支持与反驳关系上的循环引用、悬空引用与过期引用报告错误；发布或复用闭包包含待复核反证、待复验、失效或循环引用记录时 SHALL 拒绝，不以正文警告替代拒绝。
+
+*** Scenario: 反证保留旧证据并派生下游失效
+- *GIVEN* 已确认的 ~HYP~、依赖它的 ~LEMMA~ 与 ~CONC~，以及复核成立的 ~OBS~ ~anomaly~ 通过有效 ~REFUTES~ 指向该 ~HYP~
+- *WHEN* 追加该反证并执行全图与研究闭包校验
+- *THEN* 旧 ~HYP~、~EXP~ 与旧证据保持原样，受影响 ~LEMMA~ 与 ~CONC~ 在派生状态中显示待复验或失效，引用它们的验收被拒绝；若后续需要更新结论，只能追加新事件或新实体
+
+*** Scenario: 待复核异常不传播失效
+- *GIVEN* 新 anomaly OBS 尚未完成复核，也没有复核成立标记
+- *WHEN* 执行全图校验、研究闭包或归档重验
+- *THEN* 该 OBS 显示待复核；系统不派生 REFUTES 闭包，不把下游 LEMMA/CONC 标记失效，也不因异常本身阻止无关结论复用
+
+*** Scenario: 循环引用被结构校验拒绝
+- *GIVEN* 记录 A 通过 ~FROM~、~ASSUMES~、~BY~ 或 ~REFUTES~ 关系直接或间接引用记录 B，且记录 B 也直接或间接引用 A
+- *WHEN* 执行全图结构校验
+- *THEN* 校验报告循环引用路径并判定失败，相关验收与归档均被拒绝
+
+*** Scenario: 过期引用使归档失败
+- *GIVEN* 本地发布或复用闭包曾闭合，但最新全局基线新增了针对链上记录的反证或使依赖过期
+- *WHEN* 在归档前对最新基线执行重验
+- *THEN* 系统报告过期或反证原因，阻止归档并保留旧记录，直到新的推理链完成复验
+
+** Requirement: 跨 Change 合并与基线重验
+项目级全局推理实体与 Change 局部增量 SHALL 组成统一合并视图，~validate~ SHALL 在该视图执行全图结构与 Research 依赖校验。归档前 SHALL 读取最新全局目录并重新执行全图结构、声明发布的研究闭包与规格/FSM 校验；发现 UUID 冲突、引用变化、循环、待复验或反证依赖时 SHALL 中止并要求重验。并发协调、变更冲突检测与回滚由写域边界与 Git 负责，SHALL NOT 维护 ~publication~ / ~current.yaml~ 清单、提交日志或发布锁，也 SHALL NOT 保留双模式回退。
+
+*** Scenario: 局部增量引用全局实体并通过合并校验
+- *GIVEN* 全局基线含实体 ~g-1~，当前 Change 局部增量通过实体 UUID 引用 ~g-1~
+- *WHEN* 执行合并视图校验
+- *THEN* 引用解析成功并纳入全图与研究闭包判定；同一实体 UUID 在局部重复创建时校验报告错误，独立事件 UUID 的追加事件允许引用 ~g-1~
+
+*** Scenario: 全局更新引入冲突或反证后重验中止
+- *GIVEN* Change 局部增量曾基于旧全局文档通过校验
+- *WHEN* 最新全局文档引入重复 UUID 或针对支持链的反证后重新执行合并视图与闭包校验
+- *THEN* 校验报告冲突或反证原因并中止，不覆盖已存在记录
+
+** Requirement: 归档历史只读与反证重验
+成功归档 SHALL 完整保留历史记录与反证；已归档结论被后续反证推翻时 SHALL 保持原归档只读，并在合并查询中派生为失效或待重验。规格、FSM 与 Research 记录的读取入口 SHALL 直接读取规划根对应目录；~publication~ / ~current.yaml~ 清单、提交日志与发布锁机制已彻底移除，SHALL NOT 引入替代清单或双模式读取。
+
+*** Scenario: 已归档结论被后续反证推翻
+- *GIVEN* 历史已归档的 ~CONC~ 与支持链仍在全局存储中
+- *WHEN* 新 Change 记录新的 ~OBS~ ~anomaly~ 或反驳结论指向该链
+- *THEN* 归档记录保持原样只读，全局合并查询将其派生为失效或待重验，后续验收引用该结论时被拒绝直到建立新的有效链

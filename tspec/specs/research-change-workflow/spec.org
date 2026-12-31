@@ -1,0 +1,69 @@
+#+TITLE: research-change-workflow Specification
+
+* Purpose
+
+定义纯研究、纯规格与混合 Change 的入口、双增量、并发归档重验、失败恢复和负面研究成功边界。
+
+* Requirements
+
+** Requirement: 三类计划模式与入口
+Change SHALL 声明 ~research~、~spec~ 或 ~mixed~ 计划模式。~research~ SHALL 以 QUESTION、Domain 增量或研究意图开始，SHALL NOT 要求实现 Proposal；~spec~ SHALL 保持现有 Proposal/Spec/任务流程；~mixed~ SHALL 分别维护研究增量与规格 delta，并分别通过对应校验。模式缺失、声明不匹配或把研究意图伪造成实现 Proposal SHALL 拒绝。
+
+*** Scenario: 音频研究从问题开始
+- *GIVEN* research 模式 Change 引用音频注意力 QUESTION、范围、负面结果接受标准和所需授权
+- *WHEN* 规划校验运行
+- *THEN* 校验接受研究入口；不生成实现 Proposal，也不要求研究 Change 声明产品代码已实现
+
+*** Scenario: 混合 Change 双增量分离
+- *GIVEN* mixed 模式包含音频研究结论增量和一个规格行为 delta
+- *WHEN* 校验或归档该 Change
+- *THEN* 研究闭包和规格契约分别闭合；通用任务按上游 Criterion/Evidence 契约结算，研究结论不能替代规格场景、Evidence 或权限
+
+** Requirement: 领域增量合并与并发归档
+本地校验 SHALL 合并全局 Domain、QUESTION、推理记录、规格、FSM、任务与 Evidence，并按各自契约检查。归档 SHALL 读取规划根最新全局基线并构建内存快照，重算基线哈希并重验全部引用、版本、支持路径、声明发布的研究闭包、FSM 与上游 Criterion/Evidence 归档前置；写入前与移动前 SHALL 再次核对基线未发生外部变化。基线变化、UUID 冲突、当前研究发布闭包内的新反证、待复核反证或研究失效 SHALL 在写入或移动前中止并输出差异。研究闭包外的待复核异常 SHALL 保持待复核，SHALL NOT 阻塞归档。mixed 模式的领域增量、规格、FSM 和推理记录 SHALL 同时满足校验，任一失败时中止并回滚本次混合写入。系统 SHALL NOT 维护 ~publication~ / ~current.yaml~ 清单、提交日志或发布独占锁；并发协调与回滚由写域边界与 Git 负责。
+
+*** Scenario: 两个研究 Change 并发归档
+- *GIVEN* 两个 Change 基于同一音频领域基线分别通过本地校验
+- *WHEN* 第一个归档改变基线，第二个在写入前重算基线快照
+- *THEN* 第二个重验最新基线；无冲突且研究闭包仍闭合时发布，有新反证、范围冲突或基线哈希差异时中止并报告差异
+
+*** Scenario: 无关开放 HYP 不阻塞
+- *GIVEN* 目标研究发布闭包闭合，但领域内另有未被 CONC/Answer 引用的 open HYP 或 planned EXP
+- *WHEN* 请求归档目标研究结论
+- *THEN* 系统归档成功；无关开放记录随全局视图保留，不强制先结算
+
+*** Scenario: 无关待复核异常不阻塞归档
+- *GIVEN* 目标研究发布闭包闭合，但另一个 Domain 存在未被当前 CONC/Answer 引用的待复核 anomaly OBS
+- *WHEN* 请求归档目标研究 Change
+- *THEN* 归档成功；异常保持 review_pending，不派生反证，也不阻塞无关结论复用
+
+*** Scenario: 混合增量禁止半完成写入
+- *GIVEN* mixed Change 的研究链和规格场景分别通过本地校验
+- *WHEN* 归档写入或移动前重验其中一个增量失败
+- *THEN* 两个增量都不进入完成状态；本次混合写入中止并回滚，旧基线保持完整且不创建 ~publication~ / ~current.yaml~ 清单
+
+** Requirement: 负面研究与失败运行成功归档
+目标 HYP 到达 ~refuted~ 或 ~inconclusive~，或 QUESTION 答案明确排除一个解释时，研究 Change SHALL 可作为成功贡献归档。负结果、失败运行、反证复核和撤回计划 SHALL 保留；系统 SHALL NOT 把“未得到偏好结论”判定为研究失败，也 SHALL NOT 删除失败证据。
+
+*** Scenario: 音频负面结论归档
+- *GIVEN* EXP completed 记录无改善负结果，独立 JUDGMENT 判定不支持 HYP，HYP 进入 refuted
+- *WHEN* 归档研究 Change
+- *THEN* Change 成功归档；负结果、失败运行和适用范围保留，后续同范围复用可追溯该结论
+
+*** Scenario: 不确定结果归档
+- *GIVEN* completed EXP 的噪声边界使支持与反驳均不充分，HYP 进入 inconclusive
+- *WHEN* 归档研究 Change
+- *THEN* 归档成功并说明不确定原因、样本范围和复用限制；不把 inconclusive 改写为 confirmed 或 refuted
+
+** Requirement: 归档失败恢复与冲突保护
+进程中断、写入失败或基线哈希变化 SHALL 失败关闭并报告受影响文件差异。恢复 SHALL 重读最新规划根基线并重新核对哈希；冲突、新反证或外部编辑 SHALL 失败关闭。系统 SHALL NOT 维护 ~publication~ / ~current.yaml~ 清单、提交日志或发布独占锁，也 SHALL NOT 静默合并或删除历史；并发冲突与回滚由写域边界与 Git 负责。
+
+*** Scenario: 恢复重验未完成归档
+- *GIVEN* 归档在写入领域基线后、移动 Change 前中断
+- *WHEN* 恢复流程重读最新基线且预期基线哈希一致
+- *THEN* 系统重新核对并完成剩余检查；基线差异为零时允许继续，历史记录保持完整且不依赖落盘提交日志
+
+*** Scenario: 外部编辑导致失败关闭
+- *GIVEN* 恢复前有人修改全局领域文件导致基线哈希变化
+- *WHEN* 恢复流程重算基线哈希
+- *THEN* 哈希不匹配，系统停止恢复并列出差异；不覆盖编辑、不合并冲突、不删除历史
