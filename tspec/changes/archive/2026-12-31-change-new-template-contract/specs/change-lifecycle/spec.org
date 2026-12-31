@@ -1,0 +1,28 @@
+#+TITLE: change-lifecycle Specification Delta
+
+* ADDED Requirements
+
+** Requirement: 标准 Change 创建与模板生成
+
+~tspec change new <name> --clarified~ SHALL 在所选规划根创建变更目录，向 ~.tspec.yaml~ 写入工具生成的 UUID、唯一 slug 与 ~state: planning~，并使用目标 schema 生成 ~--artifacts~ 指定的制品。省略该选项时，若 schema 定义了 ~proposal~，命令 SHALL 生成该制品。命令 SHALL 检查当前及历史短名占用，保留既有文件，并在创建失败时移除本次写入的半成品。裸命令的澄清交互、创建指引和权限边界由 CLI discovery 的 ~Change 创建前的短提示澄清交互~ 定义。
+
+*** Scenario: 创建并校验变更
+- *WHEN* 用户先执行 ~tspec change new <name>~，确认需求已澄清后再执行 ~tspec change new <name> --clarified~ 并写入必需与按需工件
+- *THEN* 默认调用不写盘，~--clarified~ 调用写入变更元数据，并生成所选制品
+- *AND* 用户编写制品后可用 ~tspec change validate <name> --strict~ 校验；失败时报告带文件路径与行号的诊断，不推进任务或归档
+
+*** Scenario: 生成真实模板
+- *GIVEN* 用户执行 ~tspec change new demo --clarified --schema spec-driven-org --artifacts proposal,specs,design,tasks~
+- *WHEN* 命令完成创建
+- *THEN* 变更目录包含从目标 schema 解析到的 ~proposal.org~、可编辑 ~specs/<capability>/spec.org~ 骨架、~design.org~ 与 ~tasks.org~
+- *AND* 文件扩展名与目标 schema artifact 格式一致，占位说明可编辑，未预填完成状态或验收证据
+- *AND* Windows、macOS 与 Linux 均按目标 schema 解析模板，将制品写入同一变更目录下的对应相对位置
+
+*** Scenario: 已存在 artifact 或模板缺失时拒绝
+- *WHEN* 请求生成的 artifact 已存在，或目标 schema 缺少必需模板，或 artifact 列表包含未知项
+- *THEN* 命令以非零状态退出，保留已有文件，清理本次创建的半成品，并输出可操作诊断
+
+*** Scenario: 创建失败不留下半成品
+- *GIVEN* 目标 Change 名已存在于当前或历史目录、名称含路径分隔符，或指定了未知 schema
+- *WHEN* 用户执行 ~tspec change new <name> --clarified~
+- *THEN* 命令以非零状态退出并报告对应错误，不创建第二个目录，不改写已有 Change 元数据

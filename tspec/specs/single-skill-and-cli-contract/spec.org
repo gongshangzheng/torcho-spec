@@ -209,3 +209,68 @@
 *** Scenario: JSON 默认精简字段
 - *WHEN* 用户执行 ~tspec instructions proposal --change <name> --json~
 - *THEN* JSON 只含 ~key~ 与 ~description~，不含查询路径、规则或模板全文
+
+** Requirement: 标准 Change 创建入口的发现与参数
+
+~tspec~ skill 与 Change 域帮助 SHALL 指向 ~tspec change new~。实际创建的示例 SHALL 使用 ~--clarified~，并提供 ~--artifacts~ 模板选择示例。创建命令 SHALL 接受描述、目标、schema、JSON 与根作用域选项。旧顶层 ~new~ 组 SHALL 按未知命令拒绝。
+
+*** Scenario: skill 指引迁移后的创建入口
+- *GIVEN* 用户需要一个标准 Change 且 ~skills/tspec/SKILL.md~ 已更新
+- *WHEN* agent 按 skill 创建 Change
+- *THEN* skill 指引使用 ~tspec change new <name> --clarified~ 创建变更，并在需要生成全部标准制品时使用 ~--artifacts proposal,specs,design,tasks~
+- *AND* 生成的 ~skills/tspec/SKILL.md~ 与 ~.agents/skills/tspec/SKILL.md~ 均不出现旧顶层入口示例
+
+*** Scenario: Change 组帮助展示常用入口
+- *WHEN* 用户执行 ~tspec change --help~
+- *THEN* 帮助列出 ~new~，并区分标准创建与 ~quick~ 轻量路径；其他入口按当前命令定义展示
+
+*** Scenario: 旧顶层入口按未知命令拒绝
+- *GIVEN* CLI 已移除顶层 ~new~ 组
+- *WHEN* 用户执行 ~tspec new change demo~ 或 ~tspec new --help~
+- *THEN* 命令以非零状态退出并报告未知命令，不创建目录或元数据
+
+*** Scenario: 根作用域与参数保留
+- *WHEN* 用户执行 ~tspec change new demo --clarified --schema spec-driven-org --goal "示例目标" --store demo-store -C <dir> --json~
+- *THEN* 命令接受 ~--description <org>~、~--goal <org>~、~--schema~、~--artifacts~、~--json~、~--store~ 与 ~-C/--cwd~，并把根解析与创建结果写入所选目录
+
+** Requirement: 轻量 Change 入口的发现与边界指引
+
+~tspec~ 的工作流指引 SHALL 提供 ~tspec change quick~ 作为轻量入口，说明 ~--spec~、~--fsm~ 与 ~--apply~ 的适用范围，并指向 Change 生命周期中定义的工作区和 FSM 状态节点边界。叶命令帮助 SHALL 展示已支持的选项。
+
+*** Scenario: skill 指引已实现的 quick 入口
+- *GIVEN* 用户需要一个轻量 Change 且 ~skills/tspec/SKILL.md~ 已更新
+- *WHEN* agent 按 skill 创建轻量 Change
+- *THEN* 指引使用 ~tspec change quick <name>~ 创建轻量变更，并说明 ~--apply~ 仅用于已有的规划态轻量变更
+
+*** Scenario: quick 帮助列出已实现选项
+- *WHEN* 用户执行 ~tspec change quick --help~
+- *THEN* 帮助列出 ~--summary <org>~、~--spec~、~--fsm~、~--apply~、~--json~、~--store~，不列出 ~--add-req~ 或 ~--remove-req~
+
+** Requirement: quick 命令的 JSON 成功与失败形状
+
+~tspec change quick --json~ SHALL 在标准输出返回单个 JSON 文档，包含 ~change~、~artifacts~、~skipSpecs~、~applied~、~sync~、~archive~ 与 ~root~。成功时 ~change~ SHALL 包含 ~id~、~path~、~metadataPath~、~schema~ 与 ~quick: true~。失败时 SHALL 以非零状态退出，包含至少一项有稳定错误码的 ~status~ 诊断，并返回 ~applied: false~、~sync: null~ 与 ~archive: null~。解析错误 SHALL 保持相同字段形状。
+
+*** Scenario: 创建成功输出单个 JSON 文档
+- *WHEN* 用户执行 ~tspec change quick docs-fix --summary "更新文档" --json~
+- *THEN* 标准输出为单个 JSON 文档，包含 ~change.quick: true~、~skipSpecs: true~、~applied: false~、~sync: null~、~archive: null~ 与非空的 ~artifacts~ 与 ~root~
+
+*** Scenario: 边界拒绝输出错误 JSON 且零副作用
+- *GIVEN* 当前工作区有未暂存或已暂存的 ~src/~ 改动或 FSM 状态节点增删
+- *WHEN* 用户执行 ~tspec change quick <name> --apply --json~
+- *THEN* 标准输出只有一个 JSON 文档，~applied~ 为 ~false~、~sync~ 与 ~archive~ 为 ~null~，~status[0].code~ 为 ~quick_boundary_violation~ 且消息包含违规路径或状态节点；命令非零退出且全局规格、FSM 和归档目录保持不变
+- *AND* 诊断提示改用标准 Change
+
+*** Scenario: 应用成功输出同步与归档汇总
+- *GIVEN* 已存在且通过校验的 quick change
+- *WHEN* 用户执行 ~tspec change quick <name> --apply --json~
+- *THEN* 标准输出为单个 JSON 文档，包含 ~applied: true~、~archive~ 对象与非空或跳过的 ~sync~ 字段；命令退出码为 0，且变更已移入归档目录
+
+*** Scenario: quick 解析阶段错误也输出 quick 失败 JSON
+- *GIVEN* 用户执行缺少名称或带未知选项的 ~tspec change quick --json~ 调用
+- *WHEN* Commander 在命令动作执行前报告解析错误
+- *THEN* 只有 quick 命令输出包含空 ~change~、空 ~artifacts~、~skipSpecs: false~、~applied: false~、~sync: null~、~archive: null~、~root: null~ 与 ~status~ 的单个 JSON 文档，其它命令保持仅 ~status~ 数组
+
+*** Scenario: 按失败阶段返回稳定诊断
+- *WHEN* 创建遇到重名、参数非法或创建失败，或应用遇到缺失变更、非 quick 变更或不允许的状态
+- *THEN* 分别用 ~quick_change_exists~、~quick_invalid_argument~、~quick_create_failed~、~quick_change_not_found~ 或 ~quick_change_not_quick~ 报告对应失败
+- *AND* 校验、FSM 校验、同步和归档失败分别使用 ~quick_validation_failed~、~quick_fsm_validation_failed~、~quick_sync_failed~ 与 ~quick_archive_failed~

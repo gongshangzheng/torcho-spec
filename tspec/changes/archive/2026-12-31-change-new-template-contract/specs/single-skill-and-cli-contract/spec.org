@@ -1,0 +1,26 @@
+#+TITLE: single-skill-and-cli-contract Specification Delta
+
+* ADDED Requirements
+
+** Requirement: 标准 Change 创建入口的发现与参数
+
+~tspec~ skill 与 Change 域帮助 SHALL 指向 ~tspec change new~。实际创建的示例 SHALL 使用 ~--clarified~，并提供 ~--artifacts~ 模板选择示例。创建命令 SHALL 接受描述、目标、schema、JSON 与根作用域选项。旧顶层 ~new~ 组 SHALL 按未知命令拒绝。
+
+*** Scenario: skill 指引迁移后的创建入口
+- *GIVEN* 用户需要一个标准 Change 且 ~skills/tspec/SKILL.md~ 已更新
+- *WHEN* agent 按 skill 创建 Change
+- *THEN* skill 指引使用 ~tspec change new <name> --clarified~ 创建变更，并在需要生成全部标准制品时使用 ~--artifacts proposal,specs,design,tasks~
+- *AND* 生成的 ~skills/tspec/SKILL.md~ 与 ~.agents/skills/tspec/SKILL.md~ 均不出现旧顶层入口示例
+
+*** Scenario: Change 组帮助展示常用入口
+- *WHEN* 用户执行 ~tspec change --help~
+- *THEN* 帮助列出 ~new~，并区分标准创建与 ~quick~ 轻量路径；其他入口按当前命令定义展示
+
+*** Scenario: 旧顶层入口按未知命令拒绝
+- *GIVEN* CLI 已移除顶层 ~new~ 组
+- *WHEN* 用户执行 ~tspec new change demo~ 或 ~tspec new --help~
+- *THEN* 命令以非零状态退出并报告未知命令，不创建目录或元数据
+
+*** Scenario: 根作用域与参数保留
+- *WHEN* 用户执行 ~tspec change new demo --clarified --schema spec-driven-org --goal "示例目标" --store demo-store -C <dir> --json~
+- *THEN* 命令接受 ~--description <org>~、~--goal <org>~、~--schema~、~--artifacts~、~--json~、~--store~ 与 ~-C/--cwd~，并把根解析与创建结果写入所选目录
