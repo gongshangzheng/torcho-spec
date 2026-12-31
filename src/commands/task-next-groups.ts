@@ -25,7 +25,12 @@ import { parseOrgTasksDocument, type OrgTasksDocument } from '../core/parsers/or
 import { assertDispatchPriorities } from '../core/parsers/org-task-priority.js';
 import { resolveRootForCommand, toRootOutput } from '../core/root-selection.js';
 import { getAvailableChanges } from './workflow/shared.js';
-import { selectTaskNextCandidates } from './task-next-candidates.js';
+import {
+  findTaskNextFileOverlapWarnings,
+  selectTaskNextCandidates,
+  type TaskNextFileClaim,
+  type TaskNextFileOverlapWarning,
+} from './task-next-candidates.js';
 
 export interface VisibleTaskNextChange {
   doc: OrgTasksDocument;
@@ -37,6 +42,7 @@ export interface VisibleTaskNextChange {
 interface TaskNextGroup {
   change: string;
   tasks: ReturnType<typeof selectTaskNextCandidates>;
+  warnings?: TaskNextFileOverlapWarning[];
   state?: 'blocked';
   reason?: 'decision_pending';
   pendingDecisions?: PendingDecisionSummary[];
@@ -49,6 +55,7 @@ export async function selectTaskNextGroups(
   requestedChanges?: readonly string[]
 ): Promise<TaskNextGroup[]> {
   const groups: TaskNextGroup[] = [];
+  const startableFileClaims: TaskNextFileClaim[] = [];
   for (const change of requestedChanges ?? [...visibleChanges].sort()) {
     const entry = snapshot.bySlug.get(change);
     if (!visibleChanges.has(change) || !entry || entry.state !== 'active') continue;
@@ -61,6 +68,20 @@ export async function selectTaskNextGroups(
       const { doc, visibleTaskIds, execution, pendingDecisions: loadedPending } =
         await loadChange(entry);
       tasks = selectTaskNextCandidates(doc, visibleTaskIds, execution);
+      const tasksByHandle = new Map(
+        doc.tasks.flatMap(({ task }) =>
+          task.handle ? [[task.handle, task] as const] : []
+        )
+      );
+      for (const { task } of tasks) {
+        const sourceTask = tasksByHandle.get(task);
+        if (!sourceTask) continue;
+        startableFileClaims.push({
+          change,
+          task,
+          ...(sourceTask.files ? { files: sourceTask.files } : {}),
+        });
+      }
       if (loadedPending && loadedPending.length > 0) {
         pendingDecisions = loadedPending;
       }
@@ -79,7 +100,36 @@ export async function selectTaskNextGroups(
       });
     }
   }
-  return groups;
+  const warnings = findTaskNextFileOverlapWarnings(startableFileClaims);
+  if (warnings.length === 0) return groups;
+  const warningsByTask = new Map<string, TaskNextFileOverlapWarning[]>();
+  for (const warning of warnings) {
+    for (const reference of warning.tasks) {
+      const key = `${reference.change}\u0000${reference.task}`;
+      const entries = warningsByTask.get(key);
+      if (entries) entries.push(warning);
+      else warningsByTask.set(key, [warning]);
+    }
+  }
+  return groups.map((group) => {
+    const groupWarnings: TaskNextFileOverlapWarning[] = [];
+    for (const { task } of group.tasks) {
+      const entries = warningsByTask.get(`${group.change}\u0000${task}`) ?? [];
+      for (const warning of entries) {
+        if (!groupWarnings.includes(warning)) groupWarnings.push(warning);
+      }
+    }
+    return groupWarnings.length > 0 ? { ...group, warnings: groupWarnings } : group;
+  });
+}
+
+function describeTaskNextFileOverlap(warning: TaskNextFileOverlapWarning): string {
+  const [first, second] = warning.tasks;
+  const taskList =
+    first.change === second.change
+      ? `${first.task} and ${second.task} in change ${first.change}`
+      : `${first.task} in change ${first.change} and ${second.task} in change ${second.change}`;
+  return `Warning: startable tasks ${taskList} overlap on :FILES: ${warning.files.join(', ')}; both remain startable.`;
 }
 
 export async function taskNextGroupsCommand(
@@ -174,16 +224,18 @@ export async function taskNextGroupsCommand(
     );
     return;
   }
-  const blocks = groups.map(({ change, tasks, pendingDecisions }) => {
+  const blocks = groups.map(({ change, tasks, pendingDecisions, warnings }) => {
     const width = Math.max(4, ...tasks.map(({ task }) => task.length));
     const pendingLines = (pendingDecisions ?? []).map((summary) => {
       const queueSuffix = summary.needs_you_id ? ` needs_you_id=${summary.needs_you_id}` : '';
       return `Pending decision: ${summary.node_id} (${summary.title}) [${summary.blocker_source}, decider=${summary.decider}, status=${summary.decider_status}${queueSuffix}]`;
     });
+    const warningLines = (warnings ?? []).map(describeTaskNextFileOverlap);
     return [
       `CHANGE ${change}`,
       `${'TASK'.padEnd(width)}  TITLE`,
       ...(tasks.length ? tasks.map(({ task, title }) => `${task.padEnd(width)}  ${title}`) : ['No startable tasks']),
+      ...warningLines,
       ...pendingLines,
     ].join('\n');
   });
