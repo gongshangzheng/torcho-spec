@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { selectTaskNextCandidates } from '../../src/commands/task-next-candidates.js';
+import {
+  findTaskNextFileOverlapWarnings,
+  selectTaskNextCandidates,
+} from '../../src/commands/task-next-candidates.js';
 import { OrgTaskPriorityError } from '../../src/core/parsers/org-task-priority.js';
 import { parseOrgTasksDocument } from '../../src/core/parsers/org-tasks.js';
 
@@ -13,6 +16,58 @@ const content = [
 ].join('\n');
 
 describe('read-only task candidates', () => {
+  it('warns about exact shared file claims without treating exclusions or another platform spelling as overlaps', () => {
+    expect(
+      findTaskNextFileOverlapWarnings(
+        [
+          { change: 'alpha', task: 'one', files: ['src/shared.ts', 'src/one.ts'] },
+          {
+            change: 'alpha',
+            task: 'two',
+            files: ['src/shared.ts', '!src/two.ts'],
+          },
+          { change: 'alpha', task: 'three', files: ['!src/shared.ts'] },
+          { change: 'beta', task: 'four', files: ['src/SHARED.ts'] },
+        ],
+        'darwin'
+      )
+    ).toEqual([
+      {
+        code: 'files_overlap',
+        files: ['src/shared.ts'],
+        tasks: [
+          { change: 'alpha', task: 'one' },
+          { change: 'alpha', task: 'two' },
+        ],
+      },
+      {
+        code: 'files_overlap',
+        files: ['src/shared.ts'],
+        tasks: [
+          { change: 'alpha', task: 'one' },
+          { change: 'beta', task: 'four' },
+        ],
+      },
+      {
+        code: 'files_overlap',
+        files: ['src/shared.ts'],
+        tasks: [
+          { change: 'alpha', task: 'two' },
+          { change: 'beta', task: 'four' },
+        ],
+      },
+    ]);
+    expect(
+      findTaskNextFileOverlapWarnings(
+        [
+          { change: 'alpha', task: 'one', files: ['src/shared.ts'] },
+          { change: 'beta', task: 'four', files: ['src/SHARED.ts'] },
+        ],
+        'linux'
+      )
+    ).toEqual([]);
+  });
+
   it('projects only newly startable leaves with their existing handles', () => {
     const doc = parseOrgTasksDocument(content, 'tasks.org');
     expect(selectTaskNextCandidates(doc, new Set(['ready']))).toEqual([{ task: 'shared', title: 'Ready' }]);

@@ -206,6 +206,81 @@ it('appends the dependency hint once only when startable tasks are listed', asyn
   });
 });
 
+it('keeps overlapping startable tasks and reports file overlap warnings without changing exit status', async () => {
+  await withPlanningRoot(async (cwd, changes) => {
+    const alpha = [
+      '* TODO Alpha One', ':PROPERTIES:', ':ID: alpha-one', ':HANDLE: alpha-one',
+      ':FILES: src/shared.ts', ':END:',
+      '* TODO Alpha Two', ':PROPERTIES:', ':ID: alpha-two', ':HANDLE: alpha-two',
+      ':FILES: src/shared.ts', ':END:',
+      '* TODO Alpha Disjoint', ':PROPERTIES:', ':ID: alpha-disjoint', ':HANDLE: alpha-disjoint',
+      ':FILES: src/alpha-only.ts', ':END:',
+      '* TODO Alpha Blocked', ':PROPERTIES:', ':ID: alpha-blocked', ':HANDLE: alpha-blocked',
+      ':FILES: src/shared.ts', ':DEPENDS_ON: id:missing', ':END:', '',
+    ].join('\n');
+    await writeChange(changes, 'alpha', 1, alpha);
+    await writeChange(changes, 'beta', 2, [
+      '* TODO Beta One', ':PROPERTIES:', ':ID: beta-one', ':HANDLE: beta-one',
+      ':FILES: src/shared.ts', ':END:', '',
+    ].join('\n'));
+
+    const alphaPath = path.join(changes, 'alpha', 'tasks.org');
+    const betaPath = path.join(changes, 'beta', 'tasks.org');
+    const alphaBefore = await fs.readFile(alphaPath);
+    const betaBefore = await fs.readFile(betaPath);
+    const json = await runCLI(['task', 'next', '--json'], { cwd });
+    expect(json.exitCode, json.stderr + json.stdout).toBe(0);
+    const payload = JSON.parse(json.stdout);
+    expect(payload.groups[0].tasks).toEqual([
+      { task: 'alpha-one', title: 'Alpha One' },
+      { task: 'alpha-two', title: 'Alpha Two' },
+      { task: 'alpha-disjoint', title: 'Alpha Disjoint' },
+    ]);
+    expect(payload.groups[1].tasks).toEqual([
+      { task: 'beta-one', title: 'Beta One' },
+    ]);
+    expect(payload.groups[0].warnings).toEqual([
+      {
+        code: 'files_overlap',
+        files: ['src/shared.ts'],
+        tasks: [
+          { change: 'alpha', task: 'alpha-one' },
+          { change: 'alpha', task: 'alpha-two' },
+        ],
+      },
+      {
+        code: 'files_overlap',
+        files: ['src/shared.ts'],
+        tasks: [
+          { change: 'alpha', task: 'alpha-one' },
+          { change: 'beta', task: 'beta-one' },
+        ],
+      },
+      {
+        code: 'files_overlap',
+        files: ['src/shared.ts'],
+        tasks: [
+          { change: 'alpha', task: 'alpha-two' },
+          { change: 'beta', task: 'beta-one' },
+        ],
+      },
+    ]);
+    expect(payload.groups[1].warnings).toHaveLength(2);
+
+    const text = await runCLI(['task', 'next'], { cwd });
+    expect(text.exitCode, text.stderr + text.stdout).toBe(0);
+    expect(text.stdout).toContain(
+      'Warning: startable tasks alpha-one and alpha-two in change alpha overlap on :FILES: src/shared.ts; both remain startable.'
+    );
+    expect(text.stdout).toContain(
+      'Warning: startable tasks alpha-one in change alpha and beta-one in change beta overlap on :FILES: src/shared.ts; both remain startable.'
+    );
+    expect(text.stdout.trimEnd().split('\n').at(-1)).toBe(NEXT_START_HINT);
+    expect(Buffer.compare(await fs.readFile(alphaPath), alphaBefore)).toBe(0);
+    expect(Buffer.compare(await fs.readFile(betaPath), betaBefore)).toBe(0);
+  });
+});
+
 it('refuses to guess a sole active Change and prints a --change <name> repair hint', async () => {
   await withPlanningRoot(async (cwd, changes) => {
     await writeChange(changes, 'only-active', 1, heading('TODO Ready leaf', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'ready-leaf'));
