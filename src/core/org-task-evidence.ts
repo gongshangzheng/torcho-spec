@@ -521,7 +521,8 @@ export function validateOrgTaskGateEvidence(input: {
 export type OrgTaskAcceptanceErrorCode =
   | 'missing_driver'
   | 'missing_recorder'
-  | 'recorder_matches_driver';
+  | 'recorder_matches_driver'
+  | 'unsettled_criteria';
 
 export class OrgTaskAcceptanceError extends Error {
   readonly code: OrgTaskAcceptanceErrorCode;
@@ -602,8 +603,9 @@ export function assertOrgTaskWorkflowDone(task: OrgTask, guardedTasks: readonly 
   }
   const criterionVerdicts = evaluateOrgTaskCriterionVerdicts(task);
   if (criterionVerdicts.enforced && criterionVerdicts.status !== 'verified_pass') {
-    throw new Error(
-      `Task has unsettled criterion verdicts (missing: ${criterionVerdicts.missingIds.join(', ') || 'none'}; stale: ${criterionVerdicts.staleIds.join(', ') || 'none'}; failed: ${criterionVerdicts.failedIds.join(', ') || 'none'}).`
+    throw new OrgTaskAcceptanceError(
+      `Task has unsettled criterion verdicts (missing: ${criterionVerdicts.missingIds.join(', ') || 'none'}; stale: ${criterionVerdicts.staleIds.join(', ') || 'none'}; failed: ${criterionVerdicts.failedIds.join(', ') || 'none'}).`,
+      'unsettled_criteria'
     );
   }
   const evidence = evaluateOrgTaskEvidence(task);

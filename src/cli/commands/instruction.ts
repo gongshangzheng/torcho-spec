@@ -16,9 +16,9 @@ export function registerInstructionCommand(
 ): void {
   program
     .command('instruction [id]')
-    .description('Read a semantic instruction page or list registered instruction IDs')
-    .option('--list', 'List registered instructions')
-    .option('--prefix <prefix>', 'Filter instructions by dotted ID prefix')
+    .description('Read an instruction page or list direct children')
+    .option('--list', 'List direct children of the instruction ID')
+    .option('--prefix <prefix>', 'Select a dotted directory or filter file paths')
     .option('--files', 'List relative instruction file paths')
     .option('--content', 'Print the full Markdown body instead of the summary')
     .option('--json', 'Output as JSON')

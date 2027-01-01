@@ -1,19 +1,19 @@
 ---
 description: Submit, verify, accept, reject, evidence, reopen, cancel, and ready-check workflow-v1 tasks.
 ---
-Only leaf tasks execute. Their normal delivery path is `TODO -> DOING -> VERIFY -> DONE`.
+Only leaf tasks execute. Their delivery path is `TODO -> DOING -> VERIFY -> DONE`. `VERIFY` means pending independent acceptance; downstream dependencies remain blocked.
 
 Start work with `tspec task next --start --change <name> --json` and follow the reported role contract. When implementation and checks finish, record them with `tspec task submit <id> --change <name>`. Submission moves the leaf to `VERIFY`; `:DRIVER:` must be present.
 
-A Core-bound independent recorder whose identity differs from the task `:DRIVER:` closes a passing leaf with:
+Independent reviewers check the implementation, matching Spec scenarios, and Criterion evidence. In the standalone CLI, an independent reviewer supplies a recorder ID different from the task `:DRIVER:`:
 
-`tspec task accept <id> --change <name>`
+`tspec task accept <id> --change <name> --recorder <id>`
 
 Acceptance appends a `CRITERIA_SHA256`-bound pass record in the same write and moves the leaf to `DONE`. A failing review uses:
 
-`tspec task reject <id> --change <name> --reason "<why>"`
+`tspec task reject <id> --change <name> --criterion <slug> --reason "<why>" --recorder <id>`
 
-Rejection returns the leaf to `DOING` and appends a fail record that invalidates older pass records.
+Rejection returns the leaf to `DOING` and appends a fail record that invalidates older pass records. For a task with only a prose Criteria block, omit `--criterion`.
 
 Record standalone evidence with:
 
@@ -21,7 +21,7 @@ Record standalone evidence with:
 
 Use `tspec task reopen <id> --change <name> --reason "<why>"` to return a completed leaf to `TODO` for rework while preserving history; add `--continue` when prerequisites remain satisfied and the leaf should return directly to `DOING`. Use `tspec task cancel <id> --change <name> --reason "<why>"` to close an unfinished leaf without claiming delivery. Aborting ends an executing leaf without delivery.
 
-Do not mark a task `DONE` by hand. A leaf reaches `DONE` through independent acceptance with a recorder distinct from its `:DRIVER:`; `torcho-core` enforces that boundary. Do not submit a task whose prerequisites remain unfinished or that needs splitting.
+Executors submit their own work and must never mark it `DONE` or call `accept` or `reject`. The standalone CLI checks the recorder ID against `:DRIVER:`. Runtime authentication and enforcement of reviewer independence belong to `torcho-core`.
 
 Inspect Criteria and Evidence directly with `tspec task list <id> --change <name> --sections criteria,evidences`, then expand entries with `tspec task show <id> --change <name> --criterion <slug,...>` or `--evidence <slug,...>`.
 

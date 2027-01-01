@@ -9,67 +9,17 @@ metadata:
   version: "1.0"
 ---
 
-Use the `tspec` CLI as the single source of truth for change workflow state.
+Use `tspec` for offline specifications, Changes, Org tasks, FSMs, and local decision records. Runtime dispatch and execution authorization belong to `torcho-core`.
 
-## Triggers
+## Discovery
 
-Use this skill whenever the user asks to start, inspect, revise, execute, validate, resolve a pending decision for, or archive a `tspec` change, or asks what to do next in a `tspec` project.
+- Start with `tspec --help`, then `tspec <scope> --help` and the command's `--help`.
+- Browse one level with `tspec instruction --list`. Query an ID for its description or use `--content` to read that page.
+- Before creating a Change, read `tspec instruction clarify --content`. Apply baseline spec and FSM updates through a Change; see `tspec instruction proposal --content`.
+- Inspect Change artifacts with `tspec change show <name> --artifacts` and tasks with `tspec task tree --change <name>`. Use stable task handles and pass `--change` explicitly.
 
-## CLI Entry Points
+## Boundaries
 
-- `tspec change list [--state <planning|active|aborted|completed|cancelled>] --json` — list changes (filter by exact lifecycle state; counts stay invariant)
-- `tspec change new "<name>"` — print clarification prompt; add `--clarified` to create (and `--artifacts proposal,specs,design,tasks` to generate schema templates)
-- `tspec change init "<name>" <artifact...>` — scaffold official artifact templates into an existing change; refuses to overwrite existing files
-- `tspec change show "<name>" --artifacts --json` — inspect artifact status and next step
-- `tspec instruction [id] [--list] [--prefix <p>] [--files] [--content] --json` — pure semantic lookup over `instructions/*.md`; read a page body with `--content`
-- `tspec change show "<name>" --artifact <artifact-id> --detail <key> --json` — read one artifact field; valid keys include `instruction`, `syntaxHint`, `template`, `context`, `rules`, and `resolvedOutputPath`
-- Before creating a missing artifact, read its `instruction` and `template` details and scaffold the official template with `tspec change init`; for `design.org`, keep `* Context`, `* Architecture & Module Breakdown`, `* Approach`, and `* Risks & Boundaries`.
-- `tspec change show "<slug...>" [--actions] [--artifacts|--artifact <id,...>] --json` — state, leaf progress, startable count, visible upstream dependencies, and task issues; read proposal or artifact source text with READ
-- `tspec change activate|abort|reopen <slug> --json` — transition change lifecycle (`planning -> active`, `active -> aborted`, `aborted -> active`)
-- `tspec change cancel <slug...> --json` — cancel `planning` or `aborted` changes and archive them without publishing specs or FSMs
-- `tspec change dependency list|add|remove|set <slug> [dep...] [--clear] --json` — inspect or atomically update change-level `depends_on` links
-- `tspec spec show "<spec-id>" --json` — requirement catalog; add `--req <name>` for one requirement and its scenarios
-- `tspec spec diff <capability> --change "<slug>" --json` — diff one capability between a change delta spec and the main spec without modifying files
-- `tspec fsm list --json` / `tspec fsm show <slug> [--state <id>] [--event <name>] --json` — slug, lifecycle, states and counts; expand matching transitions with `--state` or `--event`, and add `--change <id>` to either command to read only that change
-- `tspec task tree [id] [--depth <n>] --change "<name>" --json` — task tree with short handles and short IDs; default depth 1 lists top-level tasks, `--depth` expands layers, and `--identity-ids`, `--hierarchy`, `--dispatch` add named fields
-- `tspec task list <handle|short-id> --change "<name>" --sections criteria,evidences --json` — list direct Criteria or Evidences entry titles and short slugs (selector-less global `task list` is rejected)
-- `tspec task next --change "<name>" --json` — next leaf task using short handles and short IDs
-- `tspec task show <handle|short-id> --change "<name>" --json` — one task by handle, short ID, or `id:<uuid>`; `--sections` selects body parts, or `--criterion <slug,...>` / `--evidence <slug,...>` expands selected entry bodies (mutually exclusive with `--sections`)
-- `tspec task create --change "<name>" --input <json>|--input-file <path> --json` — atomically create one or more Org tasks from JSON (mutually exclusive with single-item flags)
-- `tspec task criterion add|edit <handle|short-id> --change "<name>" ...` — manage stable Criterion entries (`--verifier script:<path>|intelligence`, optional single-line JSON `--input` for `script:`); see `tspec instruction task.criterion.script --content` for the script protocol
-- `tspec spec list --json` / `tspec spec search <query> --json` — list specs or search symbols and error codes
-- `tspec decide <slug> --change "<name>" --reason "<why>"` — resolve a pending decision node
-- `tspec change validate "<name>" --strict` — validate a change
-- `tspec spec validate "<spec-id>" --strict` — validate a spec
-
-## Routing: All Baseline Changes Go Through Changes
-
-All changes to global `tspec/specs/` and `tspec/fsms/*.mmd` go through a Change; never edit baseline specs or baseline FSMs directly. For lightweight spec or FSM-transition changes use `tspec change quick <name> [--summary <org>] [--spec <cap>] [--fsm <slug>[=<terminating|persistent>]]` to scaffold a minimal `proposal.org` plus optional delta/FSM skeletons and `quick: true` metadata (`skip_specs: true` when `--spec` is omitted); a baseline FSM uses `<slug>` and preserves its lifecycle, while a new FSM requires `=<terminating|persistent>`. `tspec change quick <name> --apply` works only on an existing quick change: it compares current uncommitted workspace changes (staged, unstaged, and untracked non-ignored files), rejects edits under `src/`, `schemas/`, `skills/`, `bin/`, `packages/`, `package.json`, or `pnpm-lock.yaml` and any FSM state-node addition or removal, validates strictly, then runs non-interactive sync/archive (skipping sync when there are no delta specs). Committed-only changes are ignored by the boundary guard; move protected edits or FSM state-node changes to a standard Change with independent verifier acceptance.
-
-**Human review (`spec-driven-org`)**
-- Opt in with `review_contract: true` in `.tspec.yaml`; then Proposal fills `Intent`, `Scope`, `Permissions Requested`, `Acceptance`, and `requirement_refs` cites confirmed `tspec/requirements/requirements.org` IDs and versions. Design uses `Approach`; Spec uses `** Constraint:` plus review drawer properties. Ordinary Changes keep these optional. Read one rule, template, or context value with `tspec change show "<name>" --artifact <artifact-id> --detail <key> --json`.
-- Approved Spec scenarios and effective deltas govern execution; Proposal is background and confirmation is version-bound. Facts, checks, and `decisions.yaml` records never grant permission (`torcho-core` or a trusted channel checks it). Clarify before Change (dialogue is Agent guidance, not machine-enforced); one requirement may yield many Changes, without personal questionnaires (`MyConf` boundary).
-
-## Spec and Acceptance Evidence
-
-Specs state the behavioral contract (What). Criteria entries state only how to prove it (verification commands, checks, and matching spec scenario references) and never copy requirement prose. Before accepting, a verifier checks the implementation diff, the matching spec scenarios, and the independent verification evidence together. Body Org links in Criterion or Evidence text are read-only projections; they never act as acceptance gates or legacy bridge fields.
-
-## Optional Task Scope
-
-`:FILES:` on leaf tasks is optional. Serial single-worker tasks need no `:FILES:`; when parallel worktrees in one repository may collide, declare at most one coarse directory- or module-level range instead of enumerating individual files.
-
-## Task Dependencies
-
-Express cross-Change dependencies at the task level: put the other Change's ID or a specific Task UUID in `:DEPENDS_ON:` on the dependent task. This gates that task while independent sibling tasks remain startable.
-
-## Optional FSM
-
-Author the optional FSM (`fsms/<slug>.mmd`) with `%% tspec-fsm: mode=<full|delta> slug=<file-name> lifecycle=<terminating|persistent>` only when the change involves multi-state transitions, waiting/retry/cancel/reject lifecycles, guard conditions, or concurrent branches; skip it for pure config, copy, styling, or single-step CRUD.
-
-## Next / Decide Discipline
-
-- After every CLI step, read the single-line `next` field (JSON) or `Next:` line (text) and follow it; do not guess or skip workflow steps from static manuals.
-- Blocking states (pending decisions, authorization gaps, or active reverification blockers) take priority over normal progression; follow only the single next action reported by the CLI until the blocker clears.
-- When the CLI reports a pending decision node, pause immediately, ask the user using the listed question and finite semantic slug options, and wait for an explicit choice.
-- Resolve a pending decision only by running `tspec decide <slug> --change "<name>" --reason "<why>"` with a non-empty `--reason`, then follow the resumed `next` line.
-- Never silently pick a slug, fabricate a reason, or advance tasks while a decision is pending.
+- Follow the CLI's `next` field or `Next:` line. For a pending decision, pause immediately and ask the user to choose from the reported options before resolving it.
+- Executors submit to `VERIFY` and wait for independent acceptance. Never mark your own task `DONE`. Read `tspec instruction tasks.acceptance --content` for the workflow.
+- Read `tspec instruction specs.review --content` for human review and `tspec instruction fsm --content` for FSM authoring. Queries and role guidance do not grant permission.

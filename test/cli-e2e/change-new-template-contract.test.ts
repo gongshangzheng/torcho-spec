@@ -524,12 +524,11 @@ describe('tspec change new template contract e2e', () => {
       ['skills/tspec/SKILL.md', repoSkill],
       ['.agents/skills/tspec/SKILL.md', repoAgentsSkill],
     ] as const) {
-      expect(content, label).toContain('tspec change new "<name>"');
+      expect(content, label).toContain('tspec instruction clarify --content');
       expect(content, label).not.toContain('tspec new change');
       expect(content, label).not.toMatch(/`tspec new\b/);
     }
-    expect(repoSkill).toContain('--clarified');
-    expect(repoSkill).toContain('--artifacts proposal,specs,design,tasks');
+    expect(newHelp.stdout).toContain('--clarified');
 
     const installDir = path.join(rootDir, 'install-check');
     await fs.mkdir(installDir, { recursive: true });
@@ -538,15 +537,13 @@ describe('tspec change new template contract e2e', () => {
 
     const installedSkillPath = path.join(installDir, '.agents', 'skills', 'tspec', 'SKILL.md');
     const installedSkill = await fs.readFile(installedSkillPath, 'utf-8');
-    expect(installedSkill).toContain('tspec change new "<name>"');
-    expect(installedSkill).toContain('--clarified');
-    expect(installedSkill).toContain('--artifacts proposal,specs,design,tasks');
+    expect(installedSkill).toContain('tspec instruction clarify --content');
     expect(installedSkill).not.toContain('tspec new change');
 
     await fs.writeFile(installedSkillPath, `${installedSkill}\n<!-- stale -->\n`, 'utf-8');
     const refreshed = await runCLI(['update'], { cwd: installDir, env });
     expect(refreshed.exitCode, refreshed.stdout + refreshed.stderr).toBe(0);
     expect(await fs.readFile(installedSkillPath, 'utf-8')).not.toContain('<!-- stale -->');
-    expect(await fs.readFile(installedSkillPath, 'utf-8')).toContain('--artifacts proposal,specs,design,tasks');
+    expect(await fs.readFile(installedSkillPath, 'utf-8')).toContain('tspec instruction clarify --content');
   });
 });

@@ -18,7 +18,7 @@ const PURPOSE_PLACEHOLDER_PATTERN = /TBD - created by archiving change .*?\. Upd
 const REQUIREMENT_HEADER_PATTERN = /^###\s+Requirement:/gm;
 
 const DELTA_HEADING_PATTERN = /^\*\s+(?:ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\s*$/m;
-const ORG_REQUIREMENT_PATTERN = /^\*\*\s+Requirement:/gm;
+const ORG_REQUIREMENT_PATTERN = /^\*\*\s+(?:Requirement|Constraint):/gm;
 
 async function getSpecFiles(): Promise<string[]> {
   const entries = await fs.readdir(specsRoot, { withFileTypes: true });

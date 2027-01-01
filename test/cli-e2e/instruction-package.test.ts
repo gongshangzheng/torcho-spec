@@ -111,14 +111,17 @@ describe('packaged built-in Instruction pages', () => {
         {
           id: 'clarify',
           description: 'Confirm goal, scope, permissions, and acceptance criteria before creating a change.',
+          hasChildren: false,
         },
         {
           id: 'design',
           description: 'Write an optional design.org with Context, Architecture & Module Breakdown, Approach, and Risks & Boundaries.',
+          hasChildren: false,
         },
         {
           id: 'specs',
           description: 'Draft observable spec deltas using Requirements, Constraints, and Scenarios.',
+          hasChildren: true,
         },
       ])
     );

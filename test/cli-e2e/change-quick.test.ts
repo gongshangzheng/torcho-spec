@@ -822,11 +822,12 @@ The system SHALL provide a rolled-back demo response.
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
     const skillText = await fs.readFile(path.join(repoRoot, 'skills', 'tspec', 'SKILL.md'), 'utf-8');
     const schemaText = await fs.readFile(path.join(repoRoot, 'schemas', 'spec-driven-org', 'schema.yaml'), 'utf-8');
-    expect(skillText).toContain('tspec change quick <name> [--summary <org>]');
-    expect(skillText).toContain('--apply');
-    expect(skillText).toContain('src/');
-    expect(skillText).not.toContain('尚未实现');
-    expect(skillText).not.toMatch(/not yet implemented/i);
+    expect(skillText).toContain('tspec instruction proposal --content');
+    const guidance = await cli(project, ['instruction', 'proposal', '--content']);
+    expect(guidance.exitCode).toBe(0);
+    expect(guidance.stdout).toContain('tspec change quick <name> [--summary <org>]');
+    expect(guidance.stdout).toContain('--apply');
+    expect(guidance.stdout).toContain('src/');
     expect(schemaText).toContain('tspec change quick <name> [--summary <org>]');
     expect(schemaText).toContain('--apply');
     expect(schemaText).toContain('src/');

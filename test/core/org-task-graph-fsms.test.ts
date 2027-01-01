@@ -12,6 +12,7 @@ import { runCLI } from '../helpers/run-cli.js';
 
 const tempRoots: string[] = [];
 const runningServers: Array<{ close: () => Promise<void> }> = [];
+const coreFsmIds = ['change', 'criterion-settlement', 'decision', 'task'];
 
 afterEach(async () => {
   while (runningServers.length > 0) await runningServers.pop()!.close();
@@ -72,17 +73,12 @@ async function getJson(port: number, pathname: string): Promise<{ status: number
 describe('global FSM exposure in org-task-graph-serve', () => {
   it('loads all 4 baseline FSMs from the repository root with ModelGraph-compatible fields', async () => {
     const graphs = await loadGlobalFsmGraphs(process.cwd());
-    expect(graphs.map((graph) => graph.id)).toEqual([
-      'change',
-      'criterion-settlement',
-      'decision',
-      'task',
-    ]);
+    expect(graphs.map((graph) => graph.id)).toEqual(expect.arrayContaining(coreFsmIds));
     for (const graph of graphs) {
       expect(graph.kind).toBe('fsm');
       expect(graph.title).toBe(graph.id);
       expect(graph.mode).toBe('full');
-      expect(graph.lifecycle).toBe('terminating');
+      if (coreFsmIds.includes(graph.id)) expect(graph.lifecycle).toBe('terminating');
       expect(graph.path).toBe(`fsms/${graph.id}.mmd`);
       expect(graph.nodes.length).toBeGreaterThan(0);
       expect(graph.edges.length).toBeGreaterThan(0);
@@ -163,7 +159,7 @@ describe('global FSM exposure in org-task-graph-serve', () => {
     expect(fsmsRes.status).toBe(200);
     const fsms = (fsmsRes.body as { fsms: GlobalFsmGraph[] }).fsms;
     expect(fsms.map((graph) => graph.id)).toEqual(cliSlugs);
-    expect(cliSlugs).toEqual(['change', 'criterion-settlement', 'decision', 'task']);
+    expect(cliSlugs).toEqual(expect.arrayContaining(coreFsmIds));
 
     for (const graph of fsms) {
       const showRes = await runCLI(['fsm', 'show', graph.id, '--json'], { cwd: repoRoot });

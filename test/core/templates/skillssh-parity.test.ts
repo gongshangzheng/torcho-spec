@@ -73,16 +73,16 @@ describe('skills.sh distribution parity', () => {
   it('publishes one minimal skill that follows next, decision, and fsms/spec query instructions', () => {
     expect(getSkillTemplates().map(({ dirName }) => dirName)).toEqual(['tspec']);
     const content = readFileSync(join(repoRoot, SKILLS_DIR, 'tspec', 'SKILL.md'), 'utf8');
-    expect(content).toContain('tspec change new "<name>"');
-    expect(content).toContain('--clarified');
-    expect(content).toContain('--artifacts proposal,specs,design,tasks');
+    expect(content).toContain('tspec --help');
+    expect(content).toContain('tspec instruction --list');
+    expect(content).toContain('tspec instruction clarify --content');
     expect(content).not.toContain('tspec new change');
     expect(content).not.toMatch(/`tspec new\b/);
-    expect(content).toContain('single-line `next`');
-    expect(content).toContain('tspec decide <slug> --change "<name>" --reason "<why>"');
+    expect(content).toContain('`next` field or `Next:` line');
     expect(content).toContain('pause immediately');
-    expect(content).toContain('fsms/<slug>.mmd');
-    expect(content).toContain('tspec fsm list --json');
-    expect(content).toContain('tspec spec search <query> --json');
+    expect(content).toContain('tspec instruction fsm --content');
+    expect(content).toContain('tspec instruction specs.review --content');
+    expect(content).toContain('Never mark your own task `DONE`');
+    expect(content.length).toBeLessThan(1800);
   });
 });

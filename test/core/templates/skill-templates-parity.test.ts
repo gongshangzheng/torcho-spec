@@ -51,7 +51,7 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getOpsxExploreCommandTemplate: 'e30c21ac7429ab8d2eaec2694ee3cc247668782ed050f3eded682e57377bc4b5',
   getOpsxNewCommandTemplate: 'f8b56350148dc04b67fb719709fc34b5b92de5d8e0b034cbd6893065cd2276aa',
   getOpsxContinueCommandTemplate: '59eec48aa40bd0a7848821c9118d0686bf68bd4b098a1f11f93c9b7f67871e65',
-  getOpsxApplyCommandTemplate: '50636f5900c5ca79e8dacb4257af56adfbf6eb04f577b58004bef36afbc1fa12',
+  getOpsxApplyCommandTemplate: '6adf6a91edf80e7fc60bb0a8c5d87d6de4c722cc9a031d4136808da7f57fcea6',
   getOpsxFfCommandTemplate: '41f9932c1ccc152aca6d6046b67b470386ab7ec98b9fee9d1e68d4a708bf9a8c',
   getOpsxSyncCommandTemplate: '50841fb390876627cd228be82921c65b4f51dbe7e2f679db99d573a3622d7936',
   getOpsxArchiveCommandTemplate: 'ed5f703ca6b7aae48287cc18082ee018b8b65df487fe63ef70722789e71a8e52',
@@ -63,7 +63,7 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'tspec': 'a90343451a5bd3c06b8d85085484f9fb879fe069dd6f3f64a9cdf4bedd629dd2',
+  'tspec': '00d954fd94f70769f7580755f62999d3b2d57cbceed685d76f3cb189a5fff4e4',
 };
 
 const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [

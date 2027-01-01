@@ -1911,7 +1911,7 @@ artifacts:
       const applyJson = JSON.parse(applyWithRole.stdout);
       expect(applyJson.detail.key).toBe('roleContract');
       expect(applyJson.detail.value).toContain(
-        'Never run tspec task accept, reject, abort, reopen, or evidence; an independent acceptance role records the verdict.'
+        'Never mark your task DONE or run tspec task accept, reject, abort, reopen, or evidence.'
       );
       expect(applyJson).not.toHaveProperty('instruction');
       expect(applyJson).not.toHaveProperty('contextFiles');
@@ -2143,7 +2143,7 @@ operations:
     it('instructions command help shows description', async () => {
       const result = await runCLI(['instruction', '--help']);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('Read a semantic instruction page or list registered instruction IDs');
+      expect(result.stdout).toContain('Read an instruction page or list direct children');
     });
 
     it('schema templates command help shows description', async () => {

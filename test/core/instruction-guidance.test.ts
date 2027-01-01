@@ -11,7 +11,6 @@ import {
 } from '../../src/commands/task.js';
 import { TASK_START_RECOMMENDATION } from '../../src/core/org-authoring-guidance.js';
 import {
-  OUTPUT_BUDGET_LIMIT,
   countEnglishWhitespaceWords,
   countOutputBudgetUnits,
   findInstructionBudgetViolations,
@@ -230,16 +229,18 @@ describe('Instruction guidance registry', () => {
     }
     const violations = findInstructionBudgetViolations(entries);
     expect(violations.length).toBeGreaterThan(0);
-    const reminder = violations.find((violation) => violation.entry.key === 'task.submit')!;
-    const warning = formatInstructionBudgetWarning(reminder);
+    const reminder = entries.find((entry) => entry.key === 'task.submit')!;
+    expect(violations.map(({ entry }) => entry.key)).not.toContain(reminder.key);
+    expect(instructionBudgetText(reminder)).toBe(INDEPENDENT_ACCEPTANCE_REMINDER);
+    const [violation] = findInstructionBudgetViolations([reminder], 5);
+    const warning = formatInstructionBudgetWarning(violation);
 
     expect(warning).toContain('task.submit (tspec task submit)');
     expect(warning).toContain('src/commands/task.ts:269');
-    expect(warning).toContain(`${reminder.units} units`);
-    expect(warning).toContain(`${reminder.characters} characters`);
-    expect(warning).toContain(`${reminder.bytes} bytes`);
-    expect(warning).toContain(`budget ${OUTPUT_BUDGET_LIMIT}`);
+    expect(warning).toContain(`${violation.units} units`);
+    expect(warning).toContain(`${violation.characters} characters`);
+    expect(warning).toContain(`${violation.bytes} bytes`);
+    expect(warning).toContain('budget 5');
     expect(warning).toContain('no text was truncated');
-    expect(instructionBudgetText(reminder.entry)).toBe(INDEPENDENT_ACCEPTANCE_REMINDER);
   });
 });

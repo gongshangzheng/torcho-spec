@@ -566,7 +566,7 @@ describe('apply role contracts', () => {
     const executorContract = getRoleContract('executor');
     expect(executorContract).toContain('write only files inside the task scope');
     expect(executorContract).toContain('tspec task submit');
-    expect(executorContract).toContain('Never run tspec task accept, reject, abort, reopen, or evidence');
+    expect(executorContract).toContain('Never mark your task DONE or run tspec task accept, reject, abort, reopen, or evidence');
 
     const verifierContract = getRoleContract('verifier');
     expect(verifierContract).toContain('Read only');
@@ -635,7 +635,7 @@ describe('apply role contracts', () => {
     });
     expect(executor.roleContract).toContain('tspec task submit');
     expect(executor.roleContract).toContain(
-      'Never run tspec task accept, reject, abort, reopen, or evidence'
+      'Never mark your task DONE or run tspec task accept, reject, abort, reopen, or evidence'
     );
 
     for (const role of ['solo', 'planner', 'executor', 'verifier'] as const) {

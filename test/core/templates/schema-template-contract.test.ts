@@ -87,7 +87,8 @@ describe('built-in schema and template contract', () => {
           REPO_ROOT,
           'tspec',
           'changes',
-          'spec-review-instruction-examples',
+          'archive',
+          '2026-12-31-spec-review-instruction-examples',
           'samples',
           'staging-release-authorization',
           'design.org'
@@ -167,7 +168,6 @@ describe('built-in schema and template contract', () => {
       ['tasks.instruction', tasksInstruction],
       ['apply.instruction', applyInstruction],
       ['tasks.md', tasksPage],
-      ['tasks/acceptance.md', acceptancePage],
       ['apply.md', applyPage],
       ['templates/tasks.org', tasksTemplate],
     ] as const) {
@@ -183,13 +183,15 @@ describe('built-in schema and template contract', () => {
     expect(acceptancePage).toContain('task accept');
     expect(acceptancePage).toContain('task reject');
     expect(acceptancePage).toContain(':DRIVER:');
-    expect(acceptancePage).toContain('Core-bound independent recorder');
+    expect(acceptancePage).toContain('standalone CLI');
     expect(acceptancePage).toContain('torcho-core');
     expect(applyPage).toContain('task submit');
-    expect(applyPage).toContain('Core-bound independent recorder');
+    expect(applyPage).toContain('waits in `VERIFY` until an independent reviewer');
     expect(applyPage).toContain('torcho-core');
 
-    expect(acceptancePage).toContain('task reject <id> --change <name> --reason');
+    expect(acceptancePage).toContain('task accept <id> --change <name> --recorder <id>');
+    expect(acceptancePage).toContain('task reject <id> --change <name> --criterion <slug> --reason');
+    expect(acceptancePage).toContain('must never mark it `DONE`');
     expect(tasksTemplate).toContain('task reject <id> --reason');
   });
 

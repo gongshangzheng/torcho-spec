@@ -13,7 +13,7 @@ Use `tspec task tree [id] [--depth <n>] --change <name>` for the document tree (
 
 Manual `tspec task start <id> --change <name> --json` returns the same start guidance and a role-contract hint. Follow the same scope review and contract.
 
-Only leaf tasks execute and carry evidence; parent tasks derive delivery from descendants. Treat each Criterion as the verification method and matching Spec scenario, together with the implementation diff and independent evidence. When the implementation and checks finish, submit with `tspec task submit <id> --change <name>`. A Core-bound independent recorder accepts or rejects the leaf; follow `tspec instruction tasks.acceptance --content`.
+Only leaf tasks execute and carry evidence; parent tasks derive delivery from descendants. When implementation and Criterion checks finish, submit with `tspec task submit <id> --change <name>`. The leaf waits in `VERIFY` until an independent reviewer accepts or rejects it. Read `tspec instruction tasks.acceptance --content` for the workflow.
 
 Pause for re-confirmation or adjudication on version changes or permission gaps. Facts, checks, and `decisions.yaml` records never grant permission; `torcho-core` or a trusted channel owns execution authorization. Update Specs through the normal change workflow when behavior changes.
 

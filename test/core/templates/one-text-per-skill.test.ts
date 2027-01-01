@@ -8,7 +8,7 @@ describe('single tspec skill', () => {
     const selected = getSkillTemplates(['router']);
     expect(all.map(({ dirName }) => dirName)).toEqual(['tspec']);
     expect(selected).toEqual(all);
-    expect(generateSkillContent(selected[0].template, 'TEST')).toContain('tspec decide');
+    expect(generateSkillContent(selected[0].template, 'TEST')).toContain('tspec instruction --list');
   });
 
   it('returns no skill when the router is not selected', () => {

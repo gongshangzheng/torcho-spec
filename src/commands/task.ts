@@ -72,7 +72,6 @@ import { readTaskSubmitInputOption } from '../core/org-task-criterion-submission
 import {
   ORG_TASK_EVIDENCE_REPORT_MAX_CHARS,
   ORG_TASK_GATE_STAGES,
-  assertOrgTaskWorkflowDone,
   composeOrgTaskEvidenceReportBody,
   computeCriteriaSha256,
   isOrgTaskWritableEvidenceResult,
@@ -375,7 +374,7 @@ export interface TaskUnstartOptions extends TaskDirectMutationOptions {
 export type TaskReadyOptions = TaskDirectMutationOptions;
 
 export const INDEPENDENT_ACCEPTANCE_REMINDER =
-  'Independent acceptance reminder: a recorder other than the task :DRIVER: must verify the acceptance criteria with tspec task accept --recorder <name> or tspec task reject --reason "<why>" --recorder <name>; torcho-core enforces this at runtime.';
+  'An independent reviewer must decide the verdict. Read tspec instruction tasks.acceptance --content.';
 
 const sections = ['description', 'criteria', 'evidence', 'custom'] as const;
 const listSectionNames = ['criteria', 'evidences'] as const;
@@ -3082,15 +3081,6 @@ export async function taskAcceptCommand(
   taskId: string,
   options: TaskAcceptOptions
 ): Promise<void> {
-  if (!options.preview) {
-    const context = await resolveOrgTaskContext(options);
-    if (!context) return;
-    const { taskModel } = await readChangeTaskModel(context.changeDir, context.root.path);
-    const raw = await fs.readFile(context.sourcePath, 'utf-8');
-    const doc = parseOrgTasksDocument(raw, context.sourcePath, { expectedTaskModel: taskModel });
-    const target = resolveTaskStructureBySelector(doc, taskId);
-    assertOrgTaskWorkflowDone(target.task, resolveGuardedTasks(doc, target.task));
-  }
   try {
     await taskMutateCommand(
       {

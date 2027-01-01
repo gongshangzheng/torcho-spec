@@ -66,8 +66,8 @@ describe('the single tspec skill', { timeout: 60_000 }, () => {
   it('publishes only SKILL.md for tspec with next/decide discipline', () => {
     expect(filesIn(path.join(cliProjectRoot, 'skills', ROUTER))).toEqual(ROUTER_FILES);
     const skill = published('SKILL.md');
-    expect(skill).toContain('single-line `next`');
-    expect(skill).toContain('tspec decide <slug> --change "<name>" --reason "<why>"');
+    expect(skill).toContain('`next` field or `Next:` line');
+    expect(skill).toContain('ask the user to choose from the reported options');
   });
 
   describe('in a project', () => {

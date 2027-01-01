@@ -202,8 +202,8 @@ describe("a project's skills, installed through the skills package", { timeout: 
 
   it('states the next and decide discipline in the single tspec skill', () => {
     const text = published('tspec');
-    expect(text).toContain('single-line `next`');
-    expect(text).toContain('tspec decide <slug> --change "<name>" --reason "<why>"');
+    expect(text).toContain('`next` field or `Next:` line');
+    expect(text).toContain('ask the user to choose from the reported options');
   });
 
   it('leaves only tspec/ when the project moves to the global skills', async () => {

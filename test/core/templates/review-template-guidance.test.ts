@@ -153,25 +153,14 @@ describe('spec-driven-org human review template guidance', () => {
       expect(text).toContain('torcho-core');
     }
 
-    expect(getTspecSkillTemplate().instructions).toContain('Approach');
-    expect(getTspecSkillTemplate().instructions).toContain('Permissions Requested');
-    expect(getTspecSkillTemplate().instructions).toContain('requirement_refs');
-    expect(getTspecSkillTemplate().instructions).toContain('tspec/requirements/requirements.org');
-    expect(getTspecSkillTemplate().instructions).toContain('review_contract: true');
-    expect(getTspecSkillTemplate().instructions).toContain('not machine-enforced');
-    expect(getTspecSkillTemplate().instructions).toContain('MyConf');
+    expect(getTspecSkillTemplate().instructions).toContain('tspec instruction specs.review --content');
     expect(getTspecSkillTemplate().instructions).not.toMatch(/personality|preference survey/i);
     expect(getOpsxProposeCommandTemplate().content).toContain('requirement_refs');
     expect(getOpsxProposeCommandTemplate().content).toContain('tspec/requirements/requirements.org');
     expect(getOpsxVerifyCommandTemplate().content).toContain('Approach');
 
     const publishedSkill = await fs.readFile(path.join(REPO_ROOT, 'skills', 'tspec', 'SKILL.md'), 'utf8');
-    expect(publishedSkill).toContain('Approach');
-    expect(publishedSkill).toContain('Permissions Requested');
-    expect(publishedSkill).toContain('requirement_refs');
-    expect(publishedSkill).toContain('tspec/requirements/requirements.org');
-    expect(publishedSkill).toContain('not machine-enforced');
-    expect(publishedSkill).toContain('MyConf');
+    expect(publishedSkill).toContain('tspec instruction specs.review --content');
   });
 
   describe('filled package templates', () => {

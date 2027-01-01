@@ -64,15 +64,12 @@ describe('apply instructions defer to the CLI role contract (3.2)', () => {
     }
   });
 
-  it('scopes task-state commands to the roles that own them', () => {
+  it('delegates state changes to the role contract and separates submission from verdicts', () => {
     for (const [label, content] of surfaces) {
-      // A dispatched worker must not be told to close its own task.
-      expect(content, label).toContain('do not own task state');
-      expect(content, label).toContain(
-        'never run `tspec task evidence`, `submit`, `accept`, `reject`, `abort`, or `reopen`'
-      );
-      // The solo/planner path still records evidence before completion.
-      expect(content, label).toMatch(/As `solo` or `planner` you own task state/);
+      expect(content, label).toContain('Follow the returned `roleContract` for state changes');
+      expect(content, label).toContain('The implementer submits the leaf to `VERIFY` and waits');
+      expect(content, label).toContain('an independent reviewer accepts it as `DONE` or rejects it back to `DOING`');
+      expect(content, label).not.toContain('--recorder');
     }
   });
 });

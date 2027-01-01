@@ -10,7 +10,7 @@ import { REVIEW_PROPERTY_KEYS } from '../../../src/core/validation/constants.js'
 import { runCLI } from '../../helpers/run-cli.js';
 
 const REPO_ROOT = path.join(__dirname, '..', '..', '..');
-const CHANGE_DIR = path.join(REPO_ROOT, 'tspec', 'changes', 'spec-review-instruction-examples');
+const CHANGE_DIR = path.join(REPO_ROOT, 'tspec', 'changes', 'archive', '2026-12-31-spec-review-instruction-examples');
 const SAMPLE_DIR = path.join(CHANGE_DIR, 'samples', 'staging-release-authorization');
 const REQUIREMENTS_PATH = path.join(REPO_ROOT, 'tspec', 'requirements', 'requirements.org');
 

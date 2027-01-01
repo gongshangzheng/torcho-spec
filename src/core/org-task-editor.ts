@@ -44,7 +44,7 @@ import {
 import { OrgDocument } from './parsers/org-structure.js';
 import {
   OrgTaskAcceptanceError,
-  evaluateOrgTaskCriterionVerdicts,
+  assertOrgTaskWorkflowDone,
   isOrgTaskWritableEvidenceResult,
   validateOrgTaskAcceptanceDriver,
   validateOrgTaskAcceptanceRecorder,
@@ -2743,6 +2743,8 @@ function applyAccept(
   let recorder: string;
   try {
     recorder = validateOrgTaskAcceptanceRecorder(target.task, mutation.recorder);
+    const localTasks = new Map(doc.tasks.map(({ task }) => [task.id, task]));
+    assertOrgTaskWorkflowDone(target.task, target.task.dependencies.flatMap((id) => localTasks.get(id) ?? []));
   } catch (error) {
     rethrowAcceptanceError(error);
   }
@@ -2752,13 +2754,6 @@ function applyAccept(
       `Task '${target.task.id}' cannot be accepted without acceptance criteria.`,
       'missing_criteria',
       { fix: `Add acceptance criteria with 'tspec task edit id:${target.task.id} --criteria "..."'.` }
-    );
-  }
-  const criterionVerdicts = evaluateOrgTaskCriterionVerdicts(target.task);
-  if (criterionVerdicts.enforced && criterionVerdicts.status !== 'verified_pass') {
-    throw new OrgTaskEditError(
-      `Task '${target.task.id}' cannot be accepted without passing per-item criterion verdicts (missing: ${criterionVerdicts.missingIds.join(', ') || 'none'}; stale: ${criterionVerdicts.staleIds.join(', ') || 'none'}; failed: ${criterionVerdicts.failedIds.join(', ') || 'none'}).`,
-      'unsettled_criteria'
     );
   }
   throwIfEntryBlocked(execution, node);

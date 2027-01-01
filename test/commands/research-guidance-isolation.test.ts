@@ -532,7 +532,7 @@ describe('ordinary project Research isolation', () => {
       expect(skillText).not.toContain(legacyKey);
     }
     expect(tasksInstructionText).toContain('read-only projections');
-    expect(skillText).toContain('read-only projections');
-    expect(skillText).toContain('Blocking states');
+    expect(skillText).toContain('Queries and role guidance do not grant permission');
+    expect(skillText).not.toMatch(/research|hypothesis/i);
   });
 });

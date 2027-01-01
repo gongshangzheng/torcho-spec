@@ -1360,6 +1360,11 @@ describe('legacy reading and validation caller migration (b1e1d6f2)', () => {
     for (const [label, text] of [
       ['skill-templates.ts', skillSource],
       ['skills/tspec/SKILL.md', generatedSkill],
+    ] as const) {
+      expect(text, label).toMatch(/task tree/);
+      expect(text, label).toContain('tspec instruction --list');
+    }
+    for (const [label, text] of [
       ['docs-lab/reference/cli.md', cliDoc],
       ['registry.ts', registry],
     ] as const) {
@@ -1415,10 +1420,10 @@ describe('legacy reading and validation caller migration (b1e1d6f2)', () => {
     }
 
     const quickSpec = await readRepoFile(
-      path.join('tspec', 'changes', 'change-quick', 'specs', 'change-lifecycle', 'spec.org')
+      path.join('tspec', 'changes', 'archive', '2026-12-31-change-quick', 'specs', 'change-lifecycle', 'spec.org')
     );
     const quickDesign = await readRepoFile(
-      path.join('tspec', 'changes', 'change-quick', 'design.org')
+      path.join('tspec', 'changes', 'archive', '2026-12-31-change-quick', 'design.org')
     );
     expect(quickSpec).toContain('quick --apply 的机器边界守卫');
     for (const content of [quickSpec, quickDesign]) {
@@ -1428,7 +1433,7 @@ describe('legacy reading and validation caller migration (b1e1d6f2)', () => {
     }
 
     const humanDecisionDesign = await readRepoFile(
-      path.join('tspec', 'changes', 'human-decision-authorization-contract', 'design.org')
+      path.join('tspec', 'changes', 'archive', '2026-12-31-human-decision-authorization-contract', 'design.org')
     );
     expect(humanDecisionDesign).not.toContain('仍写已移除的 ~tspec task done~');
     expect(humanDecisionDesign).toContain('~apply-change.ts~ 已改用 ~task submit~ / ~task accept~ / ~task reject~');

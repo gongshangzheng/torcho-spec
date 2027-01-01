@@ -54,18 +54,18 @@ describe('optional FSM creation guidance', () => {
     }
   });
 
-  it('states the rule in the tspec skill template and published skill', () => {
+  it('links the FSM instruction from the tspec skill template and published skill', () => {
     expectRule(FSM_CREATION_RULE, 'FSM_CREATION_RULE');
     expect(FSM_CREATION_RULE, 'FSM_CREATION_RULE').toContain('fsms/<slug>.mmd');
     expect(FSM_CREATION_RULE, 'FSM_CREATION_RULE').toContain('slug=<file-name>');
     expect(FSM_CREATION_RULE, 'FSM_CREATION_RULE').toContain('lifecycle=<terminating|persistent>');
-    expectRule(getTspecSkillTemplate().instructions, 'tspec skill template');
+    expect(getTspecSkillTemplate().instructions).toContain('tspec instruction fsm --content');
 
     const published = fs.readFileSync(
       path.join(REPO_ROOT, 'skills', 'tspec', 'SKILL.md'),
       'utf-8'
     );
-    expectRule(published, 'published tspec skill');
+    expect(published).toContain('tspec instruction fsm --content');
   });
 
   it('carries the rule in workflow command prompts', () => {

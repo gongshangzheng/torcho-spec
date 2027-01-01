@@ -18,12 +18,10 @@ describe('living change guidance across workflow templates', () => {
     }
   });
 
-  it('documents living change guidance in router references', () => {
+  it('routes artifact discovery to the CLI', () => {
     const router = getSkillTemplates().find(({ workflowId }) => workflowId === 'router')!.template;
-    expect(router.instructions).toContain('## Next / Decide Discipline');
-    expect(router.instructions).toContain(
-      'tspec change show "<name>" --artifact <artifact-id> --detail <key> --json'
-    );
+    expect(router.instructions).toContain('tspec change show <name> --artifacts');
+    expect(router.instructions).toContain('tspec instruction --list');
   });
 
   it('recommends task next --start and runnable waves on the apply command surface', () => {
@@ -53,7 +51,7 @@ describe('living change guidance across workflow templates', () => {
 
   it('routes next-step guidance through the minimal tspec skill', () => {
     const router = getSkillTemplates().find(({ workflowId }) => workflowId === 'router')!.template;
-    expect(router.instructions).toContain('`tspec task next --change "<name>" --json`');
-    expect(router.instructions).toContain('do not guess or skip workflow steps');
+    expect(router.instructions).toContain('`next` field or `Next:` line');
+    expect(router.instructions).toContain('For a pending decision, pause immediately');
   });
 });

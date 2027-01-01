@@ -633,6 +633,9 @@ export async function loadInstructionIndex(sourceRoot: string): Promise<Instruct
 }
 
 export function listInstructionChildren(index: InstructionIndex, key = ''): InstructionChild[] {
+  if (key !== '' && index.pages.get(key)?.visibility === 'public' && !hasVisibleDescendant(index, key)) {
+    return [];
+  }
   if (
     key !== '' &&
     (!index.directories.has(key) || !hasVisibleDescendant(index, key))
@@ -732,10 +735,6 @@ export function formatInstructionSummary(entry: InstructionEntrySummary): string
   if (entry.stage) lines.push(`stage: ${entry.stage}`);
   lines.push(`description: ${entry.description}`, '', 'use --content for full text');
   return lines.join('\n');
-}
-
-export function formatInstructionListLine(entry: InstructionEntrySummary): string {
-  return entry.description ? `${entry.id} — ${entry.description}` : entry.id;
 }
 
 export async function readInstructionPage(

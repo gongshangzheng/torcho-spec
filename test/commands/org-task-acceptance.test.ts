@@ -141,10 +141,7 @@ describe('tspec task submit/accept/reject CLI', () => {
     expect(res.exitCode, res.stderr + res.stdout).toBe(0);
     const payload = JSON.parse(res.stdout);
     expect(payload.details).toMatchObject({ state: 'VERIFY', driver: 'driver-1' });
-    expect(payload.reminder).toBe(INDEPENDENT_ACCEPTANCE_REMINDER);
-    expect(payload.reminder).toContain(':DRIVER:');
-    expect(payload.reminder).toContain('tspec task accept --recorder');
-    expect(payload.reminder).toContain('torcho-core enforces this at runtime');
+    expect(payload.reminder).toBe('An independent reviewer must decide the verdict. Read tspec instruction tasks.acceptance --content.');
     const content = await fs.readFile(tasksFile, 'utf-8');
     expect(content).toContain('* VERIFY Acceptance leaf');
     expect(content).not.toContain(':RESULT:');
@@ -302,12 +299,21 @@ describe('tspec task submit/accept/reject CLI', () => {
       ':PROPERTIES:',
       `:ID: ${criterionId}`,
       ':SLUG: output-format',
-      ':VERIFIER: intelligence',
+      ':VERIFIER: script:checks/verify.sh',
       ':END:',
       'Output matches contract.',
       '',
     ].join('\n');
     await fs.writeFile(tasksFile, verifyWithCriterion, 'utf-8');
+
+    const acceptance = ['accept', 'id:leaf', '--recorder', 'tester-1', '--json'];
+    for (const mode of [[], ['--preview']]) {
+      const unsettled = await runCLI(args([...acceptance, ...mode]), { cwd });
+      expect(unsettled.exitCode).toBe(1);
+      expect(unsettled.stderr).toBe('');
+      expect(JSON.parse(unsettled.stdout).status[0].code).toBe('unsettled_criteria');
+      expect(await fs.readFile(tasksFile, 'utf-8')).toBe(verifyWithCriterion);
+    }
 
     for (const [badSlug, expectedCode] of [
       ['   ', 'invalid_criterion_slug'],

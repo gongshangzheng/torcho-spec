@@ -477,11 +477,11 @@ describe('InitCommand', () => {
       const content = await fs.readFile(skillFile, 'utf-8');
 
       expect(content).toContain('name: tspec');
-      expect(content).toContain('Use the `tspec` CLI as the single source of truth for change workflow state.');
-      expect(content).toContain('tspec change list [--state <planning|active|aborted|completed|cancelled>] --json');
-      expect(content).toContain('tspec change show "<name>" --artifacts --json');
-      expect(content).toContain('tspec decide <slug> --change "<name>" --reason "<why>"');
-      expect(content).toContain('Next / Decide Discipline');
+      expect(content).toContain('tspec --help');
+      expect(content).toContain('tspec instruction --list');
+      expect(content).toContain('tspec change show <name> --artifacts');
+      expect(content).toContain('For a pending decision, pause immediately');
+      expect(content).toContain('Never mark your own task `DONE`');
       expect(content).not.toContain('/opsx:');
       expect(content).not.toMatch(/\/openspec-/);
     });
@@ -1184,7 +1184,7 @@ describe('InitCommand', () => {
         expect(await fileExists(proposeFile), proposeFile).toBe(true);
         const content = await fs.readFile(proposeFile, 'utf-8');
         expect(content, proposeFile).toContain('tspec CLI');
-        expect(content, proposeFile).toContain('Next / Decide Discipline');
+        expect(content, proposeFile).toContain('tspec instruction proposal --content');
       }
     });
 
@@ -1337,7 +1337,7 @@ describe('InitCommand', () => {
       expect(content).toMatch(/---\n\n/); // End of frontmatter
     });
 
-    it('should include explore mode instructions', async () => {
+    it('should point to discovery commands', async () => {
       const initCommand = new InitCommand({ tools: 'claude' });
       await initCommand.execute(testDir);
 
@@ -1345,7 +1345,7 @@ describe('InitCommand', () => {
       const content = await fs.readFile(skillFile, 'utf-8');
 
       expect(content).toContain('tspec CLI');
-      expect(content).toContain('single source of truth');
+      expect(content).toContain('tspec instruction --list');
     });
 
     it('should include propose skill instructions', async () => {

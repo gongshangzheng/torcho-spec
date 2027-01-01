@@ -55,11 +55,11 @@ describe('tspec update --dry-run --json over a pipe', () => {
     expect(await fs.readFile(skill, 'utf-8')).toBe('hand-edited\n');
   });
 
-  it('refuses --json without --dry-run with exit 1 and nothing on stdout', async () => {
+  it('refuses --json without --dry-run or --check with exit 1 and nothing on stdout', async () => {
     const result = await runCLI(['update', '--json'], { cwd: tempRoot });
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('--json is only available with --dry-run.');
+    expect(result.stderr).toContain('--json is only available with --dry-run or --check.');
   });
 });

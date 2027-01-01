@@ -1011,10 +1011,10 @@ Only the parent's title line changes. Its acceptance criteria, evidence, and oth
 Reads the built-in semantic instruction pages under `instructions/`. The command is pure and stateless: it does not read a change, a schema, or a store.
 
 ```bash
-tspec instruction --list                        # list registered instruction IDs
+tspec instruction --list                        # list the root directory
 tspec instruction task.dependency               # summary: id, description, and title/stage when present
 tspec instruction task.dependency --content     # full Markdown body
-tspec instruction task --list                   # list IDs under the task prefix
+tspec instruction task --list                   # list direct children of task
 tspec instruction --files                       # list relative source paths
 ```
 
@@ -1028,8 +1028,8 @@ tspec instruction --files                       # list relative source paths
 
 | Flag | Effect |
 |---|---|
-| `--list` | List registered instructions. With a positional ID, list the entries matching that prefix. |
-| `--prefix <prefix>` | Filter by dotted ID prefix. |
+| `--list` | List the direct children of the named directory or the root. |
+| `--prefix <prefix>` | Select a dotted directory or filter the file paths returned by `--files`. |
 | `--files` | List relative instruction file paths. |
 | `--content` | Print the full Markdown body instead of the summary. |
 | `--json` | Print a structured array or object instead of text. |
@@ -1038,7 +1038,7 @@ tspec instruction --files                       # list relative source paths
 
 **Output**
 
-An exact ID without `--content` prints the summary (`id`, `description`, and optional `title`/`stage`) plus `use --content for full text`. With `--json`, the summary object contains only those fields. An exact ID with `--content` prints the Markdown body; with `--json` it returns the full entry (`id`, `description`, optional `title`/`stage`, `file`, and `body`). A prefix without `--content` lists matching entries. `--list` or no positional argument lists all registered instructions; text mode prints one compact line per entry and JSON returns an array of summaries. `--files` lists relative paths.
+An exact ID without `--content` prints the summary (`id`, `description`, and optional `title`/`stage`) plus `use --content for full text`. An exact ID with `--content` prints the Markdown body; with `--json` it returns the full entry (`id`, `description`, optional `title`/`stage`, `file`, and `body`). With `--list`, with a directory-only ID, or without an ID, the CLI lists one level. Text marks directories with `/`; JSON returns entries with `id`, `hasChildren`, and `description` when the entry has a page. `--files` lists relative paths recursively.
 
 Unknown IDs exit 1 with `unknown instruction id '<id>'; run tspec instruction --list`.
 
@@ -1527,7 +1527,7 @@ Org leaf tasks follow the state flow `TODO → DOING → VERIFY → DONE`. Rejec
 ```bash
 tspec task submit <task-id> --change add-rate-limit [--input <json> | --input-file <path>]
 tspec task accept <task-id> --change add-rate-limit --recorder <id> [--recorded-at <iso>]
-tspec task reject <task-id> --change add-rate-limit --reason "<why>" --recorder <id> [--recorded-at <iso>]
+tspec task reject <task-id> --change add-rate-limit --reason "<why>" --recorder <id> [--criterion <slug>] [--recorded-at <iso>]
 ```
 
 | Command | Flag | Effect |
@@ -1536,17 +1536,18 @@ tspec task reject <task-id> --change add-rate-limit --reason "<why>" --recorder 
 | `accept <task-id>` | `--recorder <id>` | Independent acceptance recorder; must differ from `:DRIVER:`. Moves `VERIFY → DONE` and appends a `CRITERIA_SHA256`-bound `pass` record in the same write. |
 | `accept <task-id>` | `--recorded-at <iso>` | Optional ISO-8601 timestamp. |
 | `reject <task-id>` | `--reason <text>` | Required non-empty rejection reason. Moves `VERIFY → DOING` and appends a `fail` record that invalidates older `pass` records. |
+| `reject <task-id>` | `--criterion <slug>` | Selects the failing Criterion by its stable slug. |
 | `reject <task-id>` | `--recorder <id>` | Independent acceptance recorder; must differ from `:DRIVER:`. |
 | `reject <task-id>` | `--recorded-at <iso>` | Optional ISO-8601 timestamp. |
 
 **Standalone CLI vs `torcho-core` boundary**
 
-- Standalone CLI retains `--recorder <id>` on `accept` and `reject` (Option A) until `torcho-core` authenticated session integration binds the independent recorder directly (and adds `--criterion <slug>` for per-criterion rejection binding).
-- `tspec` performs offline structural validation only (`:DRIVER:` required on `submit`, `:RECORDER:` must differ from `:DRIVER:`). It does not authenticate the caller's principal identity; runtime principal verification and self-verification denial are enforced by `torcho-core`.
+- Standalone CLI retains `--recorder <id>` on `accept` and `reject` (Option A) pending `torcho-core` authenticated session integration.
+- `VERIFY` means pending independent acceptance. The executor waits after `submit` and must never mark the task `DONE`. Standalone `tspec` requires `:DRIVER:` and checks that the recorder ID differs from it. Runtime principal authentication and enforcement belong to `torcho-core`.
 - On a successful `submit` (`DOING → VERIFY`) and when `accept` is rejected from a non-`VERIFY` state (such as `DOING`), `tspec` emits one independent acceptance reminder line:
 
 ```text
-Independent acceptance reminder: a recorder other than the task :DRIVER: must verify the acceptance criteria with tspec task accept --recorder <name> or tspec task reject --reason "<why>" --recorder <name>; torcho-core enforces this at runtime.
+An independent reviewer must decide the verdict. Read tspec instruction tasks.acceptance --content.
 ```
 
 ### tspec task evidence

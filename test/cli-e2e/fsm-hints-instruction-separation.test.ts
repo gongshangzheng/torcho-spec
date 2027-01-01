@@ -106,6 +106,8 @@ describe('FSM hints and instructions query separation', () => {
     });
     expect(doingPayload.role).toBe('executor');
     expect(doingPayload.roleContract).toBe(getRoleContract('executor'));
+    expect(doingPayload.roleContract).toContain('wait in VERIFY for an independent verdict');
+    expect(doingPayload.roleContract).toContain('Never mark your task DONE');
 
     const doingRunnable = await runCLI(
       ['task', 'next', '--runnable', '--change', 'sep-demo', '--json'],

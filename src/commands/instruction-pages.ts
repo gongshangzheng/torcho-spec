@@ -2,8 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import {
   filterInstructionEntriesByPrefix,
-  formatInstructionListLine,
   formatInstructionSummary,
+  listInstructionChildren,
   loadInstructionIndex,
   readInstructionEntry,
   toInstructionEntrySummary,
@@ -56,14 +56,9 @@ export async function instructionCommand(
   }
 
   const index = await loadInstructionIndex(getBuiltinInstructionSourceRoot());
-  const listPrefix = options.prefix ?? id;
-  const entries = filterInstructionEntriesByPrefix(
-    visibleInstructionEntries(index),
-    options.list === true || options.files === true ? listPrefix : options.prefix
-  );
-
   if (options.files === true) {
-    const files = entries.map((entry) => entry.relativePath).sort();
+    const files = filterInstructionEntriesByPrefix(visibleInstructionEntries(index), options.prefix ?? id)
+      .map((entry) => entry.relativePath).sort();
     if (options.json) {
       console.log(JSON.stringify(files, null, 2));
       return;
@@ -72,18 +67,8 @@ export async function instructionCommand(
     return;
   }
 
-  if (options.list === true || id === undefined) {
-    const summaries = entries.map(toInstructionEntrySummary);
-    if (options.json) {
-      console.log(JSON.stringify(summaries, null, 2));
-      return;
-    }
-    console.log(summaries.map(formatInstructionListLine).join('\n'));
-    return;
-  }
-
-  const exact = entries.find((entry) => entry.key === id);
-  if (exact) {
+  const exact = id !== undefined && options.list !== true ? index.pages.get(id) : undefined;
+  if (exact?.visibility === 'public') {
     if (options.content === true) {
       const page = await readInstructionEntry(index, exact.key);
       if (options.json) {
@@ -102,19 +87,16 @@ export async function instructionCommand(
     return;
   }
 
-  const children = filterInstructionEntriesByPrefix(entries, id);
-  if (children.length > 0) {
-    if (options.content === true) {
-      throw unknownInstructionId(id);
-    }
-    const summaries = children.map(toInstructionEntrySummary);
-    if (options.json) {
-      console.log(JSON.stringify(summaries, null, 2));
-      return;
-    }
-    console.log(summaries.map(formatInstructionListLine).join('\n'));
+  if (id !== undefined && options.content === true) {
+    throw unknownInstructionId(id);
+  }
+  const directory = (options.prefix ?? id)?.trim().replace(/\.+$/u, '');
+  const children = listInstructionChildren(index, directory).map(({ key, ...summary }) => ({ id: key, ...summary }));
+  if (options.json) {
+    console.log(JSON.stringify(children, null, 2));
     return;
   }
-
-  throw unknownInstructionId(id);
+  console.log(children.map(({ id: key, description, hasChildren }) =>
+    `${key}${hasChildren ? '/' : ''}${description ? ` — ${description}` : ''}`
+  ).join('\n'));
 }

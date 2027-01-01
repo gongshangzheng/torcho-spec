@@ -21,27 +21,21 @@ afterEach(async () => {
 });
 
 describe('tspec instruction', () => {
-  it('lists registered instructions as compact summaries without change context', async () => {
+  it('lists only root entries as compact summaries without change context', async () => {
     const projectRoot = await createProject();
     const result = await runCLI(['instruction', '--list', '--json'], { cwd: projectRoot });
 
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     const entries = JSON.parse(result.stdout) as Array<Record<string, unknown>>;
     expect(entries.map((entry) => entry.id)).toContain('design');
-    expect(entries.map((entry) => entry.id)).toContain('task.dependency');
+    expect(entries).toContainEqual({ id: 'task', hasChildren: true });
     expect(entries.map((entry) => entry.id)).toContain('specs');
     expect(entries.map((entry) => entry.id)).toContain('clarify');
-    for (const entry of entries) {
-      expect(Object.keys(entry).sort()).toEqual(
-        expect.arrayContaining(['description', 'id'])
-      );
-      expect(entry).not.toHaveProperty('file');
-      expect(entry).not.toHaveProperty('body');
-    }
-    expect(entries.find((entry) => entry.id === 'task.dependency')).toEqual({
-      id: 'task.dependency',
-      description: 'Define dependencies between existing tasks without editing the task body.',
-    });
+    expect(entries.every((entry) => typeof entry.id === 'string' && !entry.id.includes('.'))).toBe(true);
+    expect(entries.every((entry) => !('file' in entry) && !('body' in entry))).toBe(true);
+    const bare = await runCLI(['instruction', '--json'], { cwd: projectRoot });
+    expect(bare.exitCode).toBe(0);
+    expect(JSON.parse(bare.stdout)).toEqual(entries);
   }, 60_000);
 
   it('returns a summary for an exact id and the full entry for --content', async () => {
@@ -82,7 +76,7 @@ describe('tspec instruction', () => {
     expect(contentText.stdout).not.toContain('---');
   }, 60_000);
 
-  it('lists matching entries for a prefix and filters with --prefix and --files', async () => {
+  it('lists one directory level and keeps file discovery recursive', async () => {
     const projectRoot = await createProject();
     const prefix = await runCLI(['instruction', 'task', '--json'], { cwd: projectRoot });
     const specs = await runCLI(['instruction', 'specs', '--json'], { cwd: projectRoot });
@@ -92,6 +86,8 @@ describe('tspec instruction', () => {
     const filtered = await runCLI(['instruction', '--prefix', 'role-contract', '--json'], {
       cwd: projectRoot,
     });
+    const deeper = await runCLI(['instruction', 'task.dependency', '--list', '--json'], { cwd: projectRoot });
+    const leaf = await runCLI(['instruction', 'clarify', '--list', '--json'], { cwd: projectRoot });
     const files = await runCLI(['instruction', '--files', '--json'], { cwd: projectRoot });
     const taskFiles = await runCLI(['instruction', '--files', '--prefix', 'task', '--json'], {
       cwd: projectRoot,
@@ -100,16 +96,26 @@ describe('tspec instruction', () => {
     expect(prefix.exitCode, prefix.stdout + prefix.stderr).toBe(0);
     const taskIds = (JSON.parse(prefix.stdout) as Array<{ id: string }>).map((entry) => entry.id);
     expect(taskIds).toEqual(
-      expect.arrayContaining(['task.dependency', 'task.dependency.example1', 'task.start'])
+      expect.arrayContaining(['task.dependency', 'task.start'])
     );
-    expect(taskIds.every((id) => id.startsWith('task.'))).toBe(true);
+    expect(taskIds.every((id) => /^task\.[^.]+$/.test(id))).toBe(true);
+    expect(JSON.parse(prefix.stdout)).toContainEqual({
+      id: 'task.dependency',
+      description: 'Define dependencies between existing tasks without editing the task body.',
+      hasChildren: true,
+    });
+    expect(deeper.exitCode).toBe(0);
+    expect(JSON.parse(deeper.stdout)).toEqual([
+      expect.objectContaining({ id: 'task.dependency.example1', hasChildren: false }),
+    ]);
+    expect(leaf.exitCode).toBe(0);
+    expect(JSON.parse(leaf.stdout)).toEqual([]);
     expect(JSON.parse(specs.stdout)).toEqual({
       id: 'specs',
       description: 'Draft observable spec deltas using Requirements, Constraints, and Scenarios.',
     });
     expect(specsList.exitCode, specsList.stdout + specsList.stderr).toBe(0);
     expect((JSON.parse(specsList.stdout) as Array<{ id: string }>).map((entry) => entry.id)).toEqual([
-      'specs',
       'specs.review',
     ]);
     expect(filtered.exitCode, filtered.stdout + filtered.stderr).toBe(0);
