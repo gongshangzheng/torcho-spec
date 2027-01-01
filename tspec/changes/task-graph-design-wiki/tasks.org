@@ -53,6 +53,23 @@ Installed check: $HOME/.local/bin/hc reports hc 0.1.23. Under env -i with a fres
 Consumer check: test/core/org-task-graph-wiki-real-core.test.ts runs the installed core unmocked through readWikiCore and GET /api/wiki and compares with direct hc output; 2/2 passed. Verified: pnpm run build, tsc --noEmit, targeted vitest 5 files 86/86, validate --all --strict --no-cache 32/32.
 
 Unverified: torcho-core Cargo tests (Cargo forbidden) and independent release-artifact acceptance. Leaf remains TODO.
+**** [PARTIAL] 2027-01-01T05:37:27.399Z torcho-core 7a24cb2f and installed hc 0.1.23 verified matching master:docs/design-principles.org (sha256 51ec9634e231d37a0c55b40d479ddedec65ff53f110f5c0fb6496171972fae2b); Cargo tests and release acceptance pending
+:PROPERTIES:
+:ID: 972d5104-2058-44df-8b75-7ce068ca0017
+:SLUG: record-4
+:RESULT: partial
+:CRITERIA_SHA256: 5356c81d85a3b64bd324b7ebf526726c9907aa7ab5bb61487cc55f2c2da0915c
+:RECORDED_AT: 2027-01-01T05:37:27.399Z
+:END:
+Read-only audit of torcho-core master 7a24cb2f; external repositories were not modified and Cargo was not run because brill is building torcho-core.
+
+Source chain: crates/herdr-core/build.rs:38-52 embeds ../../docs/design-principles.org (last changed in d7957a01, 31086 bytes, SHA-256 51ec9634e231d37a0c55b40d479ddedec65ff53f110f5c0fb6496171972fae2b) with SCHEMA_VERSION = 1 and CONTENT_SHA256 into OUT_DIR. crates/herdr-core/src/cli/design_principles.rs embeds those artifacts with include_str!, checks SUPPORTED_SCHEMA_VERSION = 1 and SHA-256, and returns {content, contentSha256, coreVersion, schemaVersion} without daemon, IPC, network, or runtime file reads.
+
+Installed binary check: $HOME/.local/bin/hc reports hc 0.1.23. Under env -i with a fresh HOME and PATH=/usr/bin:/bin it exits 0 with schemaVersion 1, coreVersion 0.1.23, contentSha256 51ec9634e231d37a0c55b40d479ddedec65ff53f110f5c0fb6496171972fae2b (updated from cf0307dd in record-3), contentBytes 31086, contentChars 16811, keys [content, contentSha256, coreVersion, schemaVersion], and zero path leaks for /Users/, /Volumes/, /private/tmp, $HOME, or file://. Recomputed content SHA-256 matches both the declared digest and master:docs/design-principles.org byte-for-byte.
+
+torcho-spec verification on 5fdb982c: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, targeted vitest 6/6 files 105/105 tests (org-task-graph-wiki 48/48, org-task-graph-wiki-startup 9/9, org-task-graph-wiki-real-core 2/2 unmocked against installed hc 0.1.23, org-task-graph-serve 16/16, org-task-graph-html 17/17, task-graph-html-template 13/13).
+
+Unverified: torcho-core Cargo tests and independent release-artifact acceptance. Leaf remains TODO.
 ** TODO 核实发布归档与安装产物的离线内容链
 :PROPERTIES:
 :ID: e7fdd66f-78f6-47e1-907c-e1b0d5639b22
@@ -113,6 +130,21 @@ Handoff: src/extensions/task_graph_host.rs:212-229 sets TORCHO_TASK_GRAPH_CORE_M
 Torcho-spec consumer evidence: test/core/org-task-graph-wiki-real-core.test.ts exercises the consumer side of --torcho-core with the installed hc 0.1.23 output unmocked; 2/2 tests passed. Verification run: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, targeted vitest 5/5 files 86/86 tests, and node bin/tspec.js change validate --all --strict --no-cache 32/32 (re-run after this evidence record).
 
 Remaining unverified: torcho-app cargo tests were not run because this task forbids Cargo, and isolated WKWebView acceptance remains unrecorded. The leaf remains TODO.
+**** [PARTIAL] 2027-01-01T05:37:27.584Z torcho-app d92434e (commit 28b0220) startup pinning and mutually exclusive env/flag handoff verified read-only; Cargo tests and WKWebView acceptance pending
+:PROPERTIES:
+:ID: 62f5b023-e281-4a20-aaff-e20fdd2bd604
+:SLUG: record-4
+:RESULT: partial
+:CRITERIA_SHA256: 9bb3007289d713c5248c516544415afbd4894507b4ba3e489a1c295da5018f1b
+:RECORDED_AT: 2027-01-01T05:37:27.584Z
+:END:
+Read-only audit of torcho-app master d92434e; external repositories were not modified and Cargo was not run because brill is building torcho-core.
+
+Source chain: src/core_bin.rs:225-245,363-395 pins the first candidate once and rejects WSL guest, non-absolute, legacy bundle, non-executable, and Git worktree top-level paths (active_core_outside_repository) before version(&real) at line 391. src/main.rs:178-187 calls pin_task_graph_core once at startup. src/extensions/task_graph_host.rs:1217-1234 (updated in commit 28b0220, feat(wiki): route entries through host fsm with error panel and cleanup) sets TORCHO_TASK_GRAPH_CORE_MODE=app, passes --torcho-core <path> and clears TORCHO_TASK_GRAPH_CORE_STATUS only for an absolute Ready path, and otherwise sets a defined failure code without any executable path. Unit tests are present in src/core_bin.rs (lines 939-1291) and src/extensions/task_graph_host.rs (lines 1265-1328).
+
+torcho-spec consumer verification on 5fdb982c: pnpm run build exit 0, pnpm exec tsc --noEmit exit 0, targeted vitest 6/6 files 105/105 tests (org-task-graph-wiki 48/48, org-task-graph-wiki-startup 9/9, org-task-graph-wiki-real-core 2/2 unmocked against installed hc 0.1.23, org-task-graph-serve 16/16, org-task-graph-html 17/17, task-graph-html-template 13/13).
+
+Unverified: torcho-app Cargo tests and isolated WKWebView acceptance. Leaf remains TODO.
 * DOING torcho-spec 侧：Wiki 读取、服务端与页面实现
 :PROPERTIES:
 :ID: f7db223f-40ea-4bf4-9b36-5d8b09f234b3
