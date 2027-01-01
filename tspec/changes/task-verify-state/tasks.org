@@ -270,6 +270,18 @@ Independent verification by verify-cli-verifier on HEAD 50c6692e (merge of c585b
 :RECORDER: verify-cli-verifier
 :END:
 Accepted by verify-cli-verifier after independent verification.
+**** [PARTIAL] 2027-01-01T16:30:08.814Z Offline transitions passed; Core-bound command criteria remain open
+:PROPERTIES:
+:ID: 06bfb629-9e52-4878-aa9e-75824bb169ec
+:SLUG: record-4
+:RESULT: partial
+:CRITERIA_SHA256: 79f99e314e9ae56e8b92b7056c053c724bf32171b65c08c1410348d181294462
+:RECORDED_AT: 2027-01-01T16:30:08.814Z
+:STAGE: independent
+:RECORDER: siren-independent-3ecf7290
+:VERIFICATION_MODE: manual
+:END:
+Installed e39a4acd passed submit, independent reject, resubmit and accept (4 transitions), with 4 byte-identical refusal cases for premature accept, self-accept, self-reject and missing recorder. task done returned rc=1 unknown_command. task accept --help exposes and requires the standalone recorder identity; the existing Criteria requires that flag to be retired and an authenticated Core principal to provide the verdict. The installed CLI check passes the documented standalone contract; the Core-bound Criteria remains unmet. Logs: /var/tmp/siren-accept.TDvMFU/tspec-installed.log and tspec-help.log.
 ** DONE 补全单测与 CLI 端到端测试
 :PROPERTIES:
 :ID: a2ec22ad-79c3-46df-973a-c5baf2c10eb9

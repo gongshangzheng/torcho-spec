@@ -191,6 +191,18 @@ Audit update on main f9b2e0d7 (following record-8). Newly merged on main since 9
 :RECORDED_AT: 2026-12-29T10:43:04.346Z
 :END:
 Audit update on main 68fa3bee (following record-9). GitHub Actions run 52496724938 attempt 2 confirmed Windows parity: Test (windows-pwsh) passed in 20m9s with 385 test files passed / 5 skipped (390) and 6717 tests passed / 165 skipped (6882), including test/release-packaging.test.ts 32 tests with 2 skipped, confirming 68fa3bee fixes the 0xC0000409 non-ASCII cpSync crash; Detect changes, Emacs ERT, Lint & Type Check, and linux-bash (Node 20/22/24) also passed. The attempt-1 macos-bash job was cancelled by hosted-runner capacity, and the attempt-2 rerun failed on one test, test/commands/graph.test.ts:166 (graph serve CLI: expected first.exitCode 0, received null after SIGINT), with 388/390 files and 6880/6882 tests passing; task-relevant suites passed on macOS (command-definitions 10/10, fsm-write 9/9, change-lifecycle 2/2, change-cancel 3/3, change-list-summary 3/3, org-task-create-input 3/3, task-batch 1/1, org-task-property-cli 4/4, change-dependency 3/3). Run 52496724938 concluded failure, so the macOS parity requirement for fsm-2, fsm-3, task-dispatch-properties, and entry-5 is still pending; 9009ff4a remains VERIFY (not DONE) pending a green macOS run and acceptance.
+*** [PARTIAL] 2027-01-01T16:30:08.477Z Installed help discovery and unknown-command JSON passed
+:PROPERTIES:
+:ID: 9830429d-1706-484d-95e6-2ffcf82dc714
+:SLUG: record-11
+:RESULT: partial
+:CRITERIA_SHA256: fa7383a02d438c1b683669acba25ad9fffad04d9b49a73ef72938e61d670a521
+:RECORDED_AT: 2027-01-01T16:30:08.477Z
+:STAGE: independent
+:RECORDER: siren-independent-3ecf7290
+:VERIFICATION_MODE: manual
+:END:
+Installed e39a4acd from origin/master (origin/main resolves to d32ff49c) rendered root, task domain and task accept leaf help. A misspelled top-level command and retired task done returned rc=1 and unknown_command JSON. The full FSM mutation, shell completion, OS matrix and output criteria were outside this spot-check. Log: /var/tmp/siren-accept.TDvMFU/tspec-help.log.
 
 * TODO 从命令定义源派生 shell 补全与 Skill 及模型面无裸 hc 静态校验
 :PROPERTIES:
@@ -253,6 +265,19 @@ Audit update on main 68fa3bee (following record-9). GitHub Actions run 524967249
 :VERIFIER: intelligence
 :END:
 验证 ~Scenario: 指引逐层列出并直接读取独立示例~、~Scenario: 读取正文不递归展开引用~、~Scenario: 指引拒绝无目标和冲突选项~。对照文本和 JSON，检查目录、隐藏键、空子层与跨页命令。
+** Evidences
+*** [PARTIAL] 2027-01-01T16:30:08.587Z Installed instruction discovery passed six assertions
+:PROPERTIES:
+:ID: a18322ad-9fd6-48ff-b968-946c2b5ef458
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 32c09b7fa27ac008acd44146a9c370684b045209cc36c952c15a280d8a99fc57
+:RECORDED_AT: 2027-01-01T16:30:08.587Z
+:STAGE: independent
+:RECORDER: siren-independent-3ecf7290
+:VERIFICATION_MODE: manual
+:END:
+Installed e39a4acd in a scratch repository: bare instruction --json matched --list, top-level summaries omitted bodies, task.dependency listed its direct child, explicit tasks.acceptance --content exposed the page body, --files --prefix task included the nested file, and an unknown entry returned one JSON error. The broader conflict, research-visibility and sample parity matrix was outside this run. Log: /var/tmp/siren-accept.TDvMFU/tspec-installed.log.
 
 * TODO 统一稳定 Task 句柄投影、事实与动作分离、--actions 与 runnable 文本
 :PROPERTIES:
@@ -397,6 +422,19 @@ Audit update on main 68fa3bee (following record-9). GitHub Actions run 524967249
 :VERIFIER: intelligence
 :END:
 集成测试断言默认 ~change new <name>~（文本与 ~--json~）退出码 0、提示不超过三行、输出含 ~tspec instructions clarify~ 与 ~--clarified~ 创建命令，且运行前后目录树哈希完全不变（无新目录、无 ~.tspec.yaml~、无临时文件）；默认路径对“同名对象存在但调用方不可见”与“不存在”输出完全同形，且不读取 Change 目录（用只读挂载或无目录权限环境证明不探测占用）；需求明确时直接运行带 ~--clarified~ 命令一次成功创建并按上游规则生成所选 ~--artifacts~ 模板，下一步提示只给 ~tspec change validate <name> --strict~；对同名已存在、名称含路径分隔符、未知 schema、未知 artifact 以及模拟无写权限五种情况附加 ~--clarified~ 均非零退出且文件系统哈希不变；~change quick~ 回归测试不触发 ~change new~ 提示门；除 ~change new~ 外其余命令定义不含 ~--clarified~；~pnpm exec vitest run test/commands/change-new-clarify.test.ts~ 通过。验证场景：~Scenario: 默认 change new 只给短提示且零磁盘写入~、~Scenario: 默认 change new 对不可见同名与不存在同形~、~Scenario: 已明确需求时直接使用 clarified 创建且不豁免权限~、~Scenario: 带 clarified 的非法或冲突输入仍被拒绝且不残留文件~、~Scenario: quick 轻路径不增加强制澄清门~。
+** Evidences
+*** [PARTIAL] 2027-01-01T16:30:08.702Z Installed Quick apply JSON guard passed
+:PROPERTIES:
+:ID: d811ca3b-3f21-43db-a647-14385ee64574
+:SLUG: record-1
+:RESULT: partial
+:CRITERIA_SHA256: 27aa1ae68064ee46da12fe48d3a298340b22fb500b0c2376ef83d9e57c14de7b
+:RECORDED_AT: 2027-01-01T16:30:08.702Z
+:STAGE: independent
+:RECORDER: siren-independent-3ecf7290
+:VERIFICATION_MODE: manual
+:END:
+Installed e39a4acd archived one clean quick change. An untracked src/rejection.ts returned rc=1, zero stderr and one JSON object containing quick_boundary_violation and forbidden_path; the source bytes and tracked planning tree were unchanged. The broader change new hidden-name, invalid argument and no-write matrix was outside this run. Log: /var/tmp/siren-accept.TDvMFU/tspec-installed.log.
 
 * TODO 实现 Criterion、Task Evidence、送验输入、定向验收投影与 Spec 写入槽位
 :PROPERTIES:
