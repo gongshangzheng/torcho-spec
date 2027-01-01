@@ -3,12 +3,15 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { readFileSync } from 'node:fs';
 import {
+  detectUnsupportedResearchExtensions,
   formatResearchEntityDefinitions,
   formatReferenceDiagnostic,
   formatTransitionRejection,
   rejectResearchTransition,
   RESEARCH_ENTITY_DEFINITIONS,
+  RESEARCH_PLUGIN_UNSUPPORTED_CODE,
   RESEARCH_STAGES,
   researchEnablementDiagnostic,
   researchReferenceReport,
@@ -557,6 +560,73 @@ describe('research reverification blocker resolution', () => {
         projectConfig: { schema: 'spec-driven-org', research: { enabled: true } },
       });
       expect(cleared).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('research plugin extension rejection', () => {
+  it('rejects unknown plugin and validator declarations in config.yaml and change metadata without modifying files', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'tspec-research-plugin-'));
+    try {
+      mkdirSync(path.join(root, 'tspec'), { recursive: true });
+      const configContent = [
+        'schema: spec-driven-org',
+        'research:',
+        '  enabled: false',
+        '  plugins:',
+        '    - external-research-plugin',
+        '  validators:',
+        '    - custom-rule',
+        '',
+      ].join('\n');
+      const configPath = path.join(root, 'tspec', 'config.yaml');
+      writeFileSync(configPath, configContent, 'utf-8');
+
+      const rejections = detectUnsupportedResearchExtensions({
+        projectRoot: root,
+        changeMetadata: {
+          schema: 'spec-driven-org',
+          validator_extension: 'ext-v1',
+          custom_validator: 'local-check',
+        },
+        metadataPath: '.tspec.yaml',
+      });
+
+      expect(rejections).toHaveLength(2);
+      expect(rejections[0]).toMatchObject({
+        code: RESEARCH_PLUGIN_UNSUPPORTED_CODE,
+        path: 'tspec/config.yaml',
+        keys: ['research.plugins', 'research.validators'],
+      });
+      expect(rejections[0]?.message).toContain('does not support a generic plugin framework');
+      expect(rejections[1]).toMatchObject({
+        code: RESEARCH_PLUGIN_UNSUPPORTED_CODE,
+        path: '.tspec.yaml',
+        keys: ['custom_validator', 'validator_extension'],
+      });
+      expect(readFileSync(configPath, 'utf-8')).toBe(configContent);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('returns no rejections for standard research config and metadata', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'tspec-research-plugin-clean-'));
+    try {
+      mkdirSync(path.join(root, 'tspec'), { recursive: true });
+      writeFileSync(
+        path.join(root, 'tspec', 'config.yaml'),
+        'schema: spec-driven-org\nresearch:\n  enabled: true\n  sources:\n    repos: {}\n',
+        'utf-8'
+      );
+      expect(
+        detectUnsupportedResearchExtensions({
+          projectRoot: root,
+          changeMetadata: { schema: 'spec-driven-org', plan_mode: 'research' },
+        })
+      ).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

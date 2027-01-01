@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
 
 import {
   ALLOWED_RELATION_SOURCES,
@@ -22,7 +23,13 @@ import {
 } from './org-entity-model.js';
 import { stableRelationUuid } from './query-guidance.js';
 import { resolvePlanningRootPath } from '../project-dir.js';
-import type { ProjectConfig } from '../project-config.js';
+import {
+  findResearchPluginExtensionKeys,
+  formatResearchPluginRejection,
+  RESEARCH_PLUGIN_UNSUPPORTED_CODE,
+  resolveConfigFilePath,
+  type ProjectConfig,
+} from '../project-config.js';
 import type { ResearchReverificationBlocker } from '../change-status-policy.js';
 
 export const RESEARCH_STAGES = ['planning', 'researching', 'executing', 'accepting'] as const;
@@ -204,6 +211,67 @@ export function researchStageGuidance(stage: ResearchStage): ResearchStageGuidan
 export interface ResearchEnablementDiagnostic {
   readonly code: 'research_disabled' | 'research_root_missing';
   readonly next: string;
+}
+
+export interface ResearchPluginRejection {
+  readonly code: typeof RESEARCH_PLUGIN_UNSUPPORTED_CODE;
+  readonly path: string;
+  readonly keys: readonly string[];
+  readonly message: string;
+  readonly next: string;
+}
+
+export { RESEARCH_PLUGIN_UNSUPPORTED_CODE };
+
+export function detectUnsupportedResearchExtensions(input: {
+  readonly projectRoot: string;
+  readonly changeMetadata?: Readonly<Record<string, unknown>>;
+  readonly metadataPath?: string;
+}): ResearchPluginRejection[] {
+  const rejections: ResearchPluginRejection[] = [];
+  const configPath = resolveConfigFilePath(input.projectRoot);
+  if (configPath !== null) {
+    let rawConfig: unknown;
+    try {
+      rawConfig = parseYaml(readFileSync(configPath, 'utf-8'));
+    } catch {
+      rawConfig = undefined;
+    }
+    if (rawConfig !== null && typeof rawConfig === 'object' && !Array.isArray(rawConfig)) {
+      const research = (rawConfig as Record<string, unknown>).research;
+      if (research !== null && typeof research === 'object' && !Array.isArray(research)) {
+        const keys = findResearchPluginExtensionKeys(research as Record<string, unknown>);
+        if (keys.length > 0) {
+          const relativeConfigPath = path
+            .relative(path.resolve(input.projectRoot), configPath)
+            .split(path.sep)
+            .join('/');
+          const prefixedKeys = keys.map((key) => `research.${key}`);
+          rejections.push({
+            code: RESEARCH_PLUGIN_UNSUPPORTED_CODE,
+            path: relativeConfigPath,
+            keys: prefixedKeys,
+            message: formatResearchPluginRejection(relativeConfigPath, prefixedKeys),
+            next: `remove ${prefixedKeys.join(', ')} from ${relativeConfigPath}; Research uses built-in validation only`,
+          });
+        }
+      }
+    }
+  }
+  if (input.changeMetadata !== undefined) {
+    const keys = findResearchPluginExtensionKeys(input.changeMetadata);
+    if (keys.length > 0) {
+      const metadataPath = input.metadataPath ?? '.tspec.yaml';
+      rejections.push({
+        code: RESEARCH_PLUGIN_UNSUPPORTED_CODE,
+        path: metadataPath,
+        keys,
+        message: formatResearchPluginRejection(metadataPath, keys),
+        next: `remove ${keys.join(', ')} from ${metadataPath}; Research uses built-in validation only`,
+      });
+    }
+  }
+  return rejections;
 }
 
 /**

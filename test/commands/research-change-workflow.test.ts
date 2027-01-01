@@ -762,4 +762,65 @@ describe('research change workflow CLI enforcement', () => {
     expect(fs.existsSync(path.join(root, 'tspec', 'specs', 'audio-behavior', 'spec.org'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'tspec', 'publication'))).toBe(false);
   });
+
+  it('rejects external Research plugins and validators on both validate and archive while leaving files untouched', async () => {
+    const root = createProject({ researchEnabled: true });
+    roots.push(root);
+    const configPath = path.join(root, 'tspec', 'config.yaml');
+    const configWithPlugin = [
+      'schema: spec-driven-org',
+      'research:',
+      '  enabled: true',
+      '  plugins:',
+      '    - external-validator',
+      '',
+    ].join('\n');
+    fs.writeFileSync(configPath, configWithPlugin, 'utf-8');
+    const changeDir = writeChange(root, 'plugin-change', {
+      metadata: 'schema: spec-driven-org\nplan_mode: research\nvalidator_extension: custom-ext\n',
+      researchEntry: true,
+      tasks: true,
+    });
+    const metadataPath = path.join(changeDir, '.tspec.yaml');
+    const metadataBefore = fs.readFileSync(metadataPath, 'utf-8');
+
+    const validate = await runCLI(['change', 'validate', 'plugin-change', '--strict', '--json'], { cwd: root });
+    expect(validate.exitCode).not.toBe(0);
+    expect(validate.stdout + validate.stderr).toContain('research_plugin_unsupported');
+    expect(validate.stdout + validate.stderr).toContain('research.plugins');
+    expect(validate.stdout + validate.stderr).toContain('validator_extension');
+
+    const archive = await runCLI(['change', 'archive', 'plugin-change', '--yes', '--json'], { cwd: root });
+    expect(archive.exitCode).not.toBe(0);
+    expect(archive.stdout + archive.stderr).toContain('research_plugin_unsupported');
+    expect(fs.existsSync(changeDir)).toBe(true);
+    expect(fs.readFileSync(configPath, 'utf-8')).toBe(configWithPlugin);
+    expect(fs.readFileSync(metadataPath, 'utf-8')).toBe(metadataBefore);
+
+    const disabledRoot = createProject({ researchEnabled: false });
+    roots.push(disabledRoot);
+    const disabledConfigPath = path.join(disabledRoot, 'tspec', 'config.yaml');
+    const disabledConfigWithPlugin = [
+      'schema: spec-driven-org',
+      'research:',
+      '  enabled: false',
+      '  custom_validator: external-check',
+      '',
+    ].join('\n');
+    fs.writeFileSync(disabledConfigPath, disabledConfigWithPlugin, 'utf-8');
+    const ordinaryDir = writeChange(disabledRoot, 'ordinary-change', {
+      metadata: 'schema: spec-driven-org\n',
+      proposal: true,
+      specDelta: true,
+      tasks: true,
+    });
+
+    const disabledValidate = await runCLI(['change', 'validate', 'ordinary-change', '--strict', '--json'], {
+      cwd: disabledRoot,
+    });
+    expect(disabledValidate.exitCode).not.toBe(0);
+    expect(disabledValidate.stdout + disabledValidate.stderr).toContain('research_plugin_unsupported');
+    expect(fs.existsSync(ordinaryDir)).toBe(true);
+    expect(fs.readFileSync(disabledConfigPath, 'utf-8')).toBe(disabledConfigWithPlugin);
+  });
 });

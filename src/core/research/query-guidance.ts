@@ -28,6 +28,7 @@ export type ResearchExpandDimension = (typeof RESEARCH_EXPAND_DIMENSIONS)[number
 const RESEARCH_QUERY_DIAGNOSTIC_CODES = [
   'research_disabled',
   'research_root_missing',
+  'research_plugin_unsupported',
   'unknown_entity',
   'unknown_relation',
   'invalid_relation_target',

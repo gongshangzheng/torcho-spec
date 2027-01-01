@@ -222,6 +222,28 @@ research:
         expect(consoleWarnSpy).toHaveBeenCalledWith(
           expect.stringContaining("Invalid 'research.enabled' field")
         );
+
+        consoleWarnSpy.mockClear();
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `schema: spec-driven
+research:
+  enabled: true
+  plugins:
+    - external-validator
+  custom_validator: foo
+`
+        );
+        expect(readProjectConfig(tempDir)?.research?.enabled).toBe(true);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('research_plugin_unsupported')
+        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('research.custom_validator')
+        );
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('research.plugins')
+        );
       });
 
       it('should warn on a non-boolean cloudAgent and keep the rest of the config', () => {

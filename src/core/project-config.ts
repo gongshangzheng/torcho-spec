@@ -43,6 +43,36 @@ const OperationConfigSchema = z.object({
  * - Single source of truth for type and validation
  * - Consistent with other OpenSpec schemas
  */
+export const RESEARCH_PLUGIN_UNSUPPORTED_CODE = 'research_plugin_unsupported' as const;
+
+const RESEARCH_PLUGIN_EXTENSION_KEYS: ReadonlySet<string> = new Set([
+  'plugin',
+  'plugins',
+  'validator',
+  'validators',
+  'extension',
+  'extensions',
+  'custom_validator',
+  'custom_validators',
+  'validator_extension',
+  'research_plugin',
+  'research_plugins',
+  'research_validator',
+  'research_validators',
+  'research_extension',
+  'research_extensions',
+]);
+
+export function findResearchPluginExtensionKeys(mapping: Readonly<Record<string, unknown>>): string[] {
+  return Object.keys(mapping)
+    .filter((key) => RESEARCH_PLUGIN_EXTENSION_KEYS.has(key))
+    .sort();
+}
+
+export function formatResearchPluginRejection(sourcePath: string, keys: readonly string[]): string {
+  return `${RESEARCH_PLUGIN_UNSUPPORTED_CODE}: Research does not support a generic plugin framework or external validator (${sourcePath}: ${keys.join(', ')}); remove the extension declaration`;
+}
+
 export const ProjectConfigSchema = z.object({
   // Required: which schema to use (e.g., "spec-driven", or project-local schema name)
   schema: z
@@ -529,7 +559,17 @@ export function readProjectConfig(
     // config.yaml turns Research on.
     if (raw.research !== undefined) {
       if (typeof raw.research === 'object' && raw.research !== null && !Array.isArray(raw.research)) {
-        const enabled = (raw.research as Record<string, unknown>).enabled;
+        const researchObj = raw.research as Record<string, unknown>;
+        const pluginKeys = findResearchPluginExtensionKeys(researchObj);
+        if (pluginKeys.length > 0) {
+          console.warn(
+            formatResearchPluginRejection(
+              configPathForWarnings(projectRoot, options),
+              pluginKeys.map((key) => `research.${key}`)
+            )
+          );
+        }
+        const enabled = researchObj.enabled;
         if (typeof enabled === 'boolean') {
           config.research = { enabled };
         } else if (enabled !== undefined) {

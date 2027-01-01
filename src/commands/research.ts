@@ -5,6 +5,7 @@ import { OrgDocument, readOrgPropertyDrawer, type Heading } from '../core/parser
 import { parseOrgTasksDocument } from '../core/parsers/org-tasks.js';
 import { readProjectConfig } from '../core/project-config.js';
 import {
+  detectUnsupportedResearchExtensions,
   researchEnablementDiagnostic,
   resolveResearchEnablement,
 } from '../core/research/research-guidance.js';
@@ -57,6 +58,13 @@ async function loadEnabledResearchContext(
   );
   if (root === null) return null;
 
+  const [pluginRejection] = detectUnsupportedResearchExtensions({ projectRoot: root.path });
+  if (pluginRejection) {
+    throw new StoreError(pluginRejection.message, pluginRejection.code, {
+      target: pluginRejection.path,
+      fix: pluginRejection.next,
+    });
+  }
   const projectConfig = readProjectConfig(root.path);
   const enablement = resolveResearchEnablement({ projectRoot: root.path, projectConfig });
   const isolation = researchEnablementDiagnostic(enablement);

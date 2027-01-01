@@ -11,6 +11,7 @@ import {
 import { validateLegacyBridgeProperties } from './acceptance-mapping.js';
 import { parseReasoningDocument } from './reasoning-records.js';
 import {
+  detectUnsupportedResearchExtensions,
   researchEnablementDiagnostic,
   resolveResearchEnablement,
 } from './research-guidance.js';
@@ -332,17 +333,30 @@ export function validateChangePlanModeForDirectory(
     }
   }
 
+  const pluginIssues: ValidationIssue[] = detectUnsupportedResearchExtensions({
+    projectRoot: options.projectRoot,
+    changeMetadata: metadata,
+    metadataPath: METADATA_FILENAME,
+  }).map((entry) => ({
+    level: 'ERROR',
+    path: entry.path,
+    message: entry.message,
+  }));
+
   if (!enablement.enabled) {
     if ('plan_mode' in metadata && metadata.plan_mode !== undefined) {
       return {
-        issues: [{
-          level: 'ERROR',
-          path: METADATA_FILENAME,
-          message: 'research_disabled: enable Research by setting research.enabled: true in tspec/config.yaml before declaring plan_mode',
-        }],
+        issues: [
+          ...pluginIssues,
+          {
+            level: 'ERROR',
+            path: METADATA_FILENAME,
+            message: 'research_disabled: enable Research by setting research.enabled: true in tspec/config.yaml before declaring plan_mode',
+          },
+        ],
       };
     }
-    return { issues: [] };
+    return { issues: pluginIssues };
   }
 
   const parsedMode = parsePlanMode(metadata.plan_mode);
@@ -354,11 +368,14 @@ export function validateChangePlanModeForDirectory(
     if (isolation !== undefined) {
       return {
         ...(parsedMode === undefined ? {} : { mode: parsedMode }),
-        issues: [{
-          level: 'ERROR',
-          path: METADATA_FILENAME,
-          message: `${isolation.code}: ${isolation.next}`,
-        }],
+        issues: [
+          ...pluginIssues,
+          {
+            level: 'ERROR',
+            path: METADATA_FILENAME,
+            message: `${isolation.code}: ${isolation.next}`,
+          },
+        ],
       };
     }
   }
@@ -374,6 +391,7 @@ export function validateChangePlanModeForDirectory(
         return {
           ...(parsedMode === undefined ? {} : { mode: parsedMode }),
           issues: [
+            ...pluginIssues,
             ...legacyBridgeIssues,
             {
               level: 'ERROR',
@@ -399,6 +417,7 @@ export function validateChangePlanModeForDirectory(
   return {
     ...(result.mode === undefined ? {} : { mode: result.mode }),
     issues: [
+      ...pluginIssues,
       ...legacyBridgeIssues,
       ...result.diagnostics.map((entry) => ({
         level: 'ERROR' as const,

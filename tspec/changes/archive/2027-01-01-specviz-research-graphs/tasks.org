@@ -50,7 +50,7 @@ Verified at 72efecbe: packages/spec-viz/ now wires Research snapshots via src/co
 :RECORDER: research-batch-verifier
 :END:
 Accepted by research-batch-verifier after independent verification.
-* DOING 接入 Core 投影与音频视图验收
+* DONE 接入 Core 投影与音频视图验收
 :PROPERTIES:
 :ID: 23060229-9098-4582-9bae-2fb59d1f55cd
 :HANDLE: core-projection-audio-acceptance
@@ -106,3 +106,13 @@ Verified 23060229 on origin/main 2b2e7c8b after both upstream changes (research-
 :RECORDED_AT: 2026-12-30T06:20:57.238Z
 :END:
 On 91a6aaf9, added src/core/research/runtime-node-graph.ts: adaptCoreRuntimeNodeGraph validates Core's persisted NodeGraphResult (node_uuid/node_kind/state, command.termination_reason/exit_code, edge kind/from_node_uuid/to_node_uuid, root_node_uuids, omitted_edge_count) and maps it read-only into RuntimeNodeGraphProjection; loadCoreRuntimeNodeGraph invokes the real CLI form torcho get <node_uuid> --graph and fails closed to undefined on missing binary, non-zero exit, invalid JSON, timeout, malformed/dangling/duplicate nodes, invalid request context, or contract-version mismatch. Live probe on installed torcho 0.1.23 confirms torcho get --help now lists --graph (Read the persisted read-only runtime Node causal graph (node.graph)); torcho get --graph returned {edges:[],nodes:[],omitted_edge_count:0,root_node_uuids:[]} and adapted to a valid empty RuntimeNodeGraphProjection. New test/core/research/runtime-node-graph.test.ts passes 8/8: real Core JSON shape with state verifying and command termination_reason succeeded/exit_code 0, EXP planned and HYP researching remain unchanged, spec-viz validateResearchGraphsPayload accepts the projection, blocked engine_unavailable without partial nodes when unavailable, CLI args get <node_uuid> --graph, and fail-closed cases. Verified: pnpm --dir packages/spec-viz typecheck exit 0; pnpm --dir packages/spec-viz test 6/6 files 54/54 tests; ~tspec change validate specviz-research-graphs --strict --no-cache~ valid; git diff --check clean; root pnpm exec tsc --noEmit exit 0; eslint on the new module exit 0; pnpm exec vitest run test/core/research test/core/org-task-graph-research.test.ts 19/19 files 240/240 tests; pnpm run build exit 0. Caveat: Core's actual node.graph result exposes no contract_version/worktree_root/baseline_ref/authorization_ref fields and its CLI accepts only a node id plus its own auth; torcho-spec validates those request-context fields locally and stamps the projection, while Core enforces coordinator/run-capability auth. The live ~tspec graph~ CLI still does not construct a ResearchGraphsServeInput baseline; the server consumes host-supplied runtimeSnapshot, so end-to-end CLI serving of Research graphs remains outside this leaf.
+*** [PASS] 2027-01-01T05:36:34.398Z Accepted by handfish-verifier
+:PROPERTIES:
+:ID: 65d93afd-17f5-4b6a-859b-f9946d77f14f
+:SLUG: record-6
+:RESULT: pass
+:CRITERIA_SHA256: fc1ba4e0af723e47c3ae81eada6e3bc4d45c40efea73664de977ceca524bbb26
+:RECORDED_AT: 2027-01-01T05:36:34.398Z
+:RECORDER: handfish-verifier
+:END:
+Accepted by handfish-verifier after independent verification.
