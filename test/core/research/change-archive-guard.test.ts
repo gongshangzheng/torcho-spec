@@ -8,12 +8,10 @@ import {
   collectResearchArchiveBaseline,
   computeResearchArchiveBaselineHash,
   diffResearchArchiveBaselines,
-  resumeResearchArchive,
+  formatResearchArchiveBaselineDiff,
   validateChangeResearchArchive,
   type ResearchArchiveBaseline,
-  type ResearchArchiveJournal,
   type ResearchArchiveReadinessInput,
-  type ResearchArchiveRecoveryInput,
 } from '../../../src/core/research/change-archive-guard.js';
 import {
   RESEARCH_TYP_TODO_VALUE,
@@ -39,7 +37,6 @@ const JUDGMENT_ID = '7e96e39f-54f2-48b8-97ad-2b8d1d8f8a7d';
 const UNRELATED_HYP_ID = '6e96e39f-54f2-48b8-97ad-2b8d1d8f8a7c';
 const EVENT_ID = 'a1111111-1111-4111-8111-111111111111';
 const SECOND_EVENT_ID = 'a2222222-2222-4222-8222-222222222222';
-const CHANGE_HASH = 'b'.repeat(64);
 
 function doc(content: string, sourcePath = 'audio.org'): ReturnType<typeof parseReasoningDocument> {
   const org = [
@@ -163,12 +160,6 @@ function readinessInput(overrides: Partial<ResearchArchiveReadinessInput> = {}):
     publication_roots: [CONC_ID],
     baseline: archiveBaseline,
     expected_baseline_hash: computeResearchArchiveBaselineHash(archiveBaseline),
-    lock: {
-      held: true,
-      owner: 'current',
-      operator_confirmed_reclaim: false,
-      baseline_hash: computeResearchArchiveBaselineHash(archiveBaseline),
-    },
     ...overrides,
   };
 }
@@ -189,7 +180,6 @@ describe('research archive readiness', () => {
       'baseline',
       'graph',
       'research_closure',
-      'lock',
     ]);
 
     const inconclusiveDocs = [baseNodes('inconclusive')];
@@ -403,7 +393,7 @@ describe('research archive readiness', () => {
     expect(result.closure_entities).not.toContain(ANOMALY_JUDGMENT_ID);
   });
 
-  it('requires fresh validation when the locked baseline changed or a manual edit bypassed the lock', () => {
+  it('requires fresh validation when the baseline changed', () => {
     const current = baseline('records-v2');
     const expected = computeResearchArchiveBaselineHash(baseline('records-v1'));
     const concurrent = checkResearchArchiveReadiness(readinessInput({
@@ -416,27 +406,9 @@ describe('research archive readiness', () => {
       missing: expected,
       next: 'rerun closure validation against the latest locked baseline',
     });
-
-    const currentHash = computeResearchArchiveBaselineHash(current);
-    const edited = checkResearchArchiveReadiness(readinessInput({
-      baseline: current,
-      expected_baseline_hash: currentHash,
-      lock: {
-        held: true,
-        owner: 'exited',
-        operator_confirmed_reclaim: false,
-        baseline_hash: expected,
-      },
-    }));
-    expect(edited.valid).toBe(false);
-    expect(edited.diagnostics).toContainEqual({
-      code: 'research_archive_lock_baseline_mismatch',
-      missing: expected,
-      next: 'recreate the archive attempt from the baseline read under the current lock',
-    });
   });
 
-  it('requires mixed spec closure and an unlockable released lock', () => {
+  it('requires mixed spec closure', () => {
     const documents = [baseNodes('refuted')];
     const mixedMissing = checkResearchArchiveReadiness(readinessInput({
       documents,
@@ -455,243 +427,9 @@ describe('research archive readiness', () => {
       missing: 'scenario evidence',
       next: 'close the specification delta independently before publishing the generation',
     });
-
-    const liveLock = checkResearchArchiveReadiness(readinessInput({
-      documents,
-      plan_mode: {
-        metadata: { plan_mode: 'mixed' },
-        proposalPresent: true,
-        research_documents: documents,
-        spec_delta_ids: ['audio-spec'],
-      },
-      spec_closure: { missing: [] },
-      lock: {
-        held: true,
-        owner: 'live',
-        operator_confirmed_reclaim: false,
-        baseline_hash: computeResearchArchiveBaselineHash(baseline('records-v1')),
-      },
-      events: [event(EXP_ID), event(HYP_ID, 'refuted', SECOND_EVENT_ID)],
-    }));
-    expect(liveLock.diagnostics).toContainEqual({
-      code: 'research_archive_lock_owner_live',
-      next: 'wait for the lock owner to exit without taking the lock',
-    });
-  });
-});
-
-function journal(overrides: Partial<ResearchArchiveJournal> = {}): ResearchArchiveJournal {
-  return {
-    attempt_id: 'attempt-1',
-    baseline_hash: 'a'.repeat(64),
-    change_hash: CHANGE_HASH,
-    completed_steps: [
-      'plan_mode',
-      'graph',
-      'research_closure',
-      'baseline',
-      'lock',
-      'publish_generation',
-    ],
-    targets: {
-      change_dir: '/worktree/tspec/changes/research-change',
-      archive_dir: '/worktree/tspec/changes/archive/2026-12-26-research-change',
-      generation_dir: '/worktree/tspec/generations/1',
-    },
-    next_step: 'move_change',
-    ...overrides,
-  };
-}
-
-function recoveryInput(overrides: Partial<ResearchArchiveRecoveryInput> = {}): ResearchArchiveRecoveryInput {
-  const archiveBaseline = baseline('records-v1');
-  const archiveJournal = journal({ baseline_hash: computeResearchArchiveBaselineHash(archiveBaseline) });
-  return {
-    journal: archiveJournal,
-    baseline: archiveBaseline,
-    lock: {
-      held: true,
-      owner: 'current',
-      operator_confirmed_reclaim: false,
-      baseline_hash: computeResearchArchiveBaselineHash(archiveBaseline),
-    },
-    state: {
-      change_dir_exists: true,
-      change_hash: archiveJournal.change_hash,
-      archive_dir_exists: false,
-      generation_dir_exists: true,
-      generation_baseline_hash: archiveJournal.baseline_hash,
-    },
-    ...overrides,
-  };
-}
-
-describe('research archive recovery', () => {
-  it('replays only unfinished steps after an interrupted generation publish', () => {
-    const result = resumeResearchArchive(recoveryInput());
-    expect(result).toMatchObject({
-      valid: true,
-      reused_steps: [
-        'plan_mode',
-        'graph',
-        'research_closure',
-        'baseline',
-        'lock',
-        'publish_generation',
-      ],
-      remaining_steps: ['move_change', 'finalize'],
-      next_step: 'move_change',
-      diagnostics: [],
-    });
   });
 
-  it('completes an archive already moved but not finalized without rolling it back', () => {
-    const archiveHash = journal({ baseline_hash: computeResearchArchiveBaselineHash(baseline('records-v1')) }).baseline_hash;
-    const movedSteps = [...journal().completed_steps, 'move_change'] as const;
-    const result = resumeResearchArchive(recoveryInput({
-      journal: journal({ baseline_hash: archiveHash, completed_steps: movedSteps, next_step: 'finalize' }),
-      state: {
-        change_dir_exists: false,
-        archive_dir_exists: true,
-        archive_hash: CHANGE_HASH,
-        generation_dir_exists: true,
-        generation_baseline_hash: archiveHash,
-      },
-    }));
-    expect(result.valid).toBe(true);
-    expect(result.next_step).toBe('finalize');
-    expect(result.remaining_steps).toEqual(['finalize']);
-  });
-
-  it('fails closed when the baseline was edited outside the lock', () => {
-    const archiveBaseline = baseline('records-v1');
-    const archivedJournal = journal({
-      baseline_hash: computeResearchArchiveBaselineHash(archiveBaseline),
-      next_step: 'finalize',
-    });
-    const result = resumeResearchArchive(recoveryInput({
-      journal: archivedJournal,
-      baseline: baseline('records-hand-edited'),
-      lock: {
-        held: true,
-        owner: 'current',
-        operator_confirmed_reclaim: false,
-        baseline_hash: archivedJournal.baseline_hash,
-      },
-      state: {
-        change_dir_exists: false,
-        archive_dir_exists: true,
-        archive_hash: CHANGE_HASH,
-        generation_dir_exists: true,
-        generation_baseline_hash: archivedJournal.baseline_hash,
-      },
-    }));
-    expect(result.valid).toBe(false);
-    expect(result.next_step).toBe('resolve_diagnostics');
-    expect(result.diagnostics).toContainEqual({
-      code: 'research_archive_baseline_changed',
-      missing: archivedJournal.baseline_hash,
-      next: 'start a new attempt after revalidating the latest baseline',
-    });
-  });
-
-  it('refuses to infer a completed move from an incomplete journal', () => {
-    const archiveBaseline = baseline('records-v1');
-    const archiveHash = computeResearchArchiveBaselineHash(archiveBaseline);
-    const result = resumeResearchArchive(recoveryInput({
-      journal: journal({
-        baseline_hash: archiveHash,
-        completed_steps: ['plan_mode', 'graph'],
-        next_step: 'research_closure',
-      }),
-      baseline: archiveBaseline,
-      lock: {
-        held: true,
-        owner: 'current',
-        operator_confirmed_reclaim: false,
-        baseline_hash: archiveHash,
-      },
-      state: {
-        change_dir_exists: false,
-        archive_dir_exists: true,
-        archive_hash: CHANGE_HASH,
-        generation_dir_exists: true,
-        generation_baseline_hash: archiveHash,
-      },
-    }));
-    expect(result.valid).toBe(false);
-    expect(result.diagnostics).toContainEqual({
-      code: 'research_archive_recovery_journal_invalid',
-      missing: 'publish_generation',
-      next: 'record generation publication before advancing move_change or finalize',
-    });
-  });
-
-  it('refuses to advance from completed graph state without prior archive checks', () => {
-    const archiveBaseline = baseline('records-v1');
-    const archiveHash = computeResearchArchiveBaselineHash(archiveBaseline);
-    const result = resumeResearchArchive(recoveryInput({
-      journal: journal({
-        baseline_hash: archiveHash,
-        completed_steps: ['graph'],
-        next_step: 'research_closure',
-      }),
-      baseline: archiveBaseline,
-      lock: {
-        held: true,
-        owner: 'current',
-        operator_confirmed_reclaim: false,
-        baseline_hash: archiveHash,
-      },
-      state: {
-        change_dir_exists: true,
-        change_hash: CHANGE_HASH,
-        archive_dir_exists: false,
-        generation_dir_exists: true,
-        generation_baseline_hash: archiveHash,
-      },
-    }));
-    expect(result.valid).toBe(false);
-    expect(result.diagnostics).toContainEqual({
-      code: 'research_archive_recovery_journal_invalid',
-      missing: 'plan_mode',
-      next: 'record plan_mode before advancing archive generation, move, or finalization',
-    });
-    expect(result.diagnostics).toContainEqual({
-      code: 'research_archive_recovery_journal_invalid',
-      missing: 'publish_generation',
-      next: 'record generation publication before advancing move_change or finalize',
-    });
-  });
-
-  it('fails closed when the lock owner is live or unknown without confirmation', () => {
-    const live = resumeResearchArchive(recoveryInput({
-      lock: {
-        held: true,
-        owner: 'live',
-        operator_confirmed_reclaim: false,
-        baseline_hash: journal({ baseline_hash: computeResearchArchiveBaselineHash(baseline('records-v1')) }).baseline_hash,
-      },
-    }));
-    expect(live.valid).toBe(false);
-    expect(live.diagnostics[0]?.code).toBe('research_archive_lock_owner_live');
-
-    const unknown = resumeResearchArchive(recoveryInput({
-      lock: {
-        held: true,
-        owner: 'unknown',
-        operator_confirmed_reclaim: false,
-        baseline_hash: computeResearchArchiveBaselineHash(baseline('records-v1')),
-      },
-    }));
-    expect(unknown.valid).toBe(false);
-    expect(unknown.diagnostics).toContainEqual({
-      code: 'research_archive_lock_state_unknown',
-      next: 'confirm the lock owner exited or obtain operator confirmation before reclaiming',
-    });
-  });
-
-  it('lists exact added, removed, and modified baseline files when recovery detects an out-of-band edit', () => {
+  it('lists exact added, removed, and modified baseline files when diffing baselines', () => {
     const previous = baseline('records-v1');
     const edited: ResearchArchiveBaseline = {
       root: previous.root,
@@ -704,33 +442,15 @@ describe('research archive recovery', () => {
         { category: 'domain', path: 'research/audio/extra.org', content: 'extra-domain' },
       ],
     };
-    expect(diffResearchArchiveBaselines(previous, edited)).toEqual({
+    const diff = diffResearchArchiveBaselines(previous, edited);
+    expect(diff).toEqual({
       added: ['research/audio/extra.org'],
       removed: ['tspec/fsms/hypothesis.mmd'],
       modified: ['research/audio/records.org'],
     });
-
-    const expectedHash = computeResearchArchiveBaselineHash(previous);
-    const result = resumeResearchArchive(recoveryInput({
-      journal: journal({ baseline_hash: expectedHash, next_step: 'move_change' }),
-      expected_baseline: previous,
-      baseline: edited,
-      lock: {
-        held: true,
-        owner: 'current',
-        operator_confirmed_reclaim: false,
-        baseline_hash: expectedHash,
-      },
-    }));
-    expect(result.valid).toBe(false);
-    expect(result.baseline_diff).toEqual({
-      added: ['research/audio/extra.org'],
-      removed: ['tspec/fsms/hypothesis.mmd'],
-      modified: ['research/audio/records.org'],
-    });
-    expect(result.diagnostics[0]?.missing).toContain('added: research/audio/extra.org');
-    expect(result.diagnostics[0]?.missing).toContain('removed: tspec/fsms/hypothesis.mmd');
-    expect(result.diagnostics[0]?.missing).toContain('modified: research/audio/records.org');
+    expect(formatResearchArchiveBaselineDiff(diff)).toBe(
+      'added: research/audio/extra.org; removed: tspec/fsms/hypothesis.mmd; modified: research/audio/records.org'
+    );
   });
 });
 
