@@ -213,11 +213,25 @@ function normalizeVerifierRequest(
   };
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function verifierRequestsEqual(
   left: TaskSubmitVerifierPayload | undefined,
   right: TaskSubmitVerifierPayload | undefined
 ): boolean {
-  return JSON.stringify(normalizeVerifierRequest(left)) === JSON.stringify(normalizeVerifierRequest(right));
+  return canonicalJson(normalizeVerifierRequest(left)) === canonicalJson(normalizeVerifierRequest(right));
 }
 
 export function parseTaskSubmitInput(raw: string): TaskSubmitPayload {

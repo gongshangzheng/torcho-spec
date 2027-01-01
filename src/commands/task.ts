@@ -349,6 +349,7 @@ export interface TaskAcceptOptions extends TaskDirectMutationOptions {
 export interface TaskRejectOptions extends TaskDirectMutationOptions {
   recorder: string;
   reason: string;
+  criterion?: string;
   recordedAt?: string;
 }
 export interface TaskCancelOptions extends TaskMutationBaseOptions {
@@ -3123,6 +3124,7 @@ export async function taskRejectCommand(
       taskId,
       recorder: options.recorder ?? '',
       reason: options.reason ?? '',
+      ...(options.criterion !== undefined ? { criterion: options.criterion } : {}),
       ...(options.recordedAt !== undefined ? { recordedAt: options.recordedAt } : {}),
     },
     options

@@ -799,4 +799,107 @@ describe('Criterion script path resolution, isolated execution, and three-state 
       ])
     ).toThrow(/intelligence Criterion/);
   });
+
+  it('preserves VERIFY on invalid exit-0 script stdout alongside valid verdicts and settles multi-script all-pass without dispatch', async () => {
+    await writeExecutableScript(
+      changeDir,
+      'pass-no-input.py',
+      '#!/usr/bin/env python3\nprint(\'{"verdict":"pass","evidence":"ok-1"}\')\n'
+    );
+    await writeExecutableScript(
+      changeDir,
+      'pass-with-input.py',
+      '#!/usr/bin/env python3\nimport json, sys\ndata = json.loads(sys.stdin.read())\nprint(json.dumps({"verdict": "pass" if data.get("flag") is False else "fail", "evidence": "ok-2"}))\n'
+    );
+    await writeExecutableScript(
+      changeDir,
+      'bad-stdout.py',
+      '#!/usr/bin/env python3\nprint("not-json")\n'
+    );
+    await writeExecutableScript(
+      changeDir,
+      'review-ok.py',
+      '#!/usr/bin/env python3\nprint(\'{"verdict":"review","evidence":"needs-human"}\')\n'
+    );
+
+    const p1 = addOrgTaskCriterion({
+      content: baseTasksContent(),
+      sourcePath: 'tasks.org',
+      taskId: 'task-script-1',
+      title: 'Pass without input',
+      body: 'Checks first script.',
+      verifier: 'script:pass-no-input.py',
+    });
+    const p2 = addOrgTaskCriterion({
+      content: p1.content,
+      sourcePath: 'tasks.org',
+      taskId: 'task-script-1',
+      title: 'Pass with input',
+      body: 'Checks second script.',
+      verifier: 'script:pass-with-input.py',
+      input: { flag: false },
+    });
+    const allMachine = await settleTaskCriterionScripts({
+      content: p2.content,
+      sourcePath: 'tasks.org',
+      taskId: 'task-script-1',
+      changeDir,
+      boundary: trustedBoundary,
+    });
+    expect(allMachine.summary).toMatchObject({
+      outcome: 'passed',
+      taskState: 'DONE',
+      dispatchVerifier: false,
+      passedCriterionIds: [p1.entry.id, p2.entry.id],
+      failedCriterionIds: [],
+      blockedCriterionIds: [],
+      pendingJudgmentCriterionIds: [],
+    });
+    expect(allMachine.savedEvidences).toHaveLength(2);
+    expect(allMachine.content).not.toContain(':CRITERIA_ID:');
+
+    const withBad = addOrgTaskCriterion({
+      content: p1.content,
+      sourcePath: 'tasks.org',
+      taskId: 'task-script-1',
+      title: 'Invalid stdout',
+      body: 'Malformed JSON output.',
+      verifier: 'script:bad-stdout.py',
+    });
+    const withReview = addOrgTaskCriterion({
+      content: withBad.content,
+      sourcePath: 'tasks.org',
+      taskId: 'task-script-1',
+      title: 'Review item',
+      body: 'Requests review.',
+      verifier: 'script:review-ok.py',
+    });
+    const blocked = await settleTaskCriterionScripts({
+      content: withReview.content,
+      sourcePath: 'tasks.org',
+      taskId: 'task-script-1',
+      changeDir,
+      boundary: trustedBoundary,
+    });
+    expect(blocked.summary).toMatchObject({
+      outcome: 'execution_blocked',
+      taskState: 'VERIFY',
+      dispatchVerifier: false,
+      passedCriterionIds: [p1.entry.id],
+      failedCriterionIds: [],
+      blockedCriterionIds: [withBad.entry.id],
+      pendingJudgmentCriterionIds: [],
+    });
+    expect(blocked.criteriaResults[1]).toMatchObject({
+      kind: 'execution_error',
+      errorCode: 'invalid_script_output',
+      exitCode: 0,
+    });
+    expect(blocked.savedEvidences.map((entry) => entry.criterionId)).toEqual([
+      p1.entry.id,
+      withReview.entry.id,
+    ]);
+    expect(blocked.content).toContain('* VERIFY Script settlement task');
+    expect(blocked.content).not.toContain(':CRITERIA_ID:');
+  });
 });

@@ -237,7 +237,7 @@ describe('command definitions', () => {
     }
     expect(declarationFlags(['task', 'accept'])).toContain('--recorder <id>');
     expect(declarationFlags(['task', 'reject'])).toEqual(
-      expect.arrayContaining(['--reason <text>', '--recorder <id>'])
+      expect.arrayContaining(['--criterion <slug>', '--reason <text>', '--recorder <id>'])
     );
     expect(declarationFlags(['task', 'criterion', 'edit'])).toContain('--criterion <slug>');
     expect(declarationFlags(['task', 'show'])).toContain('--criterion <slug,...>');

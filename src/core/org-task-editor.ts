@@ -233,6 +233,7 @@ export interface RejectOrgTaskMutation {
   taskId: string;
   recorder: string;
   reason: string;
+  criterion?: string;
   recordedAt?: string;
 }
 
@@ -659,6 +660,7 @@ function normalizeMutation(mutation: OrgTaskMutation): OrgTaskMutation {
         taskId: mutation.taskId.trim(),
         recorder: mutation.recorder.trim(),
         reason: mutation.reason.trim(),
+        ...(mutation.criterion !== undefined ? { criterion: mutation.criterion.trim() } : {}),
         recordedAt:
           mutation.recordedAt !== undefined
             ? mutation.recordedAt.trim()
@@ -2828,6 +2830,24 @@ function applyReject(
       'missing_rejection_reason'
     );
   }
+  let rejectedCriterion: { id: string; slug: string } | undefined;
+  if (mutation.criterion !== undefined) {
+    const criterionSlug = mutation.criterion.trim();
+    if (!criterionSlug || /\s/.test(criterionSlug) || /[\u0000-\u001f\u007f]/.test(criterionSlug)) {
+      throw new OrgTaskEditError(
+        `Invalid --criterion slug '${mutation.criterion}': must be non-empty without whitespace or control characters.`,
+        'invalid_criterion_slug'
+      );
+    }
+    const matched = target.task.criteriaEntries.find((entry) => entry.slug === criterionSlug);
+    if (!matched) {
+      throw new OrgTaskEditError(
+        `Criterion '${criterionSlug}' does not exist on task '${target.task.id}'.`,
+        'criterion_not_found'
+      );
+    }
+    rejectedCriterion = { id: matched.id, slug: matched.slug };
+  }
   let recorder: string;
   try {
     recorder = validateOrgTaskAcceptanceRecorder(target.task, mutation.recorder);
@@ -2865,15 +2885,19 @@ function applyReject(
     parseOrgTasksDocument(serializeDocument(nextLines, { ...doc, wasEmpty: false }), doc.sourcePath)
   );
   const progress = deriveAncestorProgress(nextExecution, node.ancestorIds);
+  const criterionSuffix = rejectedCriterion ? `, criterion: ${rejectedCriterion.slug}` : '';
   return {
     nextLines,
     changed: true,
-    summary: `Rejected task '${target.task.id}' back to DOING (recorder: ${recorder})`,
+    summary: `Rejected task '${target.task.id}' back to DOING (recorder: ${recorder}${criterionSuffix})`,
     details: {
       taskId: target.task.id,
       state: 'DOING',
       recorder,
       reason,
+      ...(rejectedCriterion
+        ? { criterionId: rejectedCriterion.id, criterionSlug: rejectedCriterion.slug }
+        : {}),
       criteriaSha256,
       recordedAt,
       summary,

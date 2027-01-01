@@ -594,4 +594,39 @@ describe('org-task-criterion-submission snapshot, replay, Option A invalidation,
       'unknown_property',
     ]);
   });
+
+  it('deduplicates replayed verifier.create objects regardless of JSON key order', () => {
+    const added = addOrgTaskCriterion({
+      content: baseTasksContent(),
+      sourcePath: 'tasks.org',
+      taskId: 'task-submit-1',
+      title: 'Check replay key order',
+      body: 'Stable verifier request equality.',
+      verifier: 'intelligence',
+    });
+    const criterion = parseOrgTasksDocument(added.content, 'tasks.org').tasks[0].task.criteriaEntries[0];
+
+    const first = buildSubmissionSnapshot({
+      taskId: 'task-submit-1',
+      runId: 'run-1',
+      taskDescription: 'Key order test.',
+      criteria: [{ criterion, scriptVersion: null }],
+      submitPayload: { verifier: { create: { role: 'verifier', model: 'm1' } } },
+    });
+    const replay = buildSubmissionSnapshot({
+      taskId: 'task-submit-1',
+      runId: 'run-2',
+      taskDescription: 'Key order test.',
+      criteria: [{ criterion, scriptVersion: null }],
+      submitPayload: { verifier: { create: { model: 'm1', role: 'verifier' } } },
+    });
+
+    expect(evaluateSubmissionReplay({ existing: first, incoming: replay })).toEqual({
+      action: 'deduplicated',
+      enqueueVerifier: false,
+      retainScriptResults: true,
+      revokePreviousRun: false,
+      activeRunId: 'run-1',
+    });
+  });
 });

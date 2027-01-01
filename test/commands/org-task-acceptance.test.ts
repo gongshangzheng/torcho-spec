@@ -284,4 +284,61 @@ describe('tspec task submit/accept/reject CLI', () => {
       expect(await fs.readFile(tasksFile, 'utf-8')).toBe(verify);
     }
   });
+
+  it('validates --criterion <slug> on reject and records criterion details without :CRITERIA_ID:', async () => {
+    const criterionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const verifyWithCriterion = [
+      '#+TITLE: Tasks',
+      '#+TSPEC_TASK_MODEL: workflow-v1',
+      '#+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED',
+      '* VERIFY Acceptance leaf',
+      ':PROPERTIES:',
+      ':ID: leaf',
+      ':HANDLE: leaf',
+      ':DRIVER: driver-1',
+      ':END:',
+      '** Criteria',
+      '*** Output format holds',
+      ':PROPERTIES:',
+      `:ID: ${criterionId}`,
+      ':SLUG: output-format',
+      ':VERIFIER: intelligence',
+      ':END:',
+      'Output matches contract.',
+      '',
+    ].join('\n');
+    await fs.writeFile(tasksFile, verifyWithCriterion, 'utf-8');
+
+    for (const [badSlug, expectedCode] of [
+      ['   ', 'invalid_criterion_slug'],
+      ['bad slug', 'invalid_criterion_slug'],
+      ['missing-slug', 'criterion_not_found'],
+    ] as const) {
+      const bad = await runCLI(
+        args(['reject', 'id:leaf', '--criterion', badSlug, '--reason', 'bad output', '--recorder', 'tester-1', '--json']),
+        { cwd }
+      );
+      expect(bad.exitCode, badSlug).toBe(1);
+      expect(JSON.parse(bad.stdout).status[0].code).toBe(expectedCode);
+      expect(await fs.readFile(tasksFile, 'utf-8')).toBe(verifyWithCriterion);
+    }
+
+    const rejected = await runCLI(
+      args(['reject', 'id:leaf', '--criterion', 'output-format', '--reason', 'bad output', '--recorder', 'tester-1', '--json']),
+      { cwd }
+    );
+    expect(rejected.exitCode, rejected.stdout + rejected.stderr).toBe(0);
+    const payload = JSON.parse(rejected.stdout);
+    expect(payload.details).toMatchObject({
+      state: 'DOING',
+      recorder: 'tester-1',
+      reason: 'bad output',
+      criterionId,
+      criterionSlug: 'output-format',
+    });
+    const content = await fs.readFile(tasksFile, 'utf-8');
+    expect(content).toContain('* DOING Acceptance leaf');
+    expect(content).toContain(':RESULT: fail');
+    expect(content).not.toContain(':CRITERIA_ID:');
+  });
 });

@@ -963,4 +963,58 @@ describe('Criterion minimal handoff and authenticated verdicts', () => {
       verifiedDoneCount: 0,
     });
   });
+
+  it('isolates current run evidence when looking up pending criterion material across repeated runs', async () => {
+    await writeScript(changeDir, 'review-once.py', 'review', 'Current run review body.');
+    const added = addOrgTaskCriterion({
+      content: baseTasksContent(),
+      sourcePath: SOURCE_PATH,
+      taskId: TASK_ID,
+      title: 'Repeated review criterion',
+      body: 'Checks repeated run isolation.',
+      verifier: 'script:review-once.py',
+    });
+    const prior = appendOrgTaskEvidence({
+      content: added.content,
+      sourcePath: SOURCE_PATH,
+      taskId: TASK_ID,
+      title: 'Script review: Repeated review criterion',
+      body: 'Stale earlier run review body.',
+    });
+    const settled = await settleTaskCriterionScripts({
+      content: prior.content,
+      sourcePath: SOURCE_PATH,
+      taskId: TASK_ID,
+      changeDir,
+      boundary,
+    });
+    const task = parseOrgTasksDocument(settled.content, SOURCE_PATH).tasks[0].task;
+    const handoffRes = buildCriterionHandoff({
+      taskId: TASK_ID,
+      criteria: task.criteriaEntries,
+      scriptResults: settled.criteriaResults,
+      savedEvidences: settled.savedEvidences,
+    });
+    expect(handoffRes.ok).toBe(true);
+    if (!handoffRes.ok) return;
+
+    const material = queryHandoffCriterionMaterial({
+      handoff: handoffRes.handoff,
+      content: settled.content,
+      sourcePath: SOURCE_PATH,
+      criterionId: added.entry.id,
+      authorization: {
+        authenticated: true,
+        principalId: 'verifier-alice',
+        authorizedTaskIds: [TASK_ID],
+        tempArtifactDir,
+      },
+    });
+    expect(material.associatedEvidences).toHaveLength(1);
+    expect(material.associatedEvidences[0].id).toBe(settled.savedEvidences[0].evidenceId);
+    expect(material.associatedEvidences[0].body).toBe('Current run review body.');
+    expect(JSON.stringify(material)).not.toContain('Stale earlier run review body.');
+    expect(JSON.stringify(material)).not.toContain(':PROPERTIES:');
+    expect(settled.content).not.toContain(':CRITERIA_ID:');
+  });
 });

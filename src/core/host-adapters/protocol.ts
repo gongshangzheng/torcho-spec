@@ -252,6 +252,7 @@ export function buildOrgTaskMutationArgs(
         '--recorder',
         mutation.recorder
       );
+      if (mutation.criterion !== undefined) args.push('--criterion', mutation.criterion);
       if (mutation.recordedAt !== undefined) args.push('--recorded-at', mutation.recordedAt);
       break;
     case 'reopen':

@@ -492,6 +492,7 @@ export function registerTaskCommand(
       .command('reject <task-id>')
       .description('Reject a VERIFY Org task back to DOING with fail evidence and a reason')
       .requiredOption('--reason <text>', 'Non-empty rejection reason')
+      .option('--criterion <slug>', 'Stable Criterion slug being rejected on the task')
       .option('--recorder <id>', 'Independent acceptance recorder; must differ from the task :DRIVER:')
       .option('--recorded-at <iso>', 'Optional ISO-8601 timestamp')
   ));
