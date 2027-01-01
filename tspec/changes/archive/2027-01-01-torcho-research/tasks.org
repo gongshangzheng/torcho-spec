@@ -3,7 +3,7 @@
 #+TSPEC_TASK_MODEL: workflow-v1
 #+TODO: TODO DOING VERIFY WAITING | DONE CANCELLED ABORTED
 
-* DOING 核对 Research 根架构与九包引用
+* DONE 核对 Research 根架构与九包引用
 :PROPERTIES:
 :ID: b7996d17-3fc7-49a7-a06d-be83fbb6fea3
 :HANDLE: research-root-nine-packages
@@ -49,12 +49,43 @@ Closed the plugin-rejection gap noted in record-2: added RESEARCH_PLUGIN_UNSUPPO
 :RECORDED_AT: 2027-01-01T05:42:08.545Z
 :END:
 All 9/9 named child Research packages are now state: completed and archived under tspec/changes/archive/: research-domain-and-question, research-org-entity-model, research-hypothesis-experiment-fsm, reasoning-evidence-records, research-change-workflow, research-acceptance-integration, research-cli-and-guidance, specviz-research-graphs (2027-01-01-specviz-research-graphs), and lean-inference-kernel (2027-01-01-lean-inference-kernel, 7 requirements published to tspec/specs/lean-inference-kernel/spec.org after revising leaf 2566d175 criteria for the owner-selected builtin-ts-v1 default engine and accepting DONE as handfish-verifier). Updated torcho-research/.tspec.yaml via ~tspec change dependency set~ so depends_on now lists all 9/9 completed/satisfied child changes. Unused in-memory lock/journal/recovery types in src/core/research/change-archive-guard.ts were removed in 38bb1446 (-581 net lines across code and test), and the research_plugin_unsupported rejection gap was closed in cf6eb060. Remaining historical/deferred notes: optional external Lean/Datalog live comparative benchmarks remain deferred and undecided; historical lock/journal wording in DONE research-change-workflow/tasks.org L60/L62 remains untouched to preserve CRITERIA_SHA256. Ready for final cross-package review task 5edf0dc0.
-* TODO 跨包一致性与归档计划复核
+*** [PASS] 2027-01-01T05:42:50.560Z Accepted by handfish-verifier
+:PROPERTIES:
+:ID: ff8b3021-2a9f-48f5-9c3d-94112a42fec0
+:SLUG: record-5
+:RESULT: pass
+:CRITERIA_SHA256: cfd96b405ce78ba86a84f529127062235b7fd15529e8282788d254f0ee027d8f
+:RECORDED_AT: 2027-01-01T05:42:50.560Z
+:RECORDER: handfish-verifier
+:END:
+Accepted by handfish-verifier after independent verification.
+* DONE 跨包一致性与归档计划复核
 :PROPERTIES:
 :ID: 5edf0dc0-b858-4b6d-bfa4-dd50d4a806ef
 :HANDLE: cross-package-archive-review
 :DEPENDS_ON: b7996d17-3fc7-49a7-a06d-be83fbb6fea3, lean-inference-kernel/candidate-selection-evaluation, specviz-research-graphs/core-projection-audio-acceptance
+:DRIVER: orca
 :END:
 核对十个 Change 的能力名、状态所有权、证据链、授权边界、失效传播和负面研究归档规则，形成可一起复核的一致清单。
 ** Criteria
 验证根场景与九个子包关键场景可互相对照；确认音频示例只表示验收计划、任务完成不结算知识、无关开放 HYP 不阻塞归档，并列出所有未决项。
+** Evidences
+*** [PASS] 2027-01-01T05:43:03.405Z Cross-package consistency and archive review verified across torcho-research and all 9 archived child Research packages
+:PROPERTIES:
+:ID: 57956277-b7c7-4c74-9c48-8828d0d59215
+:SLUG: record-1
+:RESULT: pass
+:CRITERIA_SHA256: c3a3b1659a67140c3927e387a8084833585eeb9b4a384348fe53ae8d214140c4
+:RECORDED_AT: 2027-01-01T05:43:03.405Z
+:END:
+Audited torcho-research (research-root) against all 9 completed/archived child Research packages and their 11 published baseline specs under tspec/specs/: domain-question, org-entity-model, hypothesis-experiment-fsm, reasoning-record-model, reasoning-record-query, reasoning-record-guidance, lean-inference-kernel, research-change-workflow, research-acceptance, research-cli-guidance, and specviz-research. Confirmed cross-package alignment: (1) capability names and responsibilities form a closed 1+9 partition with zero 10th package and depends_on lists all 9/9 satisfied children; (2) state ownership stays separated across task FSM, HYP/EXP FSM, independent JUDGMENT, and Core runtime-node-graph (task DONE never settles HYP/EXP/CONC); (3) evidence chain, authorization boundary, invalidation propagation, and negative-research (refuted/inconclusive) archiving rules match across specs and implementations; (4) unrelated open HYP and pending anomaly reviews outside declared CONC/Answer closure roots never block archiving (research-change-workflow spec and change-archive-guard tests); (5) audio attention ablation example in src/core/research/research-templates.ts remains planned-only (EXP STATE planned, JUDGMENT VERDICT absent, no fabricated WER measurements); (6) ordinary-project isolation enforces research_disabled, research_root_missing, and research_plugin_unsupported (fixed in cf6eb060) without loading plugins; (7) dead in-memory archive lock/journal types removed from src/core/research/change-archive-guard.ts (38bb1446). Remaining deferred/historical items explicitly recorded: optional external Lean (leanprover/lean4:v4.12.0) and Datalog live comparative benchmarks remain deferred and undecided (default builtin-ts-v1 selected); historical lock/journal wording in DONE research-change-workflow/tasks.org L60/L62 remains untouched to preserve CRITERIA_SHA256; ~tspec graph~ CLI live Research baseline wiring and Core request-context echo fields remain outside specviz-research-graphs scope.
+*** [PASS] 2027-01-01T05:44:09.489Z Accepted by handfish-verifier
+:PROPERTIES:
+:ID: f4266f3b-049b-4cf0-b4d4-567f66340f7a
+:SLUG: record-2
+:RESULT: pass
+:CRITERIA_SHA256: c3a3b1659a67140c3927e387a8084833585eeb9b4a384348fe53ae8d214140c4
+:RECORDED_AT: 2027-01-01T05:44:09.489Z
+:RECORDER: handfish-verifier
+:END:
+Accepted by handfish-verifier after independent verification.

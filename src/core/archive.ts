@@ -30,7 +30,11 @@ import {
   type FsmPromotionPlan,
   type FsmPromotionTransaction,
 } from './models-apply.js';
-import { evaluateOrgTaskExecution } from './org-task-execution.js';
+import { loadOrgTaskCrossChangeProject } from './org-task-cross-change.js';
+import {
+  evaluateOrgTaskExecution,
+  type OrgTaskExternalDependencyResolver,
+} from './org-task-execution.js';
 import {
   buildChangeSnapshot,
   readChangeLifecycleMetadata,
@@ -546,7 +550,8 @@ async function validateChangeModelForArchive(
 
 async function validateChangeOrgGraphForArchive(
   changeDir: string,
-  projectRoot: string
+  projectRoot: string,
+  externalDependencies?: OrgTaskExternalDependencyResolver
 ): Promise<ValidationIssue[]> {
   let taskFiles: string[];
   try {
@@ -598,7 +603,10 @@ async function validateChangeOrgGraphForArchive(
       throw error;
     }
 
-    const execution = evaluateOrgTaskExecution(doc);
+    const execution = evaluateOrgTaskExecution(
+      doc,
+      externalDependencies ? { externalDependencies } : undefined
+    );
     for (const diagnostic of execution.diagnostics) {
       if (diagnostic.code === 'dependency_cycle') {
         issues.push({
@@ -2100,6 +2108,11 @@ export class ArchiveCommand {
       const reportedIssueKeys = new Set<string>();
       const validationErrorSummaries: string[] = [];
 
+      const externalDependencies =
+        changeFormat === 'org'
+          ? (await loadOrgTaskCrossChangeProject(root)).resolverFor(changeName)
+          : undefined;
+
       if (hasDeltaSpecs) {
         // No mainSpecsDir here on purpose: the scenario-loss check standalone
         // validate runs (#1477) is the same one buildUpdatedSpec enforces a few
@@ -2107,6 +2120,7 @@ export class ArchiveCommand {
         const deltaOptions: Parameters<Validator['validateChangeDeltaSpecs']>[1] = {
           format: changeFormat,
           noCache: true,
+          ...(externalDependencies ? { externalDependencies } : {}),
         };
         const deltaReport = await validator.validateChangeDeltaSpecs(changeDir, deltaOptions);
         for (const issue of deltaReport.issues) {
@@ -2162,9 +2176,13 @@ export class ArchiveCommand {
 
       const graphIssues =
         changeFormat === 'org'
-          ? (await validateChangeOrgGraphForArchive(changeDir, projectRoot)).filter(
-              (issue) => !reportedIssueKeys.has(`${issue.level}:${issue.message}`)
-            )
+          ? (
+              await validateChangeOrgGraphForArchive(
+                changeDir,
+                projectRoot,
+                externalDependencies
+              )
+            ).filter((issue) => !reportedIssueKeys.has(`${issue.level}:${issue.message}`))
           : [];
       if (graphIssues.length > 0) {
         const hasGraphErrors = graphIssues.some((issue) => issue.level === 'ERROR');
@@ -2310,7 +2328,12 @@ export class ArchiveCommand {
 
     // Show progress and check task completion / Org evidence readiness
     if (changeFormat === 'org') {
-      const orgReadiness = await readOrgTasksReadiness(changeDir, projectRoot, changeSchemaName!);
+      const archiveExternalDependencies = (
+        await loadOrgTaskCrossChangeProject(root)
+      ).resolverFor(changeName);
+      const orgReadiness = await readOrgTasksReadiness(changeDir, projectRoot, changeSchemaName!, {
+        ...(archiveExternalDependencies ? { externalDependencies: archiveExternalDependencies } : {}),
+      });
       const quickWithoutTasks =
         internal?.transitionToCompleted === true &&
         orgReadiness.missing &&

@@ -2716,11 +2716,15 @@ function applySubmit(
 
 function applyAccept(
   doc: OrgTasksDocument,
-  mutation: AcceptOrgTaskMutation
+  mutation: AcceptOrgTaskMutation,
+  externalDependencies?: OrgTaskExternalDependencyResolver
 ): { nextLines: OrgLine[]; summary: string; changed: boolean; details: Record<string, unknown> } {
   assertAcceptanceTodoDeclaration(doc);
   const target = findTask(doc, mutation.taskId);
-  const execution = evaluateOrgTaskExecution(doc);
+  const execution = evaluateOrgTaskExecution(
+    doc,
+    externalDependencies ? { externalDependencies } : undefined
+  );
   const node = execution.byId.get(target.task.id);
   if (!node || node.role !== 'leaf') {
     throw new OrgTaskEditError(
@@ -3830,7 +3834,7 @@ function planOrgTaskMutationInternal(
       applied = applySubmit(doc, normalized);
       break;
     case 'accept':
-      applied = applyAccept(doc, normalized);
+      applied = applyAccept(doc, normalized, commit?.externalDependencies);
       break;
     case 'reject':
       applied = applyReject(doc, normalized);

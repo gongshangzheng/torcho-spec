@@ -1,7 +1,7 @@
 schema: spec-driven-org
 id: facae595-56a9-489d-b89d-a2323d2e0423
 slug: torcho-research
-state: active
+state: completed
 created: 2026-12-23
 goal: Design the Research planning contract for cross-package review.
 depends_on:

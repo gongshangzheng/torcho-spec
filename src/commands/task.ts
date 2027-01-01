@@ -806,6 +806,7 @@ export async function taskMutateCommand(
     mutation.type === 'start' ||
     mutation.type === 'start-next' ||
     mutation.type === 'start-runnable' ||
+    mutation.type === 'accept' ||
     mutation.type === 'create' ||
     mutation.type === 'edit' ||
     mutation.type === 'claim';
@@ -3148,8 +3149,10 @@ export async function taskReadyCommand(options: TaskReadyOptions): Promise<void>
   const context = await resolveOrgTaskContext(options);
   if (!context) return;
   const { root, change, changeDir, schemaName } = context;
+  const externalDependencies = (await loadOrgTaskCrossChangeProject(root)).resolverFor(change);
   const readinessResult = await readOrgTasksReadiness(changeDir, root.path, schemaName, {
     graphMode: 'refresh',
+    ...(externalDependencies ? { externalDependencies } : {}),
   });
   if (readinessResult.missing) {
     throw new Error(`Missing Org tasks file: ${readinessResult.sourcePath}`);

@@ -10,7 +10,14 @@ import {
   parseOrgTasksDocument,
   type OrgTask,
 } from '../core/parsers/org-tasks.js';
-import { evaluateOrgTasksReadinessFromGraph } from '../core/org-task-evidence.js';
+import {
+  evaluateOrgTasksReadiness,
+  evaluateOrgTasksReadinessFromGraph,
+} from '../core/org-task-evidence.js';
+import {
+  evaluateOrgTaskExecution,
+  type OrgTaskExternalDependencyResolver,
+} from '../core/org-task-execution.js';
 import { selectNextOrgTask } from '../core/org-task-execution.js';
 import {
   loadOrgTaskGraph,
@@ -479,7 +486,9 @@ export async function readOrgTasksReadiness(
   changeDir: string,
   projectRoot: string,
   schemaName: string,
-  options?: Pick<ReadOrgTaskOptions, 'graphMode'>
+  options?: Pick<ReadOrgTaskOptions, 'graphMode'> & {
+    externalDependencies?: OrgTaskExternalDependencyResolver;
+  }
 ) {
   const sourcePath = resolveOrgTasksSourcePath(changeDir, projectRoot, schemaName);
   const loaded = await loadOrgTaskGraph({
@@ -489,6 +498,21 @@ export async function readOrgTasksReadiness(
   });
   if (loaded.missing) {
     return { sourcePath: loaded.sourcePath, missing: true } as const;
+  }
+
+  if (options?.externalDependencies) {
+    const doc =
+      loaded.doc ??
+      parseOrgTasksDocument(await fs.readFile(loaded.sourcePath, 'utf-8'), loaded.sourcePath);
+    const execution = evaluateOrgTaskExecution(doc, {
+      externalDependencies: options.externalDependencies,
+    });
+    return {
+      sourcePath: loaded.sourcePath,
+      missing: false,
+      readiness: evaluateOrgTasksReadiness(doc, execution),
+      graph: summarizeLoadedOrgGraph(loaded),
+    } as const;
   }
 
   return {
