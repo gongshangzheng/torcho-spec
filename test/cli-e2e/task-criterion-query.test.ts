@@ -202,12 +202,23 @@ describe('task list, targeted task show, script instruction, FSM, and validation
     });
 
     const validateRes = await runCLI(
-      ['change', 'validate', 'task-criterion-evidence-contract', '--strict', '--no-cache', '--no-interactive', '--json'],
+      ['change', 'validate', '--archived', '--strict', '--no-cache', '--no-interactive', '--json'],
       { cwd: REPO_ROOT }
     );
     expect(validateRes.exitCode, validateRes.stdout + validateRes.stderr).toBe(0);
-    const validatePayload = JSON.parse(validateRes.stdout) as { summary: { totals: { passed: number; failed: number } } };
-    expect(validatePayload.summary.totals).toEqual({ items: 1, passed: 1, failed: 0 });
+    const validatePayload = JSON.parse(validateRes.stdout) as {
+      items: Array<{ id: string; type: string; valid: boolean; issues: unknown[] }>;
+      summary: { totals: { items: number; passed: number; failed: number } };
+    };
+    expect(validatePayload.summary.totals.failed).toBe(0);
+    expect(validatePayload.items).toContainEqual(
+      expect.objectContaining({
+        id: '2026-12-31-task-criterion-evidence-contract',
+        type: 'change',
+        valid: true,
+        issues: [],
+      })
+    );
 
     const criterionHelp = await runCLI(['task', 'criterion', 'add', '--help'], { cwd: REPO_ROOT });
     expect(criterionHelp.exitCode).toBe(0);
