@@ -41,16 +41,16 @@ Independent verification by mantaray-verifier at 3e2d9de8 (includes ba0931da): p
 :RECORDER: mantaray-verifier
 :END:
 Accepted by mantaray-verifier after independent verification.
-* DOING 执行候选同数据选型评估
+* DONE 执行候选同数据选型评估
 :PROPERTIES:
 :ID: 2566d175-2d14-4626-8d27-8132b0979644
 :HANDLE: candidate-selection-evaluation
 :DEPENDS_ON: be28f9ec-d65a-453b-ad93-02e2e62be693
 :DRIVER: orca
 :END:
-在授权隔离环境中固定 Lean 与现成 Datalog 候选版本，使用同一快照、规则、查询和失败注入实跑比较，记录部署与维护成本。
+验证已落地的默认 builtin-ts (builtin-ts-v1) 确定性规则引擎、跨候选契约一致性与可选外部后端失败关闭检查；可选 Lean 与 Datalog 实跑对比基准保持延期未决。
 ** Criteria
-验证 ~Lean 与 Datalog 同数据选型验证~ 与 ~固定版本、公理审计与失败关闭~ 全部场景；报告两侧实跑证据、快照哈希、公理审计、失败关闭行为和选型未决项，不把计划当作已完成基准。
+验证 ~默认内置 TS 规则引擎与可选外部后端安装契约~ 与 ~固定版本、公理审计与失败关闭~ 全部场景及 ~Lean 与 Datalog 同数据选型验证~ 的契约一致性与未决边界；确认 builtin-ts-v1 零外部依赖、公理审计/版本/核验证据/独立性校验通过、显式选择缺失或不匹配版本的 lean/datalog 时失败关闭且给出跨平台安装提示而不回退，并如实注明可选 Lean/Datalog 实跑对比基准延期未决。
 ** Evidences
 *** [PARTIAL] 2026-12-27T02:10:33.858Z Contract/fail-closed checks verified (13/13); blocked on missing Lean and Datalog runtimes on host (selection remains undecided)
 :PROPERTIES:
@@ -79,3 +79,22 @@ Local candidate-selection evaluation at b58f620f: targeted host probe (command -
 :RECORDED_AT: 2026-12-31T15:18:00.000Z
 :END:
 Per owner direction change on 2026-12-31, stopped the in-progress elan/Lean 4.12.0 installation, removed partial ~$HOME/.elan~ artifacts, and confirmed zero local Lean/Datalog binaries remain. Homebrew formula checks confirmed ~elan-init 4.5.0~ and ~souffle 2.5~ are available in Homebrew, while neither is installed locally. Updated ~proposal.org~, ~design.org~, and ~specs/lean-inference-kernel/spec.org~ (capability ~research/lean-inference-kernel-interface~) to record the decision: default engine is the zero-dependency built-in TypeScript deterministic rule engine (~builtin-ts~, version ~builtin-ts-v1~); Lean (~leanprover/lean4:v4.12.0~) and Datalog (candidate undecided) remain optional high-assurance backends with fail-closed runtime checks and explicit cross-platform install instructions only when explicitly selected. Implemented ~src/core/research/builtin-rule-engine.ts~ reusing ~src/core/research/lean-kernel-contract.ts~ and added zero-mock tests in ~test/core/research/builtin-rule-engine.test.ts~. Verification: ~pnpm run build~ exit 0; ~pnpm exec tsc --noEmit~ exit 0; ~pnpm exec eslint src/core/research/lean-kernel-contract.ts src/core/research/builtin-rule-engine.ts~ exit 0; ~pnpm exec vitest run test/core/research/builtin-rule-engine.test.ts test/core/research/lean-kernel-contract.test.ts test/specs/org-emphasis.test.ts test/core/validation/design-headings.test.ts~ passed (4/4 files, 25/25 tests); ~pnpm exec vitest run test/core/research/~ had 17/19 files pass (241/243 tests) with 2 pre-existing unrelated failures in ~experiment-fsm.test.ts~ and ~hypothesis-fsm.test.ts~ because ~research-hypothesis-experiment-fsm~ was previously archived to ~tspec/changes/archive/2026-12-31-research-hypothesis-experiment-fsm~; ~node bin/tspec.js change validate lean-inference-kernel --strict --no-cache~ valid; ~git diff --check~ clean. Remaining items: optional external Lean/Datalog live comparative benchmarks remain unrun and external backend selection remains undecided.
+*** [PASS] 2027-01-01T05:41:42.416Z Verified builtin-ts-v1 rule engine, contract parity, and fail-closed optional Lean/Datalog checks; optional live benchmarks remain deferred
+:PROPERTIES:
+:ID: 05b080a2-e420-4dde-b4b2-37009e8452aa
+:SLUG: record-4
+:RESULT: pass
+:CRITERIA_SHA256: 99a748a19a15c497a6761cf08c4e8be67bf020b031301b64f47391cc2c1b8e50
+:RECORDED_AT: 2027-01-01T05:41:42.416Z
+:END:
+Verified on 38bb1446 after owner decision setting builtin-ts (builtin-ts-v1) as the default engine and deferring optional external Lean/Datalog backends. Unmocked suites passed: ~test/core/research/builtin-rule-engine.test.ts~ (6/6: valid confirmation snapshot with zero external deps, undeclared/duplicate axiom rejection, built-in engine_version_mismatch, version_mismatch, verification_missing, verification_not_completed, verification_archived, judgment_not_independent, optional Lean missing binary on darwin and win32 with elan/USERPROFILE install instructions, optional Lean version mismatch 4.11.0 vs 4.12.0, optional Datalog missing souffle with undecided guidance and no fallback) and ~test/core/research/lean-kernel-contract.test.ts~ (14/14: identical snapshot/ruleset hash parity across candidates, pinned deployment manifests, axiom audit, and fail-closed engine_unavailable). Optional external Lean (leanprover/lean4:v4.12.0) and Datalog live comparative benchmarks remain deferred and undecided.
+*** [PASS] 2027-01-01T05:41:49.301Z Accepted by handfish-verifier
+:PROPERTIES:
+:ID: 201d2c9e-f30c-4c5c-ac7e-625ca3991166
+:SLUG: record-5
+:RESULT: pass
+:CRITERIA_SHA256: 99a748a19a15c497a6761cf08c4e8be67bf020b031301b64f47391cc2c1b8e50
+:RECORDED_AT: 2027-01-01T05:41:49.301Z
+:RECORDER: handfish-verifier
+:END:
+Accepted by handfish-verifier after independent verification.
